@@ -248,19 +248,18 @@
       }
     },
     {
-      "id": "p-07",
+      "id": "p-apart",
       "chapter": "shield",
       "name": "Fragment 7",
       "note": "Old tape: someone masked this spot long ago. It never comes off, and blocks the solvent.",
       "rows": [
-        "CB..C.",
-        "....#C",
-        "BA#.A.",
-        "A....A",
-        "#..BC.",
-        "..B.CC"
+        "B.C..",
+        "..B.A",
+        ".A.BA",
+        "#...A",
+        "B.C.."
       ],
-      "par": 7,
+      "par": 5,
       "ko": {
         "name": "조각 7",
         "note": "오래된 테이프: 누군가 오래전에 이 자리를 가려 두었습니다. 떼어지지 않고, 용제의 시선을 가로막습니다."
