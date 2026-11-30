@@ -126,10 +126,26 @@
       }
     },
     {
+      "id": "p-alone",
+      "chapter": "solvent",
+      "name": "Left Alone",
+      "note": "Every painting can be restored. But a strike can leave a pigment with no partner.",
+      "rows": [
+        "A.A",
+        ".A.",
+        "A.."
+      ],
+      "par": 2,
+      "ko": {
+        "name": "외톨이",
+        "note": "모든 그림은 복원할 수 있습니다. 다만 어떤 타격은 짝 없는 안료를 남깁니다."
+      }
+    },
+    {
       "id": "p-03",
       "chapter": "solvent",
       "name": "Fragment 3",
-      "note": "Every painting can be restored. Watch what each strike leaves behind.",
+      "note": "Two pigments. Watch what each strike leaves behind.",
       "rows": [
         ".A..A",
         "A.A.B",
@@ -139,24 +155,24 @@
       "par": 4,
       "ko": {
         "name": "조각 3",
-        "note": "모든 그림은 복원할 수 있습니다. 타격할 때마다 무엇이 남는지 살펴보세요."
+        "note": "두 가지 안료. 타격할 때마다 무엇이 남는지 살펴보세요."
       }
     },
     {
-      "id": "p-04",
+      "id": "p-pair",
       "chapter": "solvent",
       "name": "Fragment 4",
-      "note": "Two pigments. Watch what each strike leaves behind.",
+      "note": "Two tiles side by side can never see each other.",
       "rows": [
-        "..AA.",
-        "B...B",
-        ".BB.A",
-        ".A..."
+        "BA...",
+        ".B...",
+        "..BBA",
+        "...AA"
       ],
       "par": 4,
       "ko": {
         "name": "조각 4",
-        "note": "두 가지 안료. 타격할 때마다 무엇이 남는지 살펴보세요."
+        "note": "나란히 붙은 두 장은 서로를 볼 수 없습니다."
       }
     },
     {
