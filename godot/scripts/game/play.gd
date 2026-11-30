@@ -409,8 +409,8 @@ func _hide_overlay() -> void:
 func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree():
 		return
-	# the mouse or a touch takes over from the cursor (a tap arrives as a click)
-	if board != null and cursor_active and (event is InputEventMouseButton or (event is InputEventMouseMotion and event.relative.length() > 2.0)):
+	# the mouse or a touch takes over from the cursor
+	if board != null and cursor_active and (event is InputEventMouseButton or event is InputEventScreenTouch or (event is InputEventMouseMotion and event.relative.length() > 2.0)):
 		cursor_active = false
 		_refresh()
 

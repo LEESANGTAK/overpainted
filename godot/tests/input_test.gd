@@ -3,7 +3,8 @@ extends SceneTree
 ## Input (as a pad or a touchscreen would):
 ##   - gamepad only: D-pad to each cell of the solver's line, A to strike, A on the result card to go on
 ##     (and B to undo once there), LB/RB between paintings
-##   - touch only: taps on the cells (Godot turns them into clicks)
+##   - touch: a finger held on a cell previews it, lifting it strikes, sliding onto a tile or off the
+##     board cancels; then the demo by taps alone
 ##   godot --headless --path godot --script res://tests/input_test.gd
 
 const SaveData := preload("res://scripts/game/save_data.gd")
@@ -49,16 +50,40 @@ func _button(index: int) -> void:
 ## Tap at a point on the canvas. Input events are in window coordinates (in a headless run the window
 ## is tiny and scaled), so the point goes through the root's final transform first.
 func _tap(at: Vector2) -> void:
+	await _touch_down(at)
+	await _touch_up(at)
+
+
+func _touch_down(at: Vector2, index := 0) -> void:
 	var e := InputEventScreenTouch.new()
-	e.index = 0
+	e.index = index
 	e.position = root.get_final_transform() * at
 	e.pressed = true
 	_send(e)
 	await _frames(1)
-	var up := e.duplicate()
-	up.pressed = false
-	_send(up)
+
+
+func _touch_drag(from: Vector2, to: Vector2, index := 0) -> void:
+	var e := InputEventScreenDrag.new()
+	e.index = index
+	e.position = root.get_final_transform() * to
+	e.relative = e.position - root.get_final_transform() * from
+	_send(e)
 	await _frames(1)
+
+
+func _touch_up(at: Vector2, index := 0) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = index
+	e.position = root.get_final_transform() * at
+	e.pressed = false
+	_send(e)
+	await _frames(1)
+
+
+## Where cell c of the open painting is, in canvas coordinates.
+func _at(c: int) -> Vector2:
+	return play.view.get_global_transform_with_canvas() * play.view.center_of(c)
 
 
 func _settle() -> void:
@@ -148,6 +173,37 @@ func _run() -> void:
 	if play.cursor != from + 1:
 		_fail("a quick key tap did not move the cursor (%d -> %d)" % [from, play.cursor])
 
+	# ---- touch: holding a finger previews, lifting it strikes, sliding away cancels ----
+	play.load_level(0)
+	await _frames()
+	var first: int = Solver.analyze(play.board).solution[0].cell
+	# index 7: on the web a finger index is the browser touch identifier (large on iOS), not 0
+	await _touch_down(_at(first), 7)
+	if not play.history.is_empty():
+		_fail("a finger down struck at once (it should only preview)")
+	if play.view._hover != first:
+		_fail("a finger down on cell %d did not preview it (preview at %d)" % [first, play.view._hover])
+	var tile_cell: int = play.board.tile_cell[0]
+	await _touch_drag(_at(first), _at(tile_cell), 7)
+	await _touch_up(_at(tile_cell), 7)
+	await _settle()
+	if not play.history.is_empty():
+		_fail("lifting the finger on a tile struck something")
+	if play.view._hover != -1:
+		_fail("the preview stayed after the finger lifted")
+	var off := _at(first) + Vector2(0, -play.view.size.y * 2.0)
+	await _touch_down(_at(first))
+	await _touch_drag(_at(first), off)
+	await _touch_up(off)
+	await _settle()
+	if not play.history.is_empty():
+		_fail("lifting the finger off the board struck something")
+	await _touch_down(_at(first), 7)
+	await _touch_up(_at(first), 7)
+	await _settle()
+	if play.history.size() != 1:
+		_fail("lifting finger 7 on an empty cell did not strike it")
+
 	# ---- touch only: taps on the cells ----
 	for i in play.data.levels.size():
 		var def: Dictionary = play.data.levels[i]
@@ -156,10 +212,12 @@ func _run() -> void:
 		play.load_level(i)
 		await _frames()
 		for m in Solver.analyze(play.board).solution:
-			await _tap(play.view.get_global_transform_with_canvas() * play.view.center_of(m.cell))
+			await _tap(_at(m.cell))
 			await _settle()
 		if not play.won:
 			_fail("%s: not won by touch" % def.id)
+		elif play.history.size() != int(def.get("par", -1)):
+			_fail("%s: %d strikes by touch, par %d (a tap struck twice?)" % [def.id, play.history.size(), int(def.get("par", -1))])
 		elif play.cursor_active:
 			_fail("%s: the pad cursor stayed on under touch" % def.id)
 		tap_levels += 1

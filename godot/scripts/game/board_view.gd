@@ -46,6 +46,8 @@ var cursor := -1          ## the keyboard / gamepad cursor's cell, -1 when the m
 var _cell := 64.0
 var _origin := Vector2.ZERO
 var _hover := -1
+var _touching := false    ## a finger is down on the board (its cell is previewed in _hover)
+var _touch_index := -1    ## which finger
 var _lifting := {}        ## tile id -> true while a strike's lift plays
 var _lift := 0.0          ## 0..1 progress of that lift
 var _strike_cell := -1    ## where the strike came from (its lines stay drawn during the lift)
@@ -128,8 +130,31 @@ func center_of(c: int) -> Vector2:
 	return _origin + (Vector2(c % board.w, c / board.w) + Vector2(0.5, 0.5)) * _cell
 
 
+## Touch: holding a finger on a cell previews its lines of sight (a touchscreen has no hover); lifting
+## it strikes the cell under the finger. Slide onto a tile or off the board before lifting to cancel.
+## The mouse still strikes on press. Clicks Godot makes up from touches are ignored here.
+## The latest finger down is the one followed (so a lift that never arrived cannot lock the board). Its
+## index is not always 0: on the web it is the browser's touch identifier, which iOS makes a large number.
 func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion:
+	if event is InputEventScreenTouch:
+		var c := cell_at(event.position)
+		if event.pressed:
+			_touching = true
+			_touch_index = event.index
+			_set_hover(c)
+		elif not event.pressed and _touching and event.index == _touch_index:
+			_touching = false
+			_set_hover(-1)
+			if c >= 0 and interactive:
+				cell_pressed.emit(c)
+		accept_event()
+	elif event is InputEventScreenDrag:
+		if _touching and event.index == _touch_index:
+			_set_hover(cell_at(event.position))
+		accept_event()
+	elif event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION:
+		accept_event() # a touch, already handled above
+	elif event is InputEventMouseMotion:
 		var c := cell_at(event.position)
 		if c != _hover:
 			_hover = c
@@ -141,8 +166,14 @@ func _gui_input(event: InputEvent) -> void:
 			accept_event()
 
 
+func _set_hover(c: int) -> void:
+	if c != _hover:
+		_hover = c
+		queue_redraw()
+
+
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_MOUSE_EXIT and _hover >= 0:
+	if what == NOTIFICATION_MOUSE_EXIT and _hover >= 0 and not _touching:
 		_hover = -1
 		queue_redraw()
 
