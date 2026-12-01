@@ -10,7 +10,9 @@ static var path_override := ""
 
 var best := {}         ## level id -> fewest strikes it was restored in
 var lang := ""         ## "ko" or "en"; "" = follow the system language on first start
-var sight := true      ## preview the lines of sight under the pointer / cursor
+var sight := false     ## preview the lines of sight under the pointer / cursor. Off by default (designer,
+                       ## 2026-12-02: the guide lines do not fit the mood; the spreading solvent teaches the rule).
+                       ## Stored as "sight_preview": the old "sight" key (default on) is ignored, so everyone starts with it off.
 var sound := true
 var tester := ""       ## playtest builds: the name the tester typed
 var browser := ""      ## playtest builds: an anonymous id for this install
@@ -33,7 +35,7 @@ func load_file() -> void:
 		best[id] = int(data.best[id])
 	var settings: Dictionary = data.get("settings", {})
 	lang = String(settings.get("lang", ""))
-	sight = bool(settings.get("sight", true))
+	sight = bool(settings.get("sight_preview", false))
 	sound = bool(settings.get("sound", true))
 	var who: Dictionary = data.get("tester", {})
 	tester = String(who.get("name", ""))
@@ -49,7 +51,7 @@ func save_file() -> void:
 	f.store_string(JSON.stringify({
 		"version": VERSION,
 		"best": best,
-		"settings": {"lang": lang, "sight": sight, "sound": sound},
+		"settings": {"lang": lang, "sight_preview": sight, "sound": sound},
 		"tester": {"name": tester, "browser": browser, "welcomed": welcomed},
 	}, "  "))
 

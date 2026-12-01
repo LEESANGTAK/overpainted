@@ -66,6 +66,8 @@ func _run() -> void:
 	DirAccess.remove_absolute(save_file)
 	await _start_game()
 	var play: Control = game.play
+	play.reveal_seconds = 0.0 # the result card right after the win
+	play.view.pace = 0.15 # strikes play fast in tests
 
 	# the list first; the pad's A opens the focused painting (the first one)
 	_check(game.select.visible and not play.visible, "the game does not start on the list")
@@ -120,12 +122,13 @@ func _run() -> void:
 	game.select._lang.pressed.emit()
 	_check(Strings.lang != was, "the language button did not switch")
 	_check(play._undo.text == Strings.t("undo"), "the play screen kept the old language")
-	game.select._sight.toggled.emit(false)
+	_check(not game.save.sight and not play.view.show_sight, "sight preview is on by default")
+	game.select._sight.toggled.emit(true)
 	await _start_game()
 	_check(Strings.lang != was, "the language was not kept across a restart")
-	_check(not game.save.sight, "sight preview off was not kept")
+	_check(game.save.sight, "sight preview on was not kept")
 	game.open_level(0)
-	_check(not game.play.view.show_sight, "the board still previews lines of sight")
+	_check(game.play.view.show_sight, "the board does not preview lines of sight")
 	_check(game.save.cleared(data.levels[0].id), "the records were not kept across a restart")
 
 	# the demo: only its chapters

@@ -74,6 +74,8 @@ func _run() -> void:
 	root.add_child(game)
 	await _frames(3)
 	play = game.play
+	play.reveal_seconds = 0.0 # the result card right after the win
+	play.view.pace = 0.15 # strikes play fast in tests
 	var music: Node = game.music
 	var heard: Array[String] = []
 	play.sound.connect(func(n: String, _pitch: float): heard.append(n))

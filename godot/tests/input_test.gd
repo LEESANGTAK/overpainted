@@ -81,6 +81,25 @@ func _touch_up(at: Vector2, index := 0) -> void:
 	await _frames(1)
 
 
+func _mouse(at: Vector2, pressed: bool) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = pressed
+	e.position = root.get_final_transform() * at
+	e.global_position = e.position
+	_send(e)
+	await _frames(1)
+
+
+func _mouse_move(at: Vector2) -> void:
+	var e := InputEventMouseMotion.new()
+	e.position = root.get_final_transform() * at
+	e.global_position = e.position
+	e.button_mask = MOUSE_BUTTON_MASK_LEFT
+	_send(e)
+	await _frames(1)
+
+
 ## Where cell c of the open painting is, in canvas coordinates.
 func _at(c: int) -> Vector2:
 	return play.view.get_global_transform_with_canvas() * play.view.center_of(c)
@@ -114,6 +133,8 @@ func _run() -> void:
 	var game: Control = load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)
 	play = game.play
+	play.reveal_seconds = 0.0 # the result card right after the win
+	play.view.pace = 0.15 # strikes play fast in tests
 	await _frames()
 	var demo: Array = play.data.demo
 	var pad_levels := 0
@@ -203,6 +224,31 @@ func _run() -> void:
 	await _settle()
 	if play.history.size() != 1:
 		_fail("lifting finger 7 on an empty cell did not strike it")
+	if play.view._held != -1:
+		_fail("a drop stayed gathered after the finger lifted")
+
+	# ---- mouse: holding the button gathers a drop, letting go drops it, sliding away cancels ----
+	play.load_level(0)
+	await _frames()
+	first = Solver.analyze(play.board).solution[0].cell
+	await _mouse(_at(first), true)
+	await _frames(6)
+	if not play.history.is_empty():
+		_fail("holding the mouse button struck at once (it should gather a drop)")
+	if play.view._held != first:
+		_fail("holding the mouse button on cell %d gathered no drop there (at %d)" % [first, play.view._held])
+	await _mouse_move(_at(play.board.tile_cell[0]))
+	if play.view._held != -1:
+		_fail("sliding onto a tile kept the drop")
+	await _mouse(_at(play.board.tile_cell[0]), false)
+	await _settle()
+	if not play.history.is_empty():
+		_fail("letting go on a tile struck something")
+	await _mouse(_at(first), true)
+	await _mouse(_at(first), false)
+	await _settle()
+	if play.history.size() != 1:
+		_fail("a click on an empty cell did not strike it")
 
 	# ---- touch only: taps on the cells ----
 	for i in play.data.levels.size():

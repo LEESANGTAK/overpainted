@@ -28,6 +28,8 @@ const Solver := preload("res://scripts/core/solver.gd")
 const TURN_MOVES := 2        ## the room turns this many moves after the blunder...
 ## ...or this long after it, or at a dead end (a variable so tests can shorten it)
 var turn_seconds := 25.0
+var reveal_seconds := 2.6   ## the restored painting is shown alone this long before the result card (tests: 0)
+var _win_seq := 0           ## bumped by undo and a new attempt, so a late result card is not shown
 const SOLVER_LIMIT := 300_000
 
 const BG := Color("#1b170f")
@@ -131,6 +133,7 @@ func load_level(i: int, restarting := false) -> void:
 	hp = board.init_hp
 	history.clear()
 	won = false
+	_win_seq += 1
 	busy = false
 	hints = 0
 	_clear_hint()
@@ -192,6 +195,7 @@ func undo() -> void:
 	sound.emit("undo", 1.0)
 	hp = history.pop_back()
 	won = false
+	_win_seq += 1
 	_clear_hint()
 	if lost_at > 0 and history.size() < lost_at:
 		_forget_all() # the blunder is no longer on the board
@@ -352,6 +356,13 @@ func _win() -> void:
 	if _next_index >= 0:
 		var next_ch := data.chapter_of(data.levels[_next_index])
 		_ov_next.text = Strings.t("next_chapter", {"name": Strings.field(next_ch, "name")}) if next_ch != ch else Strings.t("next")
+	# the rest of the overpaint lifts and the painting is seen alone for a moment, then the card
+	view.play_restore()
+	if reveal_seconds > 0.0:
+		var seq := _win_seq
+		await get_tree().create_timer(reveal_seconds).timeout
+		if seq != _win_seq or not won or not is_inside_tree():
+			return
 	_overlay.show()
 	(_ov_next if _ov_next.visible else _ov_list).grab_focus()
 
@@ -594,7 +605,7 @@ func _build() -> void:
 	_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_overlay)
 	var shade := ColorRect.new()
-	shade.color = Color(0, 0, 0, 0.55)
+	shade.color = Color(0, 0, 0, 0.35) # the restored painting stays visible behind the card
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_overlay.add_child(shade)
 	var center := CenterContainer.new()
