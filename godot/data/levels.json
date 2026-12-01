@@ -335,15 +335,16 @@
       }
     },
     {
-      "id": "p-coat",
+      "id": "p-thin",
       "chapter": "coat",
       "name": "One Coat Left",
       "note": "It lost a coat. It did not lose its place.",
       "rows": [
-        "C.BB.",
-        ".CAB.",
-        "..c..",
-        "A.B.."
+        "AC...",
+        ".a.A.",
+        "....B",
+        "CB...",
+        "CC..."
       ],
       "par": 5,
       "ko": {

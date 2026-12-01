@@ -439,15 +439,16 @@
       }
     },
     {
-      "id": "p-coat",
+      "id": "p-thin",
       "chapter": "coat",
       "name": "One Coat Left",
       "note": "It lost a coat. It did not lose its place.",
       "rows": [
-        "C.BB.",
-        ".CAB.",
-        "..c..",
-        "A.B.."
+        "AC...",
+        ".a.A.",
+        "....B",
+        "CB...",
+        "CC..."
       ],
       "ko": {
         "name": "한 겹 남았다",
@@ -455,12 +456,12 @@
       },
       "par": 5,
       "metrics": {
-        "pRandom": 0.0278,
-        "trapBits": 5.17,
-        "startMoves": 4,
-        "startSafe": 1,
-        "optimalSolutions": 2,
-        "states": 24
+        "pRandom": 0.3241,
+        "trapBits": 1.63,
+        "startMoves": 3,
+        "startSafe": 3,
+        "optimalSolutions": 9,
+        "states": 20
       }
     },
     {
