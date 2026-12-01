@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Overpainted · 테마 시안 (덧칠)</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0d0b10; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: none; touch-action: none; }
+  .ui { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; }
+  .ui button {
+    font: 15px/1 system-ui, sans-serif; color: #cfc4b2; background: rgba(28, 24, 32, .75);
+    border: 1px solid #3d3540; border-radius: 999px; padding: 9px 14px; cursor: pointer;
+  }
+  .ui button:hover { border-color: #b89a5e; color: #f0e4cc; }
+  .tag { position: fixed; top: 14px; left: 18px; font: 12px system-ui, sans-serif; color: #6d6470; letter-spacing: .04em; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="tag">시안 · 덧칠 테마 · 조각 3</div>
+<div class="ui">
+  <button id="undo" title="Z">↶ 되돌리기</button>
+  <button id="restart" title="R">⟲ 처음부터</button>
+  <button id="sound" title="M">♪ 소리</button>
+</div>
+<script type="module" src="./mockup.js"></script>
+</body>
+</html>
