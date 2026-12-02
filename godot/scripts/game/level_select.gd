@@ -59,10 +59,6 @@ func refresh(focus_index := -1) -> void:
 		head.add_theme_constant_override("separation", 14)
 		head.add_child(_label(22, INK, "%d · %s" % [data.chapter_number(ch), Strings.field(ch, "name")]))
 		head.add_child(_label(16, GOLD if done == mains.size() else MUTED, "%d/%d" % [done, mains.size()]))
-		var note := _label(15, MUTED, Strings.field(ch, "note"))
-		note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART # (a phone held upright)
-		head.add_child(note)
 		_list.add_child(head)
 		var row := HFlowContainer.new()
 		row.add_theme_constant_override("h_separation", 10)

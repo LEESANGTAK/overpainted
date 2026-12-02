@@ -3,82 +3,64 @@
     {
       "id": "solvent",
       "name": "Solvent",
-      "note": "The rules, and the first ways to lose.",
       "ko": {
-        "name": "용제",
-        "note": "규칙, 그리고 지는 첫 방법들."
+        "name": "용제"
       }
     },
     {
       "id": "shield",
       "name": "Shields",
-      "note": "What you clear lets the solvent see further.",
       "ko": {
-        "name": "방패",
-        "note": "지운 자리 너머로 시선이 길어진다."
+        "name": "방패"
       }
     },
     {
       "id": "coat",
       "name": "Double Coat",
-      "note": "Some paint takes two matches.",
       "ko": {
-        "name": "두 겹",
-        "note": "어떤 물감은 두 번 맞춰야 벗겨진다."
+        "name": "두 겹"
       }
     },
     {
       "id": "under",
       "name": "Undercoat",
-      "note": "Paint laid over other paint.",
       "ko": {
-        "name": "밑칠",
-        "note": "물감 위에 칠한 물감."
+        "name": "밑칠"
       }
     },
     {
       "id": "mix",
       "name": "Mixed Paint",
-      "note": "One dab, two pigments.",
       "ko": {
-        "name": "혼색",
-        "note": "한 덩이, 두 안료."
+        "name": "혼색"
       }
     },
     {
       "id": "palette",
       "name": "The Palette",
-      "note": "Mix what the cell sees.",
       "ko": {
-        "name": "팔레트",
-        "note": "그 칸에서 보이는 색을 섞는다."
+        "name": "팔레트"
       }
     },
     {
       "id": "tape",
       "name": "Masking Tape",
-      "note": "A shield the restorer lays down.",
       "ko": {
-        "name": "테이프",
-        "note": "복원가가 직접 놓는 방패."
+        "name": "테이프"
       }
     },
     {
       "id": "orig",
       "name": "Original Paint",
-      "note": "Some paint is the painting. Leave it.",
       "ko": {
-        "name": "원본",
-        "note": "어떤 물감은 그림 그 자체다. 그대로 둔다."
+        "name": "원본"
       }
     },
     {
       "id": "together",
       "name": "All Together",
-      "note": "Everything so far, in small paintings.",
       "ko": {
-        "name": "종합",
-        "note": "지금까지의 모든 것, 작은 그림으로."
+        "name": "종합"
       }
     }
   ],
@@ -87,7 +69,6 @@
       "id": "p-01",
       "chapter": "solvent",
       "name": "First Solvent",
-      "note": "Strike an empty spot. Matching pigments in its four lines of sight dissolve.",
       "rows": [
         "A...A",
         ".....",
@@ -103,15 +84,13 @@
         "states": 4
       },
       "ko": {
-        "name": "첫 용제",
-        "note": "빈칸을 두드리세요. 네 방향 시선 끝에 걸린 같은 안료끼리 녹아내립니다."
+        "name": "첫 용제"
       }
     },
     {
       "id": "p-02",
       "chapter": "solvent",
       "name": "The Cross",
-      "note": "One strike can lift up to four layers at once.",
       "rows": [
         "..A..",
         ".....",
@@ -129,23 +108,20 @@
         "states": 4
       },
       "ko": {
-        "name": "십자",
-        "note": "한 번의 타격으로 네 겹까지 벗겨낼 수 있습니다."
+        "name": "십자"
       }
     },
     {
       "id": "p-alone",
       "chapter": "solvent",
       "name": "Left Alone",
-      "note": "Every painting can be restored. But a strike can leave a pigment with no partner.",
       "rows": [
         "A.A",
         ".A.",
         "A.."
       ],
       "ko": {
-        "name": "외톨이",
-        "note": "모든 그림은 복원할 수 있습니다. 다만 어떤 타격은 짝 없는 안료를 남깁니다."
+        "name": "외톨이"
       },
       "par": 2,
       "metrics": {
@@ -161,7 +137,6 @@
       "id": "p-03",
       "chapter": "solvent",
       "name": "Fragment 3",
-      "note": "Two pigments. Watch what each strike leaves behind.",
       "rows": [
         ".A..A",
         "A.A.B",
@@ -178,15 +153,13 @@
         "states": 24
       },
       "ko": {
-        "name": "조각 3",
-        "note": "두 가지 안료. 타격할 때마다 무엇이 남는지 살펴보세요."
+        "name": "조각 3"
       }
     },
     {
       "id": "p-pair",
       "chapter": "solvent",
       "name": "Fragment 4",
-      "note": "Two tiles side by side can never see each other.",
       "rows": [
         "BA...",
         ".B...",
@@ -194,8 +167,7 @@
         "...AA"
       ],
       "ko": {
-        "name": "조각 4",
-        "note": "나란히 붙은 두 장은 서로를 볼 수 없습니다."
+        "name": "조각 4"
       },
       "par": 4,
       "metrics": {
@@ -211,7 +183,6 @@
       "id": "p-05",
       "chapter": "solvent",
       "name": "Fragment 5",
-      "note": "Three pigments. Some strikes close doors.",
       "rows": [
         "..C.C",
         "...CC",
@@ -229,15 +200,13 @@
         "states": 153
       },
       "ko": {
-        "name": "조각 5",
-        "note": "세 가지 안료. 어떤 타격은 길을 막아버립니다."
+        "name": "조각 5"
       }
     },
     {
       "id": "p-06",
       "chapter": "solvent",
       "name": "Fragment 6",
-      "note": "Three pigments. Some strikes close doors.",
       "rows": [
         "AB...",
         "A..A.",
@@ -255,15 +224,13 @@
         "states": 99
       },
       "ko": {
-        "name": "조각 6",
-        "note": "세 가지 안료. 어떤 타격은 길을 막아버립니다."
+        "name": "조각 6"
       }
     },
     {
       "id": "p-order",
       "chapter": "shield",
       "name": "Not Yet",
-      "note": "When the paint sets, the mistake is often earlier than the last strike.",
       "rows": [
         ".BBC.",
         "..B..",
@@ -281,15 +248,13 @@
         "states": 31
       },
       "ko": {
-        "name": "아직 아니야",
-        "note": "물감이 굳었다면, 실수는 대개 마지막 수보다 더 앞에 있습니다."
+        "name": "아직 아니야"
       }
     },
     {
       "id": "p-reach",
       "chapter": "shield",
       "name": "All the Way",
-      "note": "Clear a layer, and the line of sight runs further.",
       "rows": [
         "BC...",
         ".B...",
@@ -298,8 +263,7 @@
         "..A.."
       ],
       "ko": {
-        "name": "끝까지",
-        "note": "지운 자리 너머로, 시선은 더 멀리 닿습니다."
+        "name": "끝까지"
       },
       "par": 3,
       "metrics": {
@@ -315,7 +279,6 @@
       "id": "p-apart",
       "chapter": "shield",
       "name": "Fragment 7",
-      "note": "Old tape: someone masked this spot long ago. It never comes off, and blocks the solvent.",
       "rows": [
         "B.C..",
         "..B.A",
@@ -324,8 +287,7 @@
         "B.C.."
       ],
       "ko": {
-        "name": "조각 7",
-        "note": "오래된 테이프: 누군가 오래전에 이 자리를 가려 두었습니다. 떼어지지 않고, 용제의 시선을 가로막습니다."
+        "name": "조각 7"
       },
       "par": 5,
       "metrics": {
@@ -341,7 +303,6 @@
       "id": "p-08",
       "chapter": "shield",
       "name": "Fragment 8",
-      "note": "Old tape: someone masked this spot long ago. It never comes off, and blocks the solvent.",
       "rows": [
         "#.A.AA",
         "C.....",
@@ -360,15 +321,13 @@
         "states": 176
       },
       "ko": {
-        "name": "조각 8",
-        "note": "오래된 테이프: 누군가 오래전에 이 자리를 가려 두었습니다. 떼어지지 않고, 용제의 시선을 가로막습니다."
+        "name": "조각 8"
       }
     },
     {
       "id": "p-hold",
       "chapter": "shield",
       "name": "All at Once",
-      "note": "Four of one pigment can lift in a single strike.",
       "rows": [
         ".CAA.",
         "AA.A.",
@@ -376,8 +335,7 @@
         "CCAA."
       ],
       "ko": {
-        "name": "한꺼번에",
-        "note": "같은 색 네 장이 한 번에 녹을 수도 있습니다."
+        "name": "한꺼번에"
       },
       "par": 4,
       "metrics": {
@@ -393,15 +351,13 @@
       "id": "p-twice",
       "chapter": "coat",
       "name": "Twice",
-      "note": "Double coat: it takes two matches. The first only lifts the top coat.",
       "rows": [
         "aAAA",
         "....",
         "...A"
       ],
       "ko": {
-        "name": "두 번",
-        "note": "두 겹 칠: 두 번 맞춰야 벗겨집니다. 첫 매치에는 윗겹만 떨어져 나갑니다."
+        "name": "두 번"
       },
       "par": 3,
       "metrics": {
@@ -417,7 +373,6 @@
       "id": "p-count",
       "chapter": "coat",
       "name": "Count the Coats",
-      "note": "Five tiles. Count again.",
       "rows": [
         "B...",
         "..bB",
@@ -425,8 +380,7 @@
         "..B."
       ],
       "ko": {
-        "name": "겹을 세라",
-        "note": "다섯 장. 다시 세어 보세요."
+        "name": "겹을 세라"
       },
       "par": 3,
       "metrics": {
@@ -442,7 +396,6 @@
       "id": "p-thin",
       "chapter": "coat",
       "name": "One Coat Left",
-      "note": "It lost a coat. It did not lose its place.",
       "rows": [
         "AC...",
         ".a.A.",
@@ -451,8 +404,7 @@
         "CC..."
       ],
       "ko": {
-        "name": "한 겹 남았다",
-        "note": "한 겹을 잃었을 뿐, 자리를 잃은 건 아니다."
+        "name": "한 겹 남았다"
       },
       "par": 5,
       "metrics": {
@@ -468,7 +420,6 @@
       "id": "p-09",
       "chapter": "coat",
       "name": "Fragment 9",
-      "note": "Double coat: it takes two matches. The first only lifts the top coat.",
       "rows": [
         "..B...",
         "....C.",
@@ -487,15 +438,13 @@
         "states": 745
       },
       "ko": {
-        "name": "조각 9",
-        "note": "두 겹 칠: 두 번 맞춰야 벗겨집니다. 첫 매치에는 윗겹만 떨어져 나갑니다."
+        "name": "조각 9"
       }
     },
     {
       "id": "p-10",
       "chapter": "coat",
       "name": "Fragment 10",
-      "note": "Double coat: it takes two matches. The first only lifts the top coat.",
       "rows": [
         ".BC..B",
         "Ac.C.A",
@@ -514,8 +463,7 @@
         "states": 1520
       },
       "ko": {
-        "name": "조각 10",
-        "note": "두 겹 칠: 두 번 맞춰야 벗겨집니다. 첫 매치에는 윗겹만 떨어져 나갑니다."
+        "name": "조각 10"
       },
       "extra": true,
       "parent": "p-09"
@@ -524,7 +472,6 @@
       "id": "p-under",
       "chapter": "under",
       "name": "Underneath",
-      "note": "Some paint was laid over other paint. The coat beneath shows at the corner.",
       "rows": [
         ".AbA.",
         "....A",
@@ -538,8 +485,7 @@
         "....."
       ],
       "ko": {
-        "name": "밑칠",
-        "note": "어떤 물감은 다른 물감 위에 칠해졌습니다. 아래 겹의 색은 모서리에 보입니다."
+        "name": "밑칠"
       },
       "par": 4,
       "metrics": {
@@ -555,7 +501,6 @@
       "id": "p-onemore",
       "chapter": "under",
       "name": "One More Below",
-      "note": "Count what lies beneath. Sometimes it makes three.",
       "rows": [
         "AAa.",
         "...B",
@@ -569,8 +514,7 @@
         "...."
       ],
       "ko": {
-        "name": "하나 더, 아래에",
-        "note": "아래에 깔린 것까지 세어 보세요. 셋이 될 때도 있습니다."
+        "name": "하나 더, 아래에"
       },
       "par": 3,
       "metrics": {
@@ -586,7 +530,6 @@
       "id": "p-peel",
       "chapter": "under",
       "name": "Peel Together",
-      "note": "When a top coat goes, the tile takes the colour beneath.",
       "rows": [
         "A.B.A",
         "..C.c",
@@ -602,8 +545,7 @@
         "....B"
       ],
       "ko": {
-        "name": "함께 벗기기",
-        "note": "윗겹이 벗겨지면, 그 자리는 아래 겹의 색이 됩니다."
+        "name": "함께 벗기기"
       },
       "par": 6,
       "metrics": {
@@ -619,7 +561,6 @@
       "id": "p-turn",
       "chapter": "under",
       "name": "Turncoat",
-      "note": "Peeled paint can change sides.",
       "rows": [
         "A....",
         "..BAa",
@@ -633,8 +574,7 @@
         "....."
       ],
       "ko": {
-        "name": "변절자",
-        "note": "벗겨진 칠은 편을 바꾸기도 합니다."
+        "name": "변절자"
       },
       "par": 5,
       "metrics": {
@@ -650,7 +590,6 @@
       "id": "p-toosoon",
       "chapter": "under",
       "name": "Too Soon to Peel",
-      "note": "There is red under the blue. The question is when it shows.",
       "rows": [
         "..C..",
         "...B.",
@@ -664,8 +603,7 @@
         ".A..."
       ],
       "ko": {
-        "name": "벗기기엔 이르다",
-        "note": "파랑 밑에 빨강이 있습니다. 언제 드러낼지가 문제입니다."
+        "name": "벗기기엔 이르다"
       },
       "par": 5,
       "metrics": {
@@ -681,7 +619,6 @@
       "id": "p-mix1",
       "chapter": "mix",
       "name": "Both Sides",
-      "note": "Mixed paint: red and blue in one dab. It pairs with either, or with both at once.",
       "rows": [
         ".AA.",
         "..AB",
@@ -693,8 +630,7 @@
         "...."
       ],
       "ko": {
-        "name": "양쪽 다",
-        "note": "혼색: 빨강과 파랑이 한 덩이에. 어느 쪽과도 짝이 됩니다. 둘 다와 한꺼번에도."
+        "name": "양쪽 다"
       },
       "par": 2,
       "metrics": {
@@ -710,7 +646,6 @@
       "id": "p-mix2",
       "chapter": "mix",
       "name": "One Too Many",
-      "note": "Two colours in one strike is not always generous.",
       "rows": [
         "A...",
         "..B.",
@@ -724,8 +659,7 @@
         "...."
       ],
       "ko": {
-        "name": "하나 더 많이",
-        "note": "한 번에 두 색이 늘 넉넉한 건 아닙니다."
+        "name": "하나 더 많이"
       },
       "par": 2,
       "metrics": {
@@ -741,7 +675,6 @@
       "id": "p-mix3",
       "chapter": "mix",
       "name": "Pick a Side",
-      "note": "A mixed dab goes one way only. Send it where it is needed.",
       "rows": [
         "B..A",
         ".AAA",
@@ -753,8 +686,7 @@
         "...."
       ],
       "ko": {
-        "name": "편 고르기",
-        "note": "혼색은 한쪽으로만 갈 수 있습니다. 필요한 쪽으로 보내세요."
+        "name": "편 고르기"
       },
       "par": 3,
       "metrics": {
@@ -770,7 +702,6 @@
       "id": "p-mix4",
       "chapter": "mix",
       "name": "Two Mixes",
-      "note": "Two mixed dabs. They do not have to choose the same side.",
       "rows": [
         ".BB..",
         "..B.A",
@@ -782,8 +713,7 @@
         "....B"
       ],
       "ko": {
-        "name": "두 혼색",
-        "note": "혼색이 둘. 같은 편을 고를 필요는 없습니다."
+        "name": "두 혼색"
       },
       "par": 3,
       "metrics": {
@@ -799,7 +729,6 @@
       "id": "p-mix5",
       "chapter": "mix",
       "name": "Not Each Other",
-      "note": "Two mixes, side by side.",
       "rows": [
         "....",
         "AAB.",
@@ -813,8 +742,7 @@
         ".AB."
       ],
       "ko": {
-        "name": "서로가 아니다",
-        "note": "혼색 둘이 나란히 있습니다."
+        "name": "서로가 아니다"
       },
       "par": 3,
       "metrics": {
@@ -830,7 +758,6 @@
       "id": "p-palette1",
       "chapter": "palette",
       "name": "Taken to Mix",
-      "note": "The palette takes paint from the tiles a cell sees and mixes it there. Blue is one too many.",
       "rows": [
         "B..",
         "BA.",
@@ -838,8 +765,7 @@
       ],
       "palette": 1,
       "ko": {
-        "name": "덜어 와 섞기",
-        "note": "팔레트는 그 칸에서 보이는 타일의 물감을 덜어 와 그 자리에서 섞습니다. 파랑이 하나 남습니다."
+        "name": "덜어 와 섞기"
       },
       "par": 3,
       "metrics": {
@@ -855,7 +781,6 @@
       "id": "p-palette2",
       "chapter": "palette",
       "name": "Three Pigments",
-      "note": "Red, blue and ochre. Choose which two to take.",
       "rows": [
         "..BC",
         "A.CB",
@@ -863,8 +788,7 @@
       ],
       "palette": 1,
       "ko": {
-        "name": "세 가지 물감",
-        "note": "빨강, 파랑, 황토. 어느 두 색을 덜어 올지 고르세요."
+        "name": "세 가지 물감"
       },
       "par": 3,
       "metrics": {
@@ -880,7 +804,6 @@
       "id": "p-palette3",
       "chapter": "palette",
       "name": "Strike First",
-      "note": "Every place you can mix right now is wrong.",
       "rows": [
         "AA..",
         "A.B.",
@@ -888,8 +811,7 @@
       ],
       "palette": 1,
       "ko": {
-        "name": "먼저 치고 섞기",
-        "note": "지금 섞을 수 있는 자리는 모두 틀렸습니다."
+        "name": "먼저 치고 섞기"
       },
       "par": 3,
       "metrics": {
@@ -905,7 +827,6 @@
       "id": "p-palette4",
       "chapter": "palette",
       "name": "From the Top Coat",
-      "note": "A double coat gives only its top coat. The coat underneath stays, and still needs a partner.",
       "rows": [
         "A..B",
         "aA.B",
@@ -913,8 +834,7 @@
       ],
       "palette": 1,
       "ko": {
-        "name": "위 겹을 덜어",
-        "note": "두 겹에서는 위 겹만 덜어 옵니다. 아래 겹은 남아서 짝을 찾습니다."
+        "name": "위 겹을 덜어"
       },
       "par": 4,
       "metrics": {
@@ -930,7 +850,6 @@
       "id": "p-mask",
       "chapter": "tape",
       "name": "Masking",
-      "note": "Tape an empty spot and the solvent cannot see past it. Taping is a move too.",
       "rows": [
         "..BB",
         "B..B",
@@ -938,8 +857,7 @@
       ],
       "tape": 1,
       "ko": {
-        "name": "가리기",
-        "note": "빈칸에 테이프를 붙이면 용제의 시선이 그 너머로 가지 않습니다. 테이프를 붙이는 것도 한 수입니다."
+        "name": "가리기"
       },
       "par": 3,
       "metrics": {
@@ -955,7 +873,6 @@
       "id": "p-after",
       "chapter": "tape",
       "name": "Not First",
-      "note": "Tape does not always go on first.",
       "rows": [
         "AAB.",
         "AB.A",
@@ -963,8 +880,7 @@
       ],
       "tape": 1,
       "ko": {
-        "name": "먼저가 아니다",
-        "note": "테이프가 늘 먼저인 것은 아닙니다."
+        "name": "먼저가 아니다"
       },
       "par": 4,
       "metrics": {
@@ -980,7 +896,6 @@
       "id": "p-inplace",
       "chapter": "tape",
       "name": "In Its Place",
-      "note": "Some shields have to go. Their place does not have to open.",
       "rows": [
         "..BB",
         ".ACB",
@@ -989,8 +904,7 @@
       ],
       "tape": 1,
       "ko": {
-        "name": "그 자리에",
-        "note": "어떤 방패는 치워야 합니다. 그 자리까지 열어 둘 필요는 없습니다."
+        "name": "그 자리에"
       },
       "par": 5,
       "metrics": {
@@ -1006,7 +920,6 @@
       "id": "p-waitcoat",
       "chapter": "tape",
       "name": "Wait for the Coat",
-      "note": "Tape blocks every look, even the ones you still need.",
       "rows": [
         "...CB",
         "..A.A",
@@ -1015,8 +928,7 @@
       ],
       "tape": 1,
       "ko": {
-        "name": "두 겹을 기다려",
-        "note": "테이프는 모든 시선을 막습니다. 아직 필요한 시선까지도."
+        "name": "두 겹을 기다려"
       },
       "par": 6,
       "metrics": {
@@ -1032,7 +944,6 @@
       "id": "p-orig1",
       "chapter": "orig",
       "name": "Not Yours to Lift",
-      "note": "The dull, cracked dab is the painting itself. Lift the overpaint around it, never the original.",
       "rows": [
         "A.A",
         "..A",
@@ -1044,8 +955,7 @@
         "..."
       ],
       "ko": {
-        "name": "손대지 말 것",
-        "note": "칙칙하고 금이 간 물감은 그림 그 자체입니다. 둘레의 덧칠만 벗기고, 원본은 남기세요."
+        "name": "손대지 말 것"
       },
       "par": 2,
       "metrics": {
@@ -1062,7 +972,6 @@
       "id": "p-orig2",
       "chapter": "orig",
       "name": "Out of Its Sight",
-      "note": "The original looks along its row and column too. Pair the overpaint where it cannot see.",
       "rows": [
         "BBB.",
         "A...",
@@ -1076,8 +985,7 @@
         "...o"
       ],
       "ko": {
-        "name": "원본의 눈 밖에서",
-        "note": "원본도 가로세로로 봅니다. 원본의 눈이 닿지 않는 곳에서 짝을 지으세요."
+        "name": "원본의 눈 밖에서"
       },
       "par": 3,
       "metrics": {
@@ -1094,7 +1002,6 @@
       "id": "p-orig3",
       "chapter": "orig",
       "name": "Seven and One",
-      "note": "Seven reds to lift, and one red that stays. Every line it can see is closed to you.",
       "rows": [
         "A.A.",
         "..AA",
@@ -1108,8 +1015,7 @@
         "...."
       ],
       "ko": {
-        "name": "일곱과 하나",
-        "note": "벗길 빨강이 일곱, 남을 빨강이 하나. 그 하나가 보는 줄은 모두 닫혀 있습니다."
+        "name": "일곱과 하나"
       },
       "par": 3,
       "metrics": {
@@ -1126,7 +1032,6 @@
       "id": "p-orig4",
       "chapter": "orig",
       "name": "The Red You Can't Borrow",
-      "note": "The palette takes from original paint too, and that ruins the painting. One red is overpaint; the other is the painting's.",
       "rows": [
         "...B",
         "A.BA",
@@ -1141,8 +1046,7 @@
       ],
       "palette": 1,
       "ko": {
-        "name": "빌릴 수 없는 빨강",
-        "note": "팔레트는 원본에서도 물감을 덜어 옵니다. 그러면 그림이 망가집니다. 빨강 하나는 덧칠, 하나는 그림의 것입니다."
+        "name": "빌릴 수 없는 빨강"
       },
       "par": 3,
       "metrics": {
@@ -1159,7 +1063,6 @@
       "id": "p-orig5",
       "chapter": "orig",
       "name": "Close Its Eyes",
-      "note": "Two blues meet right below the original.",
       "rows": [
         ".BA.",
         "..BA",
@@ -1174,8 +1077,7 @@
       ],
       "tape": 1,
       "ko": {
-        "name": "원본의 눈을 가리고",
-        "note": "파랑 둘이 원본 바로 아래에서 만납니다."
+        "name": "원본의 눈을 가리고"
       },
       "par": 4,
       "metrics": {
@@ -1192,7 +1094,6 @@
       "id": "p-chain",
       "chapter": "together",
       "name": "Chain",
-      "note": "Clear one thing, and the next way opens.",
       "rows": [
         "B.C..",
         ".B...",
@@ -1201,8 +1102,7 @@
         "C.C.."
       ],
       "ko": {
-        "name": "사슬",
-        "note": "하나를 치우면, 다음 길이 열립니다."
+        "name": "사슬"
       },
       "par": 4,
       "metrics": {
@@ -1218,7 +1118,6 @@
       "id": "p-hiding",
       "chapter": "together",
       "name": "One Is Hiding",
-      "note": "Not every red is on top.",
       "rows": [
         ".A.B",
         "a..A",
@@ -1233,8 +1132,7 @@
       ],
       "tape": 1,
       "ko": {
-        "name": "하나는 숨어 있다",
-        "note": "모든 빨강이 위에 있는 건 아닙니다."
+        "name": "하나는 숨어 있다"
       },
       "par": 5,
       "metrics": {
@@ -1250,7 +1148,6 @@
       "id": "p-sameside",
       "chapter": "together",
       "name": "Same Side",
-      "note": "Two mixes again. The double coat decides the side.",
       "rows": [
         "..BA",
         "...A",
@@ -1264,8 +1161,7 @@
         "..A."
       ],
       "ko": {
-        "name": "같은 편",
-        "note": "다시 혼색이 둘. 어느 편인지는 두 겹이 정합니다."
+        "name": "같은 편"
       },
       "par": 4,
       "metrics": {
@@ -1281,7 +1177,6 @@
       "id": "p-guard",
       "chapter": "together",
       "name": "The Mix Stands Guard",
-      "note": "A mix in front of the original.",
       "rows": [
         "A.B.",
         ".BBB",
@@ -1301,8 +1196,7 @@
         "...."
       ],
       "ko": {
-        "name": "혼색이 지키는 것",
-        "note": "원본 앞의 혼색."
+        "name": "혼색이 지키는 것"
       },
       "par": 3,
       "metrics": {
@@ -1319,7 +1213,6 @@
       "id": "p-third",
       "chapter": "together",
       "name": "The Third Beneath",
-      "note": "Peel in the right order.",
       "rows": [
         "...B.",
         ".A...",
@@ -1335,8 +1228,7 @@
         "...A."
       ],
       "ko": {
-        "name": "세 번째는 아래에",
-        "note": "벗기는 데에도 순서가 있습니다."
+        "name": "세 번째는 아래에"
       },
       "par": 5,
       "metrics": {
@@ -1352,7 +1244,6 @@
       "id": "p-beside",
       "chapter": "together",
       "name": "Beside the Original",
-      "note": "Two coats of red, right beside a red that stays.",
       "rows": [
         "...Ba",
         "....A",
@@ -1367,8 +1258,7 @@
       ],
       "palette": 1,
       "ko": {
-        "name": "원본 곁에서",
-        "note": "두 겹 빨강, 그 바로 곁에 남아야 할 빨강."
+        "name": "원본 곁에서"
       },
       "par": 4,
       "metrics": {
@@ -1385,7 +1275,6 @@
       "id": "p-redshare",
       "chapter": "together",
       "name": "Save One for Red",
-      "note": "One red, and two dabs that could be red.",
       "rows": [
         "BA..",
         "B...",
@@ -1400,8 +1289,7 @@
       ],
       "tape": 1,
       "ko": {
-        "name": "빨강 몫",
-        "note": "빨강은 하나, 빨강이 될 수 있는 덩이는 둘."
+        "name": "빨강 몫"
       },
       "par": 5,
       "metrics": {
@@ -1417,7 +1305,6 @@
       "id": "p-11",
       "chapter": "together",
       "name": "Large Canvas I",
-      "note": "Everything together.",
       "rows": [
         ".AB#.A.",
         "..CC.A.",
@@ -1436,8 +1323,7 @@
         "states": 144
       },
       "ko": {
-        "name": "큰 화폭 I",
-        "note": "지금까지의 모든 것."
+        "name": "큰 화폭 I"
       },
       "extra": true,
       "parent": "p-redshare"
@@ -1446,7 +1332,6 @@
       "id": "p-12",
       "chapter": "together",
       "name": "Large Canvas II",
-      "note": "Everything together.",
       "rows": [
         "..Cd#A.",
         "A.....A",
@@ -1465,8 +1350,7 @@
         "states": 784
       },
       "ko": {
-        "name": "큰 화폭 II",
-        "note": "지금까지의 모든 것."
+        "name": "큰 화폭 II"
       },
       "extra": true,
       "parent": "p-11"

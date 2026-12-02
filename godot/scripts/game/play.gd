@@ -65,7 +65,6 @@ var _cursor_w := 0          ## board width the cursor index was made for
 var view: BoardView
 var _chapter_label: Label
 var _name_label: Label
-var _note_label: Label
 var _back: Button
 var _picker: OptionButton   ## developer picker (editor runs only)
 var _hud: Label
@@ -171,7 +170,6 @@ func _label_level() -> void:
 	var ch := data.chapter_of(def)
 	_chapter_label.text = Strings.t("chapter_label", {"n": data.chapter_number(ch), "name": Strings.field(ch, "name")})
 	_name_label.text = Strings.field(def, "name")
-	_note_label.text = Strings.field(def, "note")
 
 
 ## The previous / next painting that is open, in list order (LB/RB, Page Up/Down).
@@ -557,9 +555,8 @@ func _build() -> void:
 	header.add_child(titles)
 	_chapter_label = _label(16, GOLD)
 	_name_label = _label(34, INK)
-	_note_label = _label(17, MUTED)
-	_note_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	for l in [_chapter_label, _name_label, _note_label]:
+	# no note under the name (designer, 2026-12-02): the rules are learnt from the material, not told
+	for l in [_chapter_label, _name_label]:
 		titles.add_child(l)
 	_picker = OptionButton.new()
 	_picker.focus_mode = Control.FOCUS_NONE
