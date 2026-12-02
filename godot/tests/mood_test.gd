@@ -2,7 +2,7 @@ extends SceneTree
 ## The room's mood and hints (port stage 5), through the real screens:
 ##   - a blunder does not turn the room; TURN_MOVES moves later it does (music lost, canvas drying)
 ##   - undo back past the blunder calms it; the timer turns it too; a dead end turns it at once
-##   - a hint marks the first move of a shortest line, counts in the result, says so when lost
+##   - a hint marks the first move of a shortest line, is counted (for the log), says so when lost
 ##   - sound effects: a strike, a miss, a top coat, a mixed tile, undo, restart and a win each ask for
 ##     their sound, every sound asked for exists (sfx.gd), and a picked recording is used when there
 ##   - M toggles the sound (saved, the music and effects buses muted)
@@ -63,6 +63,8 @@ func _find_blunder(after: int) -> Dictionary:
 
 func _strike(c: int) -> void:
 	await play._on_cell_pressed(c)
+	while play.view.cues_pending(): # its sounds come as the drop lands and the paint lifts
+		await process_frame
 	await _frames()
 
 
@@ -145,7 +147,7 @@ func _run() -> void:
 	_check(play.view._hint == -1, "the hint stayed after the strike")
 	for m in Solver.analyze(play.board, play.hp).solution:
 		await _strike(m.cell)
-	_check(play.won and play._ov_result.text.contains("1"), "the result does not count the hint: %s" % play._ov_result.text)
+	_check(play.won and play.hints == 1, "the hint was not counted: %d" % play.hints) # (logged, not shown: no score on the card)
 	if not found.is_empty():
 		game.open_level(found.index)
 		await _strike(found.blunder)
@@ -153,7 +155,7 @@ func _run() -> void:
 		_check(play.hints == 0 and play._status.text != "", "a hint on a lost attempt did not say so")
 
 	# ---- sound effects ----
-	_check(heard.has("win") and heard.has("lift"), "a strike and a win made no sound: %s" % [heard])
+	_check(heard.has("lift") and not heard.has("win"), "a strike made no sound, or a win made one: %s" % [heard])
 	for level_id in ["p-twice", "p-mix1"]:
 		var li: int = play.data.index_of(level_id)
 		_check(li >= 0, "no level %s" % level_id)
@@ -179,7 +181,7 @@ func _run() -> void:
 	play.undo()
 	await _strike(Solver.analyze(play.board).solution[0].cell)
 	play.restart()
-	for n in ["fizzle", "undo", "restart"]:
+	for n in ["drop", "soak", "undo", "restart"]:
 		_check(n in heard, "no %s sound: %s" % [n, heard])
 	for n in heard + ["tick", "ruin", "tape_on", "tape_off", "palette"]:
 		_check(game.sfx.has(n), "sound %s is asked for but not made" % n)

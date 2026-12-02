@@ -7,6 +7,7 @@ extends Control
 ## clicks on cells. It never changes the state itself: play.gd does.
 
 signal cell_pressed(cell: int)
+signal cue(sound: String, pitch: float)  ## a sound for what the material is doing right now (sfx.gd)
 
 const Rules := preload("res://scripts/core/rules.gd")
 const Art := preload("res://scripts/game/canvas_art.gd")
@@ -87,6 +88,7 @@ var _stains := []         ## {at (cells), t0}: wet where paint came off
 var _reveal := PackedFloat32Array()      ## per cell, how open the overpaint is (0..1)
 var _reveal_from := PackedFloat32Array() ## per cell, when it began to open (-1: closed)
 var _restore_t0 := -1.0
+var _cues := []           ## {at, sound, pitch}: sounds timed to the staging (the drop lands, a dab lifts)
 
 static var _cursor_set := false
 
@@ -172,6 +174,7 @@ func _new_board() -> void:
 	_lift.clear()
 	_shine.clear()
 	_drops.clear()
+	_cues.clear()
 	_trails.clear()
 	_flakes.clear()
 	_stains.clear()
@@ -398,9 +401,24 @@ func _ray_segment(from: int, ray: Dictionary) -> Array:
 ## Play the strike on `cell` lifting `hits`: a drop of solvent lands, runs along the threads, and each
 ## dab it lifts glistens, cracks and falls away. Call it with the state from before the strike, then
 ## show the state after at once: the lifting dabs are drawn as they were until they fall. Returns the
-## seconds until the last one has fallen (flakes and the opening overpaint go on after).
-func play_lift(cell: int, hits: Array) -> float:
-	return _strike(cell, _now(), hits, false)
+## seconds until the last one has fallen (flakes and the opening overpaint go on after). `sounds`
+## ([name, pitch] pairs) play as the first dab cracks.
+func play_lift(cell: int, hits: Array, sounds: Array = []) -> float:
+	var t0 := _now()
+	var end := _strike(cell, t0, hits, false)
+	var crack := INF
+	for t in hits:
+		if _lift.has(t):
+			crack = minf(crack, _lift[t].start + _lift[t].glisten)
+	if crack < INF:
+		for s in sounds:
+			_cues.append({"at": crack, "sound": s[0], "pitch": s[1]})
+	return end
+
+
+## A sound still waiting for its moment in the staging.
+func cues_pending() -> bool:
+	return not _cues.is_empty()
 
 
 ## A strike that lifts nothing: the solvent runs and soaks in.
@@ -411,6 +429,7 @@ func play_fizzle(cell: int) -> void:
 ## Stop what a strike is still playing on the board (undo, restart): dabs mid-lift are simply there or
 ## gone as the state says, with no flakes; the wet lines fade on their own.
 func settle() -> void:
+	_cues.clear()
 	_lift.clear()
 	_shine.clear()
 	_drops.clear()
@@ -437,6 +456,9 @@ func _strike(cell: int, t0: float, hits: Array, fizzle: bool) -> float:
 	# it falls from where the bead is (it may still be gliding into place), else from over the cell
 	var from := _bead if _bead_a > 0.5 else _drop_point(cell)
 	_drops.append({"at": _cell_center(cell), "from": (from - _origin) / _cell, "t0": t0 - (gathered if held else 0.0), "gather": gathered, "fall": gathered + fall, "size": size})
+	# it lands (a small drop higher), then soaks in
+	_cues.append({"at": t0 + land, "sound": "drop", "pitch": lerpf(1.3, 1.0, (size - 0.45) / 0.55)})
+	_cues.append({"at": t0 + land, "sound": "soak", "pitch": 1.0 if not fizzle else 0.92})
 	_bead_grow = 0.0 # the bead became this drop; a new one gathers
 	var end := land
 	for ray in r.rays:
@@ -492,6 +514,11 @@ func _process(delta: float) -> void:
 	if board == null:
 		return
 	var now := _now()
+	var due := _cues.filter(func(q): return q.at <= now)
+	if not due.is_empty():
+		_cues = _cues.filter(func(q): return q.at > now)
+		for q in due:
+			cue.emit(q.sound, q.pitch)
 	_spawn_due(now)
 	for t in _lift.keys():
 		if _lift[t].flaked:

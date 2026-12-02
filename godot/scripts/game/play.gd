@@ -1,5 +1,5 @@
 extends Control
-## Grey-box play screen (port stages 2-5): one painting at a time — strike, undo, restart, win, stars,
+## Grey-box play screen (port stages 2-5): one painting at a time — strike, undo, restart, win,
 ## hints, and the quiet turn of the room when an attempt has gone wrong.
 ## The screen is built in code; art and staging come later. game.gd owns it and the list of paintings.
 ## Input: mouse, touch (taps arrive as clicks), keyboard and gamepad (a cursor on the board; see
@@ -75,8 +75,6 @@ var _restart: Button
 var _keys: Label
 var _overlay: Control
 var _ov_title: Label
-var _ov_stars: Label
-var _ov_result: Label
 var _ov_chapter: Label
 var _ov_retry: Button
 var _ov_extra: Button
@@ -222,17 +220,18 @@ func _on_cell_pressed(c: int) -> void:
 		return # a tile, a wall or tape: nothing to strike
 	logged.emit("strike", {"cell": c, "hits": r.hits.size(), "fizzle": r.hits.size() < 2})
 	if r.hits.size() < 2:
-		view.play_fizzle(c)
-		sound.emit("fizzle", 1.0)
+		view.play_fizzle(c) # the drop lands and soaks in (its sounds come from the view)
 		return
-	sound.emit(_lift_sound(r.hits), 1.0 + 0.04 * (r.hits.size() - 2)) # more paint at once, a little higher
-	# the state changes now; the view plays the lift on behind, so the next move never waits for it
-	var lifted := view.play_lift(c, r.hits)
+	# the state changes now; the view plays the lift on behind, so the next move never waits for it.
+	# Its sounds follow the material: the drop lands, soaks in, and the paint lifts as it cracks.
+	var after := Rules.apply_hits(hp, r.hits)
+	var sounds := [[_lift_sound(r.hits), 1.0 + 0.04 * (r.hits.size() - 2)]] # more paint at once, a little higher
+	if Rules.is_ruined(board, after) and not Rules.is_ruined(board, hp):
+		sounds.append(["ruin", 1.0])
+	var lifted := view.play_lift(c, r.hits, sounds)
 	history.append(hp)
-	hp = Rules.apply_hits(hp, r.hits)
+	hp = after
 	_clear_hint()
-	if Rules.is_ruined(board, hp) and not Rules.is_ruined(board, history.back()):
-		sound.emit("ruin", 1.0)
 	if Rules.is_won(board, hp):
 		won = true # no more moves; the painting is restored once the last dab has fallen
 		_refresh()
@@ -338,10 +337,10 @@ func _win() -> void:
 	var chapter_was_done := data.chapter_cleared(ch, save)
 	save.record(def.id, strikes)
 	logged.emit("win", {"strikes": strikes, "par": par if par >= 0 else null, "hints": hints})
-	sound.emit("win", 1.0)
+	# no sound: the painting is restored in quiet (designer, 2026-12-02; every candidate felt wrong)
+	# no stars or par (designer, 2026-12-02: a score did not belong in a quiet restoration); the strike
+	# count is still saved and logged, for a hidden condition later (docs/later.md: secrets)
 	_ov_title.text = Strings.t("restored")
-	_ov_stars.text = stars(strikes, par)
-	_ov_result.text = Strings.t("result", {"s": strikes, "p": par if par >= 0 else "?"}) + (Strings.t("hints", {"n": hints}) if hints > 0 else "")
 	var chapter_just_done: bool = not def.get("extra", false) and not chapter_was_done and data.chapter_cleared(ch, save)
 	_ov_chapter.visible = chapter_just_done
 	if chapter_just_done:
@@ -369,21 +368,13 @@ func _win() -> void:
 	(_ov_next if _ov_next.visible else _ov_list).grab_focus()
 
 
-## The prototype's rule: par or better 3 stars, one over 2, more 1.
-static func stars(strikes: int, par: int) -> String:
-	if par < 0:
-		return ""
-	return "★★★" if strikes <= par else ("★★☆" if strikes <= par + 1 else "★☆☆")
-
-
 func _refresh() -> void:
 	view.show_state(board, hp)
 	view.interactive = not won and not busy and not Rules.is_ruined(board, hp)
 	view.set_cursor(cursor if cursor_active and not won else -1)
 	_keys.text = Strings.t("keys_pad" if pad_last else "keys")
-	_hud.text = "%s %d   ·   %s %s   ·   %s %d" % [
+	_hud.text = "%s %d   ·   %s %d" % [
 		Strings.t("strikes"), history.size(),
-		Strings.t("par"), str(int(def.par)) if def.has("par") else "–",
 		Strings.t("layers_left"), Rules.layers_left(board, hp)]
 	_status.text = _note
 	if won:
@@ -580,6 +571,7 @@ func _build() -> void:
 	view = BoardView.new()
 	view.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	view.cell_pressed.connect(_on_cell_pressed)
+	view.cue.connect(func(n: String, p: float): sound.emit(n, p))
 	col.add_child(view)
 
 	var footer := HBoxContainer.new()
@@ -626,10 +618,8 @@ func _build() -> void:
 	lines.add_theme_constant_override("separation", 10)
 	card.add_child(lines)
 	_ov_title = _label(30, INK)
-	_ov_stars = _label(40, GOLD)
-	_ov_result = _label(18, MUTED)
 	_ov_chapter = _label(17, GOLD)
-	for l in [_ov_title, _ov_stars, _ov_result, _ov_chapter]:
+	for l in [_ov_title, _ov_chapter]:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lines.add_child(l)
 	var buttons := HFlowContainer.new() # (wraps on a phone held upright)

@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://baby251acvjoi"
-path="res://.godot/imported/lift_mix_2.wav-7f0a8eee53e8b4262d6c698a9c04c676.sample"
+uid="uid://b1rcj53qo5alf"
+path="res://.godot/imported/drop_1.wav-79fbf0634dd85687d23a93df603b19e2.sample"
 
 [deps]
 
-source_file="res://audio/sfx/lift_mix_2.wav"
-dest_files=["res://.godot/imported/lift_mix_2.wav-7f0a8eee53e8b4262d6c698a9c04c676.sample"]
+source_file="res://audio/sfx/drop_1.wav"
+dest_files=["res://.godot/imported/drop_1.wav-79fbf0634dd85687d23a93df603b19e2.sample"]
 
 [params]
 

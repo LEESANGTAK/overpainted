@@ -74,7 +74,7 @@ func _run() -> void:
 	await _button(JOY_BUTTON_A)
 	_check(play.visible and play.index == 0, "A on the list did not open the first painting")
 
-	# restore it: the best is saved, Menu goes back to the list, which shows the stars
+	# restore it: the best is saved, Menu goes back to the list, which marks it restored
 	await _solve(play)
 	_check(play.won, "first painting not restored")
 	_check(game.save.best.get(play.def.id) == play.history.size(), "best not recorded")
@@ -83,7 +83,7 @@ func _run() -> void:
 	await _button(JOY_BUTTON_START)
 	_check(game.select.visible and not play.visible, "Menu did not go back to the list")
 	var first_button: Button = game.select._buttons[0]
-	_check(first_button.text.contains("★"), "the list does not show the stars: %s" % first_button.text)
+	_check(first_button.text.contains(Strings.t("cleared")), "the list does not mark it restored: %s" % first_button.text)
 
 	# an extra is locked until its parent is restored, and the parent's card offers it
 	var data: LevelData = game.data

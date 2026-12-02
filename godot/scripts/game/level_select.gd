@@ -1,6 +1,6 @@
 extends Control
 ## The list of paintings (grey box; the map-like chapter screen comes with the art): chapters in order
-## with their progress, a button per painting (stars once restored, par before; extras locked until
+## with their progress, a button per painting (marked once restored; extras locked until
 ## their parent is restored), and the settings. Mouse, keyboard and pad (focus moves with the D-pad).
 
 signal level_chosen(index: int)
@@ -102,9 +102,9 @@ func _level_button(i: int, def: Dictionary) -> Button:
 		if parent >= 0:
 			b.tooltip_text = Strings.t("unlock_hint", {"name": Strings.field(data.levels[parent], "name")})
 	elif save.cleared(def.id):
-		meta = Play.stars(save.best[def.id], int(def.get("par", -1)))
+		meta = Strings.t("cleared")
 	else:
-		meta = "%s %d" % [Strings.t("par"), int(def.get("par", 0))]
+		meta = " "
 	b.text = "%s\n%s" % [name, meta]
 	b.custom_minimum_size = Vector2(196, 64)
 	b.add_theme_font_size_override("font_size", 16)

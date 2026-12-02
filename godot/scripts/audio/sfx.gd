@@ -3,14 +3,14 @@ extends Node
 ## are stand-ins until the sound design pass: short, soft, and tuned around D, the music's tonal
 ## centre, so they sit under the music rather than on top of it.
 ##
+##   drop      the drop of solvent lands on the canvas (a soft tap and a small bright bloop)
+##   soak      the solvent soaks into the cloth along the threads (a faint fizzing hush)
 ##   lift      a strike lifts paint off the canvas (wet scrape + soft thock)
 ##   peel      a strike takes a top coat and a coat stays (thinner, higher)
 ##   lift_mix  a strike lifts a mixed tile (the scrape with a two-note thock)
-##   fizzle    a strike that pairs nothing
 ##   ruin      original paint was lifted (low, detuned)
 ##   undo      undo (a scrape played backwards)
 ##   restart   restart (a soft swell)
-##   win       painting restored (a D major arpeggio of soft bells)
 ##   tick      a painting opened from the list
 ##   tape_on, tape_off, palette   for the tape and palette tools (not in the Godot game yet)
 ##
@@ -102,9 +102,6 @@ func play(sound: String, pitch := 1.0) -> void:
 const D2 := 73.42
 const D3 := 146.83
 const A3 := 220.0
-const D5 := 587.33
-const FS5 := 739.99
-const A5 := 880.0
 const D6 := 1174.66
 
 
@@ -112,15 +109,11 @@ func _build_all() -> void:
 	_streams.lift = _wav(_sum([_scrape(0.30, 3200.0, 500.0, 1.0), _thock(0.12, D3 * 0.75, 0.6)]))
 	_streams.peel = _wav(_sum([_scrape(0.20, 5200.0, 1600.0, 0.7), _thock(0.08, A3, 0.35)]))
 	_streams.lift_mix = _wav(_sum([_scrape(0.30, 3200.0, 500.0, 1.0), _thock(0.12, D3 * 0.75, 0.4), _thock(0.12, A3 * 0.75, 0.35)]))
-	_streams.fizzle = _wav(_sum([_thock(0.10, D3, 0.5), _scrape(0.04, 1500.0, 900.0, 0.25)]))
+	_streams.drop = _wav(_sum([_thock(0.06, D3 * 1.5, 0.35), _chirp(0.09, D6 * 0.8, D6 * 1.7, 0.22)]))
+	_streams.soak = _wav(_sum([_hush(1.6, 2600.0, 500.0, 0.11), _crackle(1.2, 0.05, 7000.0)]))
 	_streams.ruin = _wav(_sum([_tone(0.7, D2, 0.5, 0.25), _tone(0.7, D2 * 1.06, 0.4, 0.25), _scrape(0.10, 1800.0, 300.0, 0.6)]))
 	_streams.undo = _wav(_reverse(_scrape(0.18, 3000.0, 700.0, 0.7)))
 	_streams.restart = _wav(_swell(0.45, 400.0, 2400.0, 0.6))
-	var bells := PackedFloat32Array()
-	var notes := [D5, FS5, A5, D6]
-	for i in notes.size():
-		bells = _mix_at(bells, _bell(1.4, notes[i], 0.32), int(i * 0.12 * RATE))
-	_streams.win = _wav(bells)
 	_streams.tick = _wav(_thock(0.03, 1200.0, 0.3))
 	_streams.tape_on = _wav(_crackle(0.14, 0.5, 4000.0))
 	_streams.tape_off = _wav(_crackle(0.30, 0.7, 6000.0))
@@ -139,6 +132,33 @@ func _scrape(seconds: float, f0: float, f1: float, amp: float) -> PackedFloat32A
 		var a := 1.0 - exp(-TAU * fc / RATE)
 		y += a * (_rng.randf_range(-1.0, 1.0) - y)
 		out[i] = y * amp * _env(i, n, 0.006)
+	return out
+
+
+## A sine sweeping up in pitch and dying fast: the bubble a drop makes as it lands.
+func _chirp(seconds: float, f0: float, f1: float, amp: float) -> PackedFloat32Array:
+	var n := int(seconds * RATE)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var phase := 0.0
+	for i in n:
+		var t := float(i) / n
+		phase += TAU * lerpf(f0, f1, sqrt(t)) / RATE
+		out[i] = sin(phase) * amp * minf(1.0, i / (0.003 * RATE)) * exp(-t * 5.0)
+	return out
+
+
+## Soft noise that eases in, darkens and fades slowly: liquid going into cloth.
+func _hush(seconds: float, f0: float, f1: float, amp: float) -> PackedFloat32Array:
+	var n := int(seconds * RATE)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var y := 0.0
+	for i in n:
+		var t := float(i) / n
+		var a := 1.0 - exp(-TAU * lerpf(f0, f1, sqrt(t)) / RATE)
+		y += a * (_rng.randf_range(-1.0, 1.0) - y)
+		out[i] = y * amp * minf(1.0, t / 0.04) * pow(1.0 - t, 2.0)
 	return out
 
 
@@ -161,18 +181,6 @@ func _tone(seconds: float, freq: float, amp: float, attack: float) -> PackedFloa
 	out.resize(n)
 	for i in n:
 		out[i] = sin(TAU * freq * i / RATE) * amp * _env(i, n, attack * seconds)
-	return out
-
-
-## Sine with a quieter inharmonic partial and a long decay.
-func _bell(seconds: float, freq: float, amp: float) -> PackedFloat32Array:
-	var n := int(seconds * RATE)
-	var out := PackedFloat32Array()
-	out.resize(n)
-	for i in n:
-		var t := float(i) / RATE
-		var s := sin(TAU * freq * t) + 0.25 * sin(TAU * freq * 2.76 * t) * exp(-t * 6.0)
-		out[i] = s * amp * exp(-t * 3.2) * minf(1.0, t / 0.004)
 	return out
 
 

@@ -11,17 +11,25 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 export const SOUNDS = {
+  drop: {
+    seconds: 0.5, ko: '용제 방울이 캔버스에 떨어짐',
+    text: 'Extreme close-up foley: a single small drop of clear liquid falls onto a stretched linen canvas, a soft delicate tap with a tiny wet bloop. Very quiet studio, no music, no voice, no reverb.',
+  },
+  soak: {
+    seconds: 1.5, ko: '용제가 천에 스며듦',
+    text: 'Extreme close-up foley: a little solvent soaking into dry linen canvas, a faint soft fizzing hush that slowly fades out. Very quiet, no music, no voice.',
+  },
   lift: {
-    seconds: 0.8, ko: '물감을 벗겨 냄',
-    text: 'Close-up foley: a palette knife scrapes a thick dab of wet oil paint off a canvas in one short stroke. Soft, wet, slightly sticky. Quiet studio, no music, no voice.',
+    seconds: 0.8, ko: '물감이 용제에 녹아 떨어짐',
+    text: 'Close-up foley: paint stripper working on old oil paint. The paint blisters and bubbles with soft tiny fizzing pops and a wet crackle, like foam settling, then sags loose. Gentle, organic, no knife, no scraping, no water splash. No music, no voice.',
   },
   peel: {
-    seconds: 0.6, ko: '위 겹만 벗겨짐 (아래 겹이 남음)',
-    text: 'Close-up foley: a thin skin of dried paint peels off a canvas in one short crisp lift, lighter and drier than wet paint, another layer still underneath. No music, no voice.',
+    seconds: 0.6, ko: '위 겹만 녹아 떨어짐 (아래 겹이 남음)',
+    text: 'Close-up foley: paint stripper on a thin top skin of paint: a short, light, delicate fizz of tiny bubbles popping as the skin wrinkles and lets go. Quieter and thinner. No knife, no scraping. No music, no voice.',
   },
   lift_mix: {
-    seconds: 0.8, ko: '혼색 타일을 벗겨 냄',
-    text: 'Close-up foley: a palette knife lifts a dab where two wet oil paints are mixed together, a short smeary squelch. No music, no voice.',
+    seconds: 0.8, ko: '혼색 물감이 녹아 떨어짐',
+    text: 'Close-up foley: paint stripper on a thick dab of two mixed oil paints: a soft rich bubbling, blistering crackle with slightly thicker, slower gloopy pops, then it sags loose. No knife, no scraping. No music, no voice.',
   },
   tape_on: {
     seconds: 0.5, ko: '테이프 붙이기 (도구 이식 후)',
@@ -61,7 +69,7 @@ async function main() {
 
   const credits = todo.reduce((s, k) => s + SOUNDS[k].seconds * CREDITS_PER_SECOND * n, 0);
   console.log(`${todo.length} sounds x ${n} candidates, about ${Math.round(credits)} credits`);
-  if (dry) { for (const k of todo) console.log(`  ${k} (${SOUNDS[k].seconds}s): ${SOUNDS[k].text}`); return; }
+  if (dry) { for (const k of todo) console.log(`  ${k} (${SOUNDS[k].seconds}s): ${[SOUNDS[k].text].flat().join(' / ')}`); return; }
 
   const KEY = process.env.ELEVENLABS_API_KEY;
   if (!KEY) { console.error('ELEVENLABS_API_KEY is not set'); process.exit(1); }
@@ -74,15 +82,16 @@ async function main() {
     mkdirSync(dir, { recursive: true });
     for (let i = 1; i <= n; i++) {
       const s = SOUNDS[name];
+      const text = Array.isArray(s.text) ? s.text[(i - 1) % s.text.length] : s.text; // a list: one prompt per candidate
       const res = await fetch(`${api}/v1/sound-generation?output_format=mp3_44100_128`, {
         method: 'POST',
         headers: { 'xi-api-key': KEY, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: s.text, duration_seconds: s.seconds, prompt_influence: 0.5, model_id: 'eleven_text_to_sound_v3' }),
+        body: JSON.stringify({ text, duration_seconds: s.seconds, prompt_influence: 0.5, model_id: 'eleven_text_to_sound_v3' }),
       });
       if (!res.ok) { console.error(`${name} #${i}: HTTP ${res.status} ${await res.text()}`); process.exitCode = 1; continue; }
       const file = `${stamp}-${i}`;
       writeFileSync(join(dir, file + '.mp3'), Buffer.from(await res.arrayBuffer()));
-      writeFileSync(join(dir, file + '.json'), JSON.stringify({ text: s.text, seconds: s.seconds, model: 'eleven_text_to_sound_v3', made: new Date().toISOString() }, null, 2));
+      writeFileSync(join(dir, file + '.json'), JSON.stringify({ text, seconds: s.seconds, model: 'eleven_text_to_sound_v3', made: new Date().toISOString() }, null, 2));
       console.log(`${name} #${i}: ${file}.mp3`);
     }
   }
