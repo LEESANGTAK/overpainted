@@ -106,7 +106,8 @@ func _at(c: int) -> Vector2:
 
 
 func _settle() -> void:
-	while play.busy:
+	# a win shows its card once the last dab has fallen (the strike itself never blocks)
+	while play.busy or (play.won and not play._overlay.visible):
 		await process_frame
 	await _frames()
 

@@ -46,7 +46,7 @@ var board: Rules.Board
 var hp: PackedByteArray
 var history: Array[PackedByteArray] = []
 var won := false
-var busy := false           ## a strike is playing
+var busy := false           ## never set now: a strike's staging plays on while the player goes on (kept for tests)
 var lost_at := 0            ## moves made when the attempt became impossible (0: still possible)
 var turned := false         ## the room has turned
 var hints := 0              ## hints asked for in this attempt
@@ -194,6 +194,7 @@ func undo() -> void:
 	logged.emit("undo", {"wasWon": won})
 	sound.emit("undo", 1.0)
 	hp = history.pop_back()
+	view.settle()
 	won = false
 	_win_seq += 1
 	_clear_hint()
@@ -214,7 +215,7 @@ func restart() -> void:
 # ---------- play ----------
 
 func _on_cell_pressed(c: int) -> void:
-	if won or busy or Rules.is_ruined(board, hp):
+	if won or Rules.is_ruined(board, hp):
 		return
 	var r = Rules.probe(board, hp, c)
 	if r == null:
@@ -225,19 +226,20 @@ func _on_cell_pressed(c: int) -> void:
 		sound.emit("fizzle", 1.0)
 		return
 	sound.emit(_lift_sound(r.hits), 1.0 + 0.04 * (r.hits.size() - 2)) # more paint at once, a little higher
-	busy = true
-	view.interactive = false
-	var level_now := index
-	await view.play_lift(c, r.hits)
-	if level_now != index:
-		return # another level was opened during the lift
+	# the state changes now; the view plays the lift on behind, so the next move never waits for it
+	var lifted := view.play_lift(c, r.hits)
 	history.append(hp)
 	hp = Rules.apply_hits(hp, r.hits)
-	busy = false
 	_clear_hint()
 	if Rules.is_ruined(board, hp) and not Rules.is_ruined(board, history.back()):
 		sound.emit("ruin", 1.0)
 	if Rules.is_won(board, hp):
+		won = true # no more moves; the painting is restored once the last dab has fallen
+		_refresh()
+		var seq := _win_seq
+		await get_tree().create_timer(lifted).timeout
+		if seq != _win_seq or not is_inside_tree():
+			return # undone, restarted or another painting opened meanwhile
 		_calm_room()
 		_win()
 	else:

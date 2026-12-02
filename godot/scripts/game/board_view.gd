@@ -18,12 +18,15 @@ const PAD := 0.35       ## painting around the cells, in cells
 const FRAME_W := 0.26   ## the frame, in cells
 const DRY_IN := 7.0     ## seconds for the canvas to dry dull once the room turns
 const DRY_OUT := 3.0    ## and to come back
-## A strike is slow and quiet (designer, 2026-12-02: fast felt like a casual game). Times in seconds.
-const GATHER := 0.42    ## the drop of solvent gathers in the air above the cell...
-const DROP := 0.64      ## ...and has landed by this time (the fall itself is DROP - GATHER, under gravity)
-const SPEED := 4.5      ## cells per second the solvent soaks along the threads (slowing as it goes)
-const GLISTEN := 0.3    ## a reached dab turns wet...
-const CRACK := 0.5      ## ...then cracks and lifts, then falls away as flakes
+## A strike is physical, never snappy (designer, 2026-12-02), but it never makes the player wait: the
+## state changes at once and the staging plays on behind (a new move, undo or restart never waits for
+## it). Kept short so a puzzle's many retries do not become a toll. Times in seconds.
+const GATHER := 0.32    ## the drop of solvent gathers in the air above the cell (keyboard / gamepad)...
+const DROP := 0.54      ## ...and has landed by this time (the fall itself is DROP - GATHER, under gravity)
+const SWELL := 0.9      ## a drop held by the button / finger swells to full size this slowly
+const SPEED := 7.0      ## cells per second the solvent soaks along the threads (slowing as it goes)
+const GLISTEN := 0.18   ## a reached dab turns wet...
+const CRACK := 0.32     ## ...then cracks and lifts, then falls away as flakes
 const REVEAL := 2.0     ## the overpaint opens where paint came off
 const RESTORE := 3.5    ## the rest of the overpaint lifts when the painting is restored
 const TRAIL_LIFE := 3.5 ## a wet line stays
@@ -31,7 +34,7 @@ const SPLASH := 1.4     ## the ring where the drop landed
 
 var board: Rules.Board
 var hp: PackedByteArray
-var interactive := true   ## false while a strike plays, after a win, or on a ruined painting
+var interactive := true   ## false after a win or on a ruined painting (a strike playing never blocks)
 var show_sight := true    ## preview the lines of sight under the pointer (or the cursor)
 var cursor := -1          ## the keyboard / gamepad cursor's cell, -1 when the mouse or touch is in use
 var pace := 1.0           ## scales a strike's timing (tests run it fast)
@@ -74,7 +77,8 @@ var _rendered := ""       ## which painting at which size the viewports hold
 var _shapes := {}         ## tile -> {shape, marks}
 
 # what is playing (times in seconds, _now())
-var _lift := {}           ## tile -> {start, flake, flaked}
+var _lift := {}           ## tile -> {start, flake, flaked, hp}: hp is its layers before the strike (drawn
+                          ## until it flakes, though the state has already changed)
 var _shine := {}          ## tile -> when the solvent reached it without lifting it
 var _drops := []          ## {at (cells), t0}
 var _trails := []         ## {a, b (cells), t0, dur, fizzle}
@@ -184,7 +188,8 @@ func _update_reveal() -> void:
 	for c in board.w * board.h:
 		var open := board.tile_at[c] >= 0 and Rules.tile_on(board, hp, c) < 0
 		if open and _reveal_from[c] < 0.0:
-			_reveal_from[c] = t
+			var l = _lift.get(board.tile_at[c])
+			_reveal_from[c] = maxf(t, l.flake) if l != null and not l.flaked else t # once the dab has fallen
 		elif not open:
 			_reveal_from[c] = -1.0
 			_reveal[c] = 0.0
@@ -391,25 +396,25 @@ func _ray_segment(from: int, ray: Dictionary) -> Array:
 
 
 ## Play the strike on `cell` lifting `hits`: a drop of solvent lands, runs along the threads, and each
-## dab it lifts glistens, cracks and falls away. Resolves when the last one has fallen (flakes and the
-## opening overpaint go on after). The caller applies the state after.
-func play_lift(cell: int, hits: Array) -> void:
-	var t0 := _now()
-	var end := _strike(cell, t0, hits, false)
-	var tw := create_tween()
-	tw.tween_interval(end)
-	await tw.finished
-	_spawn_due(_now() + 1.0)
-	for t in hits:
-		_lift.erase(t)
+## dab it lifts glistens, cracks and falls away. Call it with the state from before the strike, then
+## show the state after at once: the lifting dabs are drawn as they were until they fall. Returns the
+## seconds until the last one has fallen (flakes and the opening overpaint go on after).
+func play_lift(cell: int, hits: Array) -> float:
+	return _strike(cell, _now(), hits, false)
 
 
 ## A strike that lifts nothing: the solvent runs and soaks in.
 func play_fizzle(cell: int) -> void:
 	_strike(cell, _now(), [], true)
-	var tw := create_tween()
-	tw.tween_interval(0.35)
-	await tw.finished
+
+
+## Stop what a strike is still playing on the board (undo, restart): dabs mid-lift are simply there or
+## gone as the state says, with no flakes; the wet lines fade on their own.
+func settle() -> void:
+	_lift.clear()
+	_shine.clear()
+	_drops.clear()
+	_fx.queue_redraw()
 
 
 func _strike(cell: int, t0: float, hits: Array, fizzle: bool) -> float:
@@ -423,8 +428,8 @@ func _strike(cell: int, t0: float, hits: Array, fizzle: bool) -> float:
 	var gathered := full
 	var size := 1.0
 	if _held == cell:
-		gathered = minf(t0 - _held_t0, full)
-		size = clampf(sqrt(gathered / maxf(full, 0.001)), 0.45, 1.0)
+		gathered = minf(t0 - _held_t0, SWELL * pace)
+		size = clampf(sqrt(gathered / maxf(SWELL * pace, 0.001)), 0.45, 1.0)
 	var held := _held == cell
 	_held = -1
 	var fall := (DROP - GATHER) * pace
@@ -444,7 +449,11 @@ func _strike(cell: int, t0: float, hits: Array, fizzle: bool) -> float:
 			var arrive := land + dur
 			var lift := (GLISTEN + CRACK) * pace
 			if hits.has(ray.tile):
-				_lift[ray.tile] = {"start": t0 + arrive, "glisten": GLISTEN * pace, "crack": CRACK * pace, "flake": t0 + arrive + lift, "flaked": false}
+				var t: int = ray.tile
+				if _lift.has(t) and not _lift[t].flaked: # still falling from the last strike: let it go now
+					_lift[t].flake = t0
+					_spawn_due(t0)
+				_lift[t] = {"start": t0 + arrive, "glisten": GLISTEN * pace, "crack": CRACK * pace, "flake": t0 + arrive + lift, "flaked": false, "hp": hp[t]}
 				end = maxf(end, arrive + lift)
 			else:
 				_shine[ray.tile] = t0 + arrive
@@ -462,8 +471,8 @@ func _spawn_due(now: float) -> void:
 			continue
 		l.flaked = true
 		var c := _cell_center(board.tile_cell[t])
-		var col := PIGMENTS[board.tile_color[t] if hp[t] >= 2 else board.under_color[t]]
-		var second := -1 if hp[t] >= 2 else board.mix_color[t]
+		var col := PIGMENTS[board.tile_color[t] if l.hp >= 2 else board.under_color[t]]
+		var second := -1 if l.hp >= 2 else board.mix_color[t]
 		for k in 16:
 			var a := randf() * TAU
 			var sp := 0.25 + randf() * 0.6
@@ -484,6 +493,9 @@ func _process(delta: float) -> void:
 		return
 	var now := _now()
 	_spawn_due(now)
+	for t in _lift.keys():
+		if _lift[t].flaked:
+			_lift.erase(t)
 	var busy := false
 	for f in _flakes: # light flakes, drifting down slowly
 		f.v += Vector2(0, 2.6) * delta
@@ -542,7 +554,8 @@ func _update_pointer(delta: float) -> void:
 	# sway: the liquid is drawn out behind its motion and wobbles back when it stops
 	var want := (-_bead_v * 0.018).limit_length(_cell * BEAD_R * 1.1)
 	var k2 := 420.0
-	_wob_v += ((want - _wob) * k2 - _wob_v * 2.0 * sqrt(k2) * 0.22) * dt
+	var damp := 0.8 if _held >= 0 else 0.22 # held, the drop settles without ringing
+	_wob_v += ((want - _wob) * k2 - _wob_v * 2.0 * sqrt(k2) * damp) * dt
 	_wob += _wob_v * dt
 	_bead_a = move_toward(_bead_a, 1.0 if show else 0.0, dt * 4.0)
 	_bead_grow = move_toward(_bead_grow, 1.0, dt * 1.6)
@@ -555,6 +568,37 @@ func _update_pointer(delta: float) -> void:
 	_pool_a = move_toward(_pool_a, 1.0 if open and show else 0.0, dt * 5.0)
 
 
+## The restorer's grid (designer, 2026-12-02: with no lines the landing light snapping from cell to
+## cell felt arbitrary): fine chalk threads laid over the canvas, barely there, a little clearer
+## where the bead's light falls on them.
+const GRID_A := 0.07      ## the threads' strength away from the light...
+const GRID_LIT := 0.2     ## ...and added right under it
+const GRID_REACH := 1.4   ## how far the light reaches along them, in cells
+
+
+func _draw_grid(ci: CanvasItem) -> void:
+	var lines: Array = []
+	for x in board.w + 1:
+		lines.append([Vector2(x, 0), Vector2(x, board.h)])
+	for y in board.h + 1:
+		lines.append([Vector2(0, y), Vector2(board.w, y)])
+	var light := (_pool - _origin) / _cell
+	for ln in lines:
+		var a: Vector2 = ln[0]
+		var b: Vector2 = ln[1]
+		var n := (b - a).normalized().orthogonal()
+		var steps := int(a.distance_to(b) * 6.0)
+		var pts := PackedVector2Array()
+		var cols := PackedColorArray()
+		for i in steps + 1:
+			var p := a.lerp(b, float(i) / steps)
+			var sag := sin(p.x * 2.3 + p.y * 1.7) * 0.012 # a thread, not a ruled line
+			pts.append(_px(p + n * sag))
+			var lit := _pool_a * (1.0 - smoothstep(0.0, GRID_REACH, p.distance_to(light)))
+			cols.append(Color(0.96, 0.9, 0.78, GRID_A + GRID_LIT * lit))
+		ci.draw_polyline_colors(pts, cols, 1.0, true)
+
+
 ## The light the bead carries, falling on the cell the drop would land on; while a drop is held there
 ## the cloth under it darkens as the drop grows heavy.
 func _draw_pool(ci: CanvasItem, now: float) -> void:
@@ -563,16 +607,16 @@ func _draw_pool(ci: CanvasItem, now: float) -> void:
 	for i in 5:
 		ci.draw_circle(_pool, _cell * (0.42 - i * 0.07), Color(1, 0.86, 0.6, 0.045 * _pool_a))
 	if _held >= 0:
-		var s := clampf((now - _held_t0) / maxf(GATHER * pace, 0.001), 0.0, 1.0)
+		var s := clampf((now - _held_t0) / maxf(SWELL * pace, 0.001), 0.0, 1.0)
 		ci.draw_circle(_pool, _cell * 0.18 * (0.6 + 0.4 * s), Color(0.2, 0.13, 0.08, 0.16 * s * _pool_a))
 
 
-## The pointer: a small bead of solvent with light in it, swaying as it moves. Held, it swells, sags
-## and trembles, waiting to fall.
+## The pointer: a small bead of solvent with light in it, swaying as it moves. Held, it swells slowly
+## and hangs heavy, still, waiting to fall (designer, 2026-12-02: a sudden tremble broke the quiet).
 func _draw_bead_pointer(ci: CanvasItem, now: float) -> void:
 	if _bead_a <= 0.001:
 		return
-	var held := clampf((now - _held_t0) / maxf(GATHER * pace, 0.001), 0.0, 1.0) if _held >= 0 else 0.0
+	var held := _ease_out(clampf((now - _held_t0) / maxf(SWELL * pace, 0.001), 0.0, 1.0)) if _held >= 0 else 0.0
 	var r := _cell * lerpf(BEAD_R, DROP_R, sqrt(held)) * _bead_grow
 	for i in 4: # its light
 		ci.draw_circle(_bead, _cell * (0.22 - i * 0.045), Color(1, 0.85, 0.6, (0.035 + 0.02 * held) * _bead_a))
@@ -580,9 +624,8 @@ func _draw_bead_pointer(ci: CanvasItem, now: float) -> void:
 		return
 	var stretch := clampf(_wob.length() / maxf(r, 0.001) * 0.5, 0.0, 0.9)
 	var sway := Transform2D(_wob.angle() if _wob.length() > 0.01 else 0.0, Vector2(1.0 + stretch, 1.0 / (1.0 + 0.6 * stretch)), 0.0, Vector2.ZERO)
-	var sag := 1.0 + 0.4 * smoothstep(0.55, 1.0, held)
-	var tremble := 1.0 + 0.07 * sin(now * 18.0) * smoothstep(0.6, 1.0, held)
-	var weight := Transform2D(0.0, Vector2(tremble, sag / tremble), 0.0, Vector2.ZERO)
+	var sag := 1.0 + 0.25 * smoothstep(0.4, 1.0, held)
+	var weight := Transform2D(0.0, Vector2(1.0 / sqrt(sag), sag), 0.0, Vector2.ZERO)
 	ci.draw_set_transform_matrix(Transform2D(0.0, _bead + _wob * 0.5) * sway * weight)
 	ci.draw_circle(Vector2.ZERO, r, Color(DROP_WATER, DROP_WATER.a * _bead_a))
 	ci.draw_circle(Vector2(-0.35, -0.3) * r, r * 0.25, Color(1, 1, 1, 0.8 * _bead_a))
@@ -658,6 +701,7 @@ func _draw_fx(ci: CanvasItem) -> void:
 		ci.draw_circle(_px(s.at), _cell * 0.38 * (1.0 + k * 0.2), Color(0.16, 0.1, 0.06, 0.3 * (1.0 - k)))
 	for tr in _trails:
 		_draw_trail(ci, tr, now)
+	_draw_grid(ci)
 	var preview = _preview()
 	if preview != null:
 		_draw_preview(ci, preview)
@@ -671,8 +715,13 @@ func _draw_fx(ci: CanvasItem) -> void:
 	var glints: Array = preview.hits if preview != null else []
 	for c in board.w * board.h:
 		var t := Rules.tile_on(board, hp, c)
+		var h: int = hp[t] if t >= 0 else 0
+		var lt := board.tile_at[c]
+		if lt >= 0 and _lift.has(lt) and not _lift[lt].flaked: # mid-lift: drawn as it was
+			t = lt
+			h = _lift[lt].hp
 		if t >= 0:
-			_draw_tile(ci, c, t, now, glints.has(t))
+			_draw_tile(ci, c, t, now, glints.has(t), h)
 	for f in _flakes:
 		_draw_flake(ci, f, now)
 	for d in _drops:
@@ -687,7 +736,7 @@ func _draw_fx(ci: CanvasItem) -> void:
 
 ## Lines of sight from the cell under the pointer / cursor, or null.
 func _preview():
-	if not (interactive and show_sight) or _lift.size() > 0:
+	if not (interactive and show_sight):
 		return null
 	var from := cursor if cursor >= 0 else _hover
 	if from < 0:
@@ -757,7 +806,7 @@ func _draw_drop(ci: CanvasItem, d: Dictionary, now: float) -> void:
 	var r0 := _cell * DROP_R * float(d.get("size", 1.0))
 	var water := DROP_WATER
 	if k < gather:
-		_draw_gathering(ci, from, k / gather, now)
+		_draw_gathering(ci, from, k / gather)
 	elif k < gather + fall:
 		var s := (k - gather) / fall                    # 0..1 of the fall
 		var y := from.y + (at.y - from.y) * s * s        # gravity: distance grows with the square of time
@@ -796,12 +845,11 @@ func _drop_point(c: int) -> Vector2:
 
 
 ## A drop gathering at `top` (keyboard / gamepad strikes), s = 0..1 of the way to full size.
-func _draw_gathering(ci: CanvasItem, top: Vector2, s: float, now: float) -> void:
+func _draw_gathering(ci: CanvasItem, top: Vector2, s: float) -> void:
 	ci.draw_circle(top, _cell * (0.2 - 0.12 * s), Color(1, 0.86, 0.62, 0.16 * (1.0 - s) + 0.04)) # the light condensing
 	var r := _cell * DROP_R * sqrt(s)
-	var sag := 1.0 + 0.4 * smoothstep(0.55, 1.0, s)
-	var tremble := 1.0 + 0.07 * sin(now * 18.0) * smoothstep(0.6, 1.0, s)
-	_draw_bead(ci, top + Vector2(0, r * (sag - 1.0)), r, Vector2(tremble, sag / tremble), 0.0, DROP_WATER)
+	var sag := 1.0 + 0.25 * smoothstep(0.4, 1.0, s)
+	_draw_bead(ci, top + Vector2(0, r * (sag - 1.0)), r, Vector2(1.0 / sqrt(sag), sag), 0.0, DROP_WATER)
 
 
 ## A bead of liquid at `at`, radius r, stretched by `stretch`, with a tail of `tail` radii pointing up.
@@ -833,7 +881,7 @@ func _draw_flake(ci: CanvasItem, f: Dictionary, now: float) -> void:
 	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
-func _draw_tile(ci: CanvasItem, c: int, t: int, now: float, glint: bool) -> void:
+func _draw_tile(ci: CanvasItem, c: int, t: int, now: float, glint: bool, h: int) -> void:
 	var at := center_of(c)
 	var rad := _cell * 0.36
 	if Rules.is_added(board, t):
@@ -861,7 +909,7 @@ func _draw_tile(ci: CanvasItem, c: int, t: int, now: float, glint: bool) -> void
 	var top_at := at - Vector2(0, _cell * 0.06 * crack)
 	var grow := 1.0 + 0.06 * crack
 	var alpha := 1.0 - 0.3 * crack
-	if hp[t] >= 2:
+	if h >= 2:
 		# two coats: a dab laid on a wider dab. The coat beneath is darkened when it is the same paint
 		# (so a double coat is never missed); another pigment beneath keeps its own colour.
 		var under := PIGMENTS[board.under_color[t]]
