@@ -1,0 +1,459 @@
+{
+  "chapters": [
+    {
+      "id": "attic-cand",
+      "name": "Attic II candidates",
+      "ko": {
+        "name": "다락 II 후보"
+      }
+    }
+  ],
+  "levels": [
+    {
+      "id": "cand-under-mix-1",
+      "chapter": "attic-cand",
+      "name": "Candidate 1 · under-mix",
+      "rows": [
+        ".bBB",
+        "BA.A",
+        ".BA.",
+        ".A.."
+      ],
+      "under": [
+        ".A..",
+        "....",
+        "....",
+        "...."
+      ],
+      "mix": [
+        "....",
+        "....",
+        "....",
+        ".B.."
+      ],
+      "par": 4,
+      "ko": {
+        "name": "후보 1 · 밑칠×혼색"
+      },
+      "metrics": {
+        "p": 0.07,
+        "states": 77
+      }
+    },
+    {
+      "id": "cand-under-mix-2",
+      "chapter": "attic-cand",
+      "name": "Candidate 2 · under-mix",
+      "rows": [
+        ".B.A.",
+        "B..Ac",
+        "AC.A.",
+        "....."
+      ],
+      "under": [
+        ".....",
+        "....A",
+        ".....",
+        "....."
+      ],
+      "mix": [
+        "...C.",
+        ".....",
+        ".....",
+        "....."
+      ],
+      "par": 4,
+      "ko": {
+        "name": "후보 2 · 밑칠×혼색"
+      },
+      "metrics": {
+        "p": 1.04,
+        "states": 18
+      }
+    },
+    {
+      "id": "cand-coat-orig-1",
+      "chapter": "attic-cand",
+      "name": "Candidate 3 · coat-orig",
+      "rows": [
+        "..B.",
+        "AAB.",
+        "A.BB",
+        "b.B."
+      ],
+      "orig": [
+        "....",
+        "o...",
+        "....",
+        "...."
+      ],
+      "par": 4,
+      "ko": {
+        "name": "후보 3 · 두 겹×원본"
+      },
+      "metrics": {
+        "p": 0.67,
+        "states": 34
+      }
+    },
+    {
+      "id": "cand-coat-orig-2",
+      "chapter": "attic-cand",
+      "name": "Candidate 4 · coat-orig",
+      "rows": [
+        ".a..B",
+        "AAA..",
+        "BA..B",
+        "....A"
+      ],
+      "orig": [
+        ".....",
+        ".....",
+        "o....",
+        "....."
+      ],
+      "par": 4,
+      "ko": {
+        "name": "후보 4 · 두 겹×원본"
+      },
+      "metrics": {
+        "p": 1.04,
+        "states": 34
+      }
+    },
+    {
+      "id": "cand-under-orig-1",
+      "chapter": "attic-cand",
+      "name": "Candidate 5 · under-orig",
+      "rows": [
+        ".a...",
+        "ABBAA",
+        "B...A",
+        "..A.."
+      ],
+      "under": [
+        ".B...",
+        ".....",
+        ".....",
+        "....."
+      ],
+      "orig": [
+        ".....",
+        "....o",
+        ".....",
+        "....."
+      ],
+      "par": 4,
+      "ko": {
+        "name": "후보 5 · 밑칠×원본"
+      },
+      "metrics": {
+        "p": 0.13,
+        "states": 52
+      }
+    },
+    {
+      "id": "cand-under-orig-2",
+      "chapter": "attic-cand",
+      "name": "Candidate 6 · under-orig",
+      "rows": [
+        "..AB",
+        "BA.B",
+        "a.A.",
+        ".BB."
+      ],
+      "under": [
+        "....",
+        "....",
+        "B...",
+        "...."
+      ],
+      "orig": [
+        "....",
+        "....",
+        "....",
+        ".o.."
+      ],
+      "par": 4,
+      "ko": {
+        "name": "후보 6 · 밑칠×원본"
+      },
+      "metrics": {
+        "p": 1.04,
+        "states": 37
+      }
+    },
+    {
+      "id": "cand-palette-under-1",
+      "chapter": "attic-cand",
+      "name": "Candidate 7 · palette-under",
+      "rows": [
+        "CBB.",
+        ".CB.",
+        ".A..",
+        "Ab.A"
+      ],
+      "under": [
+        "....",
+        "....",
+        "....",
+        ".C.."
+      ],
+      "palette": 1,
+      "par": 5,
+      "ko": {
+        "name": "후보 7 · 팔레트×밑칠"
+      },
+      "metrics": {
+        "p": 0.01,
+        "states": 344
+      }
+    },
+    {
+      "id": "cand-palette-under-2",
+      "chapter": "attic-cand",
+      "name": "Candidate 8 · palette-under",
+      "rows": [
+        ".CCa.",
+        "...B.",
+        "A..C.",
+        ".B.A."
+      ],
+      "under": [
+        "...B.",
+        ".....",
+        ".....",
+        "....."
+      ],
+      "palette": 1,
+      "par": 4,
+      "ko": {
+        "name": "후보 8 · 팔레트×밑칠"
+      },
+      "metrics": {
+        "p": 1,
+        "states": 210
+      }
+    },
+    {
+      "id": "cand-mix-palette-1",
+      "chapter": "attic-cand",
+      "name": "Candidate 9 · mix-palette",
+      "rows": [
+        ".B...",
+        ".A.BB",
+        ".C.A.",
+        "CA..."
+      ],
+      "mix": [
+        ".....",
+        ".....",
+        "...C.",
+        "....."
+      ],
+      "palette": 1,
+      "par": 4,
+      "ko": {
+        "name": "후보 9 · 혼색×팔레트"
+      },
+      "metrics": {
+        "p": 0.04,
+        "states": 223
+      }
+    },
+    {
+      "id": "cand-mix-palette-2",
+      "chapter": "attic-cand",
+      "name": "Candidate 10 · mix-palette",
+      "rows": [
+        "B...",
+        "AC.B",
+        "..C.",
+        "AA.C"
+      ],
+      "mix": [
+        "....",
+        "....",
+        "..B.",
+        "...."
+      ],
+      "palette": 1,
+      "par": 4,
+      "ko": {
+        "name": "후보 10 · 혼색×팔레트"
+      },
+      "metrics": {
+        "p": 1.01,
+        "states": 193
+      }
+    },
+    {
+      "id": "cand-palette-tape-1",
+      "chapter": "attic-cand",
+      "name": "Candidate 11 · palette-tape",
+      "rows": [
+        "ABB.",
+        "BBA.",
+        "A.A.",
+        "..A."
+      ],
+      "tape": 1,
+      "palette": 1,
+      "par": 6,
+      "ko": {
+        "name": "후보 11 · 팔레트×테이프"
+      },
+      "metrics": {
+        "p": 0.01,
+        "states": 664
+      }
+    },
+    {
+      "id": "cand-palette-tape-2",
+      "chapter": "attic-cand",
+      "name": "Candidate 12 · palette-tape",
+      "rows": [
+        "AA.C",
+        "C...",
+        ".BBB",
+        "...."
+      ],
+      "tape": 1,
+      "palette": 1,
+      "par": 5,
+      "ko": {
+        "name": "후보 12 · 팔레트×테이프"
+      },
+      "metrics": {
+        "p": 0.08,
+        "states": 401
+      }
+    },
+    {
+      "id": "cand-tape-orig-coat-1",
+      "chapter": "attic-cand",
+      "name": "Candidate 13 · tape-orig-coat",
+      "rows": [
+        ".....",
+        ".B.C.",
+        ".aCA.",
+        ".B.C.",
+        "C.A.A"
+      ],
+      "orig": [
+        ".....",
+        ".....",
+        ".....",
+        ".....",
+        "..o.."
+      ],
+      "tape": 1,
+      "par": 6,
+      "ko": {
+        "name": "후보 13 · 테이프×원본×두 겹"
+      },
+      "metrics": {
+        "p": 0.15,
+        "states": 138
+      }
+    },
+    {
+      "id": "cand-tape-orig-coat-2",
+      "chapter": "attic-cand",
+      "name": "Candidate 14 · tape-orig-coat",
+      "rows": [
+        "..C.c",
+        "BA.AA",
+        ".....",
+        "B..CB",
+        "..A.."
+      ],
+      "orig": [
+        ".....",
+        "o....",
+        ".....",
+        ".....",
+        "....."
+      ],
+      "tape": 1,
+      "par": 6,
+      "ko": {
+        "name": "후보 14 · 테이프×원본×두 겹"
+      },
+      "metrics": {
+        "p": 1.02,
+        "states": 449
+      }
+    },
+    {
+      "id": "cand-under-mix-tape-1",
+      "chapter": "attic-cand",
+      "name": "Candidate 15 · under-mix-tape",
+      "rows": [
+        "A..A.",
+        ".C...",
+        "B.CBB",
+        "..c..",
+        "..CA."
+      ],
+      "under": [
+        ".....",
+        ".....",
+        ".....",
+        "..B..",
+        "....."
+      ],
+      "mix": [
+        "...B.",
+        ".....",
+        ".....",
+        ".....",
+        "....."
+      ],
+      "tape": 1,
+      "par": 6,
+      "ko": {
+        "name": "후보 15 · 밑칠×혼색×테이프"
+      },
+      "metrics": {
+        "p": 0,
+        "states": 1236
+      }
+    },
+    {
+      "id": "cand-under-mix-tape-2",
+      "chapter": "attic-cand",
+      "name": "Candidate 16 · under-mix-tape",
+      "rows": [
+        ".CB.A",
+        ".aBC.",
+        "..C..",
+        ".....",
+        ".B.C."
+      ],
+      "under": [
+        ".....",
+        ".B...",
+        ".....",
+        ".....",
+        "....."
+      ],
+      "mix": [
+        ".....",
+        ".....",
+        "..A..",
+        ".....",
+        "....."
+      ],
+      "tape": 1,
+      "par": 6,
+      "ko": {
+        "name": "후보 16 · 밑칠×혼색×테이프"
+      },
+      "metrics": {
+        "p": 1.19,
+        "states": 493
+      }
+    }
+  ]
+}

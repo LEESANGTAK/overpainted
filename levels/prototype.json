@@ -58,9 +58,16 @@
     },
     {
       "id": "together",
-      "name": "All Together",
+      "name": "The Attic",
       "ko": {
-        "name": "종합"
+        "name": "다락"
+      }
+    },
+    {
+      "id": "attic2",
+      "name": "Deeper in the Attic",
+      "ko": {
+        "name": "다락 깊은 곳"
       }
     }
   ],
@@ -755,6 +762,41 @@
       }
     },
     {
+      "id": "p-mixbelow",
+      "chapter": "mix",
+      "name": "Beneath the Mix",
+      "rows": [
+        ".B.A.",
+        "B..Ac",
+        "AC.A.",
+        "....."
+      ],
+      "under": [
+        ".....",
+        "....A",
+        ".....",
+        "....."
+      ],
+      "mix": [
+        "...C.",
+        ".....",
+        ".....",
+        "....."
+      ],
+      "ko": {
+        "name": "섞인 색 아래"
+      },
+      "par": 4,
+      "metrics": {
+        "pRandom": 0.0104,
+        "trapBits": 6.58,
+        "startMoves": 2,
+        "startSafe": 1,
+        "optimalSolutions": 1,
+        "states": 18
+      }
+    },
+    {
       "id": "p-palette1",
       "chapter": "palette",
       "name": "Taken to Mix",
@@ -821,6 +863,66 @@
         "startSafe": 1,
         "optimalSolutions": 1,
         "states": 53
+      }
+    },
+    {
+      "id": "p-scraped",
+      "chapter": "palette",
+      "name": "Scraped Together",
+      "rows": [
+        ".CCa.",
+        "...B.",
+        "A..C.",
+        ".B.A."
+      ],
+      "under": [
+        "...B.",
+        ".....",
+        ".....",
+        "....."
+      ],
+      "palette": 1,
+      "ko": {
+        "name": "긁어모은 색"
+      },
+      "par": 4,
+      "metrics": {
+        "pRandom": 0.01,
+        "trapBits": 6.64,
+        "startMoves": 9,
+        "startSafe": 2,
+        "optimalSolutions": 2,
+        "states": 210
+      }
+    },
+    {
+      "id": "p-halfcol",
+      "chapter": "palette",
+      "name": "Half a Colour",
+      "rows": [
+        "B...",
+        "AC.B",
+        "..C.",
+        "AA.C"
+      ],
+      "mix": [
+        "....",
+        "....",
+        "..B.",
+        "...."
+      ],
+      "palette": 1,
+      "ko": {
+        "name": "반쪽의 색"
+      },
+      "par": 4,
+      "metrics": {
+        "pRandom": 0.0101,
+        "trapBits": 6.63,
+        "startMoves": 11,
+        "startSafe": 2,
+        "optimalSolutions": 4,
+        "states": 193
       }
     },
     {
@@ -914,6 +1016,70 @@
         "startSafe": 1,
         "optimalSolutions": 2,
         "states": 105
+      }
+    },
+    {
+      "id": "p-behindtape",
+      "chapter": "tape",
+      "name": "Behind the Tape",
+      "rows": [
+        ".CB.A",
+        ".aBC.",
+        "..C..",
+        ".....",
+        ".B.C."
+      ],
+      "under": [
+        ".....",
+        ".B...",
+        ".....",
+        ".....",
+        "....."
+      ],
+      "mix": [
+        ".....",
+        ".....",
+        "..A..",
+        ".....",
+        "....."
+      ],
+      "tape": 1,
+      "ko": {
+        "name": "테이프 뒤"
+      },
+      "par": 6,
+      "metrics": {
+        "pRandom": 0.0119,
+        "trapBits": 6.39,
+        "startMoves": 21,
+        "startSafe": 1,
+        "optimalSolutions": 1,
+        "states": 493
+      }
+    },
+    {
+      "id": "p-mixmask",
+      "chapter": "tape",
+      "name": "Mix, Then Mask",
+      "rows": [
+        "AA.C",
+        "C...",
+        ".BBB",
+        "...."
+      ],
+      "tape": 1,
+      "palette": 1,
+      "ko": {
+        "name": "섞고, 가리고"
+      },
+      "par": 5,
+      "metrics": {
+        "pRandom": 0.000798,
+        "trapBits": 10.29,
+        "startMoves": 13,
+        "startSafe": 1,
+        "optimalSolutions": 3,
+        "states": 401
       }
     },
     {
@@ -1057,6 +1223,36 @@
         "optimalSolutions": 1,
         "states": 47,
         "pCareful": 0.0139
+      }
+    },
+    {
+      "id": "p-twoover",
+      "chapter": "orig",
+      "name": "Two Coats Over",
+      "rows": [
+        ".a..B",
+        "AAA..",
+        "BA..B",
+        "....A"
+      ],
+      "orig": [
+        ".....",
+        ".....",
+        "o....",
+        "....."
+      ],
+      "ko": {
+        "name": "두 겹 위"
+      },
+      "par": 4,
+      "metrics": {
+        "pRandom": 0.0104,
+        "trapBits": 6.58,
+        "startMoves": 6,
+        "startSafe": 2,
+        "optimalSolutions": 2,
+        "states": 44,
+        "pCareful": 0.0104
       }
     },
     {
@@ -1302,6 +1498,45 @@
       }
     },
     {
+      "id": "p-allways",
+      "chapter": "together",
+      "name": "Every Way at Once",
+      "rows": [
+        "A..A.",
+        ".C...",
+        "B.CBB",
+        "..c..",
+        "..CA."
+      ],
+      "under": [
+        ".....",
+        ".....",
+        ".....",
+        "..B..",
+        "....."
+      ],
+      "mix": [
+        "...B.",
+        ".....",
+        ".....",
+        ".....",
+        "....."
+      ],
+      "tape": 1,
+      "ko": {
+        "name": "모든 수법"
+      },
+      "par": 6,
+      "metrics": {
+        "pRandom": 0.00000878,
+        "trapBits": 16.8,
+        "startMoves": 21,
+        "startSafe": 1,
+        "optimalSolutions": 2,
+        "states": 1236
+      }
+    },
+    {
       "id": "p-11",
       "chapter": "together",
       "name": "Large Canvas I",
@@ -1354,6 +1589,261 @@
       },
       "extra": true,
       "parent": "p-11"
+    },
+    {
+      "id": "p-dustsheet",
+      "chapter": "attic2",
+      "name": "Dust Sheet",
+      "rows": [
+        "..AB",
+        "BA.B",
+        "a.A.",
+        ".BB."
+      ],
+      "under": [
+        "....",
+        "....",
+        "B...",
+        "...."
+      ],
+      "orig": [
+        "....",
+        "....",
+        "....",
+        ".o.."
+      ],
+      "ko": {
+        "name": "먼지 덮개"
+      },
+      "par": 4,
+      "metrics": {
+        "pRandom": 0.00154,
+        "trapBits": 9.34,
+        "startMoves": 4,
+        "startSafe": 1,
+        "optimalSolutions": 1,
+        "states": 74,
+        "pCareful": 0.0104
+      }
+    },
+    {
+      "id": "p-coathook",
+      "chapter": "attic2",
+      "name": "The Coat on the Hook",
+      "rows": [
+        "..B.",
+        "AAB.",
+        "A.BB",
+        "b.B."
+      ],
+      "orig": [
+        "....",
+        "o...",
+        "....",
+        "...."
+      ],
+      "ko": {
+        "name": "걸려 있는 외투"
+      },
+      "par": 4,
+      "metrics": {
+        "pRandom": 0.00667,
+        "trapBits": 7.23,
+        "startMoves": 5,
+        "startSafe": 1,
+        "optimalSolutions": 1,
+        "states": 34,
+        "pCareful": 0.00667
+      }
+    },
+    {
+      "id": "p-foldedcorner",
+      "chapter": "attic2",
+      "name": "The Folded Corner",
+      "rows": [
+        ".....",
+        ".B.C.",
+        ".aCA.",
+        ".B.C.",
+        "C.A.A"
+      ],
+      "orig": [
+        ".....",
+        ".....",
+        ".....",
+        ".....",
+        "..o.."
+      ],
+      "tape": 1,
+      "ko": {
+        "name": "접힌 모서리"
+      },
+      "par": 6,
+      "metrics": {
+        "pRandom": 0.000439,
+        "trapBits": 11.15,
+        "startMoves": 19,
+        "startSafe": 1,
+        "optimalSolutions": 1,
+        "states": 276,
+        "pCareful": 0.00154
+      }
+    },
+    {
+      "id": "p-floorboard",
+      "chapter": "attic2",
+      "name": "Under the Floorboard",
+      "rows": [
+        ".a...",
+        "ABBAA",
+        "B...A",
+        "..A.."
+      ],
+      "under": [
+        ".B...",
+        ".....",
+        ".....",
+        "....."
+      ],
+      "orig": [
+        ".....",
+        "....o",
+        ".....",
+        "....."
+      ],
+      "ko": {
+        "name": "마룻장 밑"
+      },
+      "par": 4,
+      "metrics": {
+        "pRandom": 0.000625,
+        "trapBits": 10.64,
+        "startMoves": 8,
+        "startSafe": 1,
+        "optimalSolutions": 1,
+        "states": 79,
+        "pCareful": 0.00132
+      }
+    },
+    {
+      "id": "p-twodown",
+      "chapter": "attic2",
+      "name": "Two Colours Down",
+      "rows": [
+        ".bBB",
+        "BA.A",
+        ".BA.",
+        ".A.."
+      ],
+      "under": [
+        ".A..",
+        "....",
+        "....",
+        "...."
+      ],
+      "mix": [
+        "....",
+        "....",
+        "....",
+        ".B.."
+      ],
+      "ko": {
+        "name": "아래의 두 색"
+      },
+      "par": 4,
+      "metrics": {
+        "pRandom": 0.00068,
+        "trapBits": 10.52,
+        "startMoves": 7,
+        "startSafe": 1,
+        "optimalSolutions": 1,
+        "states": 77
+      }
+    },
+    {
+      "id": "p-athand",
+      "chapter": "attic2",
+      "name": "What Was at Hand",
+      "rows": [
+        ".B...",
+        ".A.BB",
+        ".C.A.",
+        "CA..."
+      ],
+      "mix": [
+        ".....",
+        ".....",
+        "...C.",
+        "....."
+      ],
+      "palette": 1,
+      "ko": {
+        "name": "손에 닿는 대로"
+      },
+      "par": 4,
+      "metrics": {
+        "pRandom": 0.000406,
+        "trapBits": 11.27,
+        "startMoves": 11,
+        "startSafe": 1,
+        "optimalSolutions": 1,
+        "states": 223
+      }
+    },
+    {
+      "id": "p-lasttube",
+      "chapter": "attic2",
+      "name": "The Last Tube",
+      "rows": [
+        "CBB.",
+        ".CB.",
+        ".A..",
+        "Ab.A"
+      ],
+      "under": [
+        "....",
+        "....",
+        "....",
+        ".C.."
+      ],
+      "palette": 1,
+      "ko": {
+        "name": "마지막 튜브"
+      },
+      "par": 5,
+      "metrics": {
+        "pRandom": 0.000126,
+        "trapBits": 12.95,
+        "startMoves": 10,
+        "startSafe": 1,
+        "optimalSolutions": 1,
+        "states": 344
+      }
+    },
+    {
+      "id": "p-maskedtwice",
+      "chapter": "attic2",
+      "name": "Masked Twice",
+      "rows": [
+        "ABB.",
+        "BBA.",
+        "A.A.",
+        "..A."
+      ],
+      "tape": 1,
+      "palette": 1,
+      "ko": {
+        "name": "두 번 가린 곳"
+      },
+      "par": 6,
+      "metrics": {
+        "pRandom": 0.0000601,
+        "trapBits": 14.02,
+        "startMoves": 11,
+        "startSafe": 1,
+        "optimalSolutions": 1,
+        "states": 664
+      }
     }
   ]
 }

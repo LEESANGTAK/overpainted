@@ -1236,6 +1236,12 @@ async function main() {
   const data = await fetch('../levels/prototype.json').then(r => r.json());
   S.levels = data.levels;
   S.chapters = data.chapters ?? [];
+  // local only: ?candidates=<name> adds levels/candidates/<name>.json as a chapter, to play level candidates
+  const cand = new URLSearchParams(location.search).get('candidates');
+  if (IS_LOCAL && cand && /^[\w-]+$/.test(cand)) {
+    const extra = await fetch(`../levels/candidates/${cand}.json`).then(r => r.ok ? r.json() : null).catch(() => null);
+    if (extra) { S.chapters.push(...(extra.chapters ?? [])); S.levels.push(...extra.levels); }
+  }
   let last = null;
   try { last = localStorage.getItem(STORE_KEY + '.last'); } catch { }
   const lastDef = allLevels().find(d => d.id === last);

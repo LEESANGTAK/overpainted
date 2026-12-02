@@ -66,9 +66,16 @@
     },
     {
       "id": "together",
-      "name": "All Together",
+      "name": "The Attic",
       "ko": {
-        "name": "종합"
+        "name": "다락"
+      }
+    },
+    {
+      "id": "attic2",
+      "name": "Deeper in the Attic",
+      "ko": {
+        "name": "다락 깊은 곳"
       }
     }
   ],
@@ -547,6 +554,33 @@
       }
     },
     {
+      "id": "p-mixbelow",
+      "chapter": "mix",
+      "name": "Beneath the Mix",
+      "rows": [
+        ".B.A.",
+        "B..Ac",
+        "AC.A.",
+        "....."
+      ],
+      "under": [
+        ".....",
+        "....A",
+        ".....",
+        "....."
+      ],
+      "mix": [
+        "...C.",
+        ".....",
+        ".....",
+        "....."
+      ],
+      "par": 4,
+      "ko": {
+        "name": "섞인 색 아래"
+      }
+    },
+    {
       "id": "p-palette1",
       "chapter": "palette",
       "name": "Taken to Mix",
@@ -589,6 +623,50 @@
       "par": 3,
       "ko": {
         "name": "먼저 치고 섞기"
+      }
+    },
+    {
+      "id": "p-scraped",
+      "chapter": "palette",
+      "name": "Scraped Together",
+      "rows": [
+        ".CCa.",
+        "...B.",
+        "A..C.",
+        ".B.A."
+      ],
+      "under": [
+        "...B.",
+        ".....",
+        ".....",
+        "....."
+      ],
+      "palette": 1,
+      "par": 4,
+      "ko": {
+        "name": "긁어모은 색"
+      }
+    },
+    {
+      "id": "p-halfcol",
+      "chapter": "palette",
+      "name": "Half a Colour",
+      "rows": [
+        "B...",
+        "AC.B",
+        "..C.",
+        "AA.C"
+      ],
+      "mix": [
+        "....",
+        "....",
+        "..B.",
+        "...."
+      ],
+      "palette": 1,
+      "par": 4,
+      "ko": {
+        "name": "반쪽의 색"
       }
     },
     {
@@ -650,6 +728,54 @@
       "par": 5,
       "ko": {
         "name": "그 자리에"
+      }
+    },
+    {
+      "id": "p-behindtape",
+      "chapter": "tape",
+      "name": "Behind the Tape",
+      "rows": [
+        ".CB.A",
+        ".aBC.",
+        "..C..",
+        ".....",
+        ".B.C."
+      ],
+      "under": [
+        ".....",
+        ".B...",
+        ".....",
+        ".....",
+        "....."
+      ],
+      "mix": [
+        ".....",
+        ".....",
+        "..A..",
+        ".....",
+        "....."
+      ],
+      "tape": 1,
+      "par": 6,
+      "ko": {
+        "name": "테이프 뒤"
+      }
+    },
+    {
+      "id": "p-mixmask",
+      "chapter": "tape",
+      "name": "Mix, Then Mask",
+      "rows": [
+        "AA.C",
+        "C...",
+        ".BBB",
+        "...."
+      ],
+      "tape": 1,
+      "palette": 1,
+      "par": 5,
+      "ko": {
+        "name": "섞고, 가리고"
       }
     },
     {
@@ -749,6 +875,27 @@
       "par": 3,
       "ko": {
         "name": "빌릴 수 없는 빨강"
+      }
+    },
+    {
+      "id": "p-twoover",
+      "chapter": "orig",
+      "name": "Two Coats Over",
+      "rows": [
+        ".a..B",
+        "AAA..",
+        "BA..B",
+        "....A"
+      ],
+      "orig": [
+        ".....",
+        ".....",
+        "o....",
+        "....."
+      ],
+      "par": 4,
+      "ko": {
+        "name": "두 겹 위"
       }
     },
     {
@@ -927,6 +1074,37 @@
       }
     },
     {
+      "id": "p-allways",
+      "chapter": "together",
+      "name": "Every Way at Once",
+      "rows": [
+        "A..A.",
+        ".C...",
+        "B.CBB",
+        "..c..",
+        "..CA."
+      ],
+      "under": [
+        ".....",
+        ".....",
+        ".....",
+        "..B..",
+        "....."
+      ],
+      "mix": [
+        "...B.",
+        ".....",
+        ".....",
+        ".....",
+        "....."
+      ],
+      "tape": 1,
+      "par": 6,
+      "ko": {
+        "name": "모든 수법"
+      }
+    },
+    {
       "id": "p-11",
       "chapter": "together",
       "name": "Large Canvas I",
@@ -962,6 +1140,193 @@
       "parent": "p-11",
       "ko": {
         "name": "큰 화폭 II"
+      }
+    },
+    {
+      "id": "p-dustsheet",
+      "chapter": "attic2",
+      "name": "Dust Sheet",
+      "rows": [
+        "..AB",
+        "BA.B",
+        "a.A.",
+        ".BB."
+      ],
+      "under": [
+        "....",
+        "....",
+        "B...",
+        "...."
+      ],
+      "orig": [
+        "....",
+        "....",
+        "....",
+        ".o.."
+      ],
+      "par": 4,
+      "ko": {
+        "name": "먼지 덮개"
+      }
+    },
+    {
+      "id": "p-coathook",
+      "chapter": "attic2",
+      "name": "The Coat on the Hook",
+      "rows": [
+        "..B.",
+        "AAB.",
+        "A.BB",
+        "b.B."
+      ],
+      "orig": [
+        "....",
+        "o...",
+        "....",
+        "...."
+      ],
+      "par": 4,
+      "ko": {
+        "name": "걸려 있는 외투"
+      }
+    },
+    {
+      "id": "p-foldedcorner",
+      "chapter": "attic2",
+      "name": "The Folded Corner",
+      "rows": [
+        ".....",
+        ".B.C.",
+        ".aCA.",
+        ".B.C.",
+        "C.A.A"
+      ],
+      "orig": [
+        ".....",
+        ".....",
+        ".....",
+        ".....",
+        "..o.."
+      ],
+      "tape": 1,
+      "par": 6,
+      "ko": {
+        "name": "접힌 모서리"
+      }
+    },
+    {
+      "id": "p-floorboard",
+      "chapter": "attic2",
+      "name": "Under the Floorboard",
+      "rows": [
+        ".a...",
+        "ABBAA",
+        "B...A",
+        "..A.."
+      ],
+      "under": [
+        ".B...",
+        ".....",
+        ".....",
+        "....."
+      ],
+      "orig": [
+        ".....",
+        "....o",
+        ".....",
+        "....."
+      ],
+      "par": 4,
+      "ko": {
+        "name": "마룻장 밑"
+      }
+    },
+    {
+      "id": "p-twodown",
+      "chapter": "attic2",
+      "name": "Two Colours Down",
+      "rows": [
+        ".bBB",
+        "BA.A",
+        ".BA.",
+        ".A.."
+      ],
+      "under": [
+        ".A..",
+        "....",
+        "....",
+        "...."
+      ],
+      "mix": [
+        "....",
+        "....",
+        "....",
+        ".B.."
+      ],
+      "par": 4,
+      "ko": {
+        "name": "아래의 두 색"
+      }
+    },
+    {
+      "id": "p-athand",
+      "chapter": "attic2",
+      "name": "What Was at Hand",
+      "rows": [
+        ".B...",
+        ".A.BB",
+        ".C.A.",
+        "CA..."
+      ],
+      "mix": [
+        ".....",
+        ".....",
+        "...C.",
+        "....."
+      ],
+      "palette": 1,
+      "par": 4,
+      "ko": {
+        "name": "손에 닿는 대로"
+      }
+    },
+    {
+      "id": "p-lasttube",
+      "chapter": "attic2",
+      "name": "The Last Tube",
+      "rows": [
+        "CBB.",
+        ".CB.",
+        ".A..",
+        "Ab.A"
+      ],
+      "under": [
+        "....",
+        "....",
+        "....",
+        ".C.."
+      ],
+      "palette": 1,
+      "par": 5,
+      "ko": {
+        "name": "마지막 튜브"
+      }
+    },
+    {
+      "id": "p-maskedtwice",
+      "chapter": "attic2",
+      "name": "Masked Twice",
+      "rows": [
+        "ABB.",
+        "BBA.",
+        "A.A.",
+        "..A."
+      ],
+      "tape": 1,
+      "palette": 1,
+      "par": 6,
+      "ko": {
+        "name": "두 번 가린 곳"
       }
     }
   ]
