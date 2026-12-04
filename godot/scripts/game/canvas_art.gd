@@ -20,6 +20,8 @@ uniform vec4 trails[16];
 uniform float trail_a[16];
 uniform float fade = 0.0;
 uniform float base_alpha = 0.86;
+uniform sampler2D linen_tex : repeat_enable, filter_linear_mipmap;
+uniform sampler2D linen_normal_tex : repeat_enable, filter_linear_mipmap;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
 	vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
@@ -28,6 +30,8 @@ float noise(vec2 p) {
 void fragment() {
 	vec4 c = texture(TEXTURE, UV);
 	vec2 p = UV * (grid + 2.0 * pad) - vec2(pad);
+	vec2 luv = p * 1.15;
+	c.rgb *= mix(1.0, texture(linen_tex, luv).r, 0.55);
 	float wob = (noise(p * 4.0) - 0.5) * 0.2 + (noise(p * 11.0) - 0.5) * 0.07;
 	float keep = 1.0;
 	int gw = int(grid.x);
@@ -48,6 +52,66 @@ void fragment() {
 		keep *= 1.0 - a * (1.0 - smoothstep(0.04, 0.12, length(p - A - ab * h) + wob * 0.3));
 	}
 	COLOR = vec4(c.rgb, c.a * base_alpha * keep * (1.0 - fade));
+	NORMAL_MAP = texture(linen_normal_tex, luv).rgb;
+	NORMAL_MAP_DEPTH = 0.28;
+}
+void light() {
+	float ndotl = max(dot(normalize(NORMAL), normalize(LIGHT_DIRECTION)), 0.0);
+	LIGHT = vec4(COLOR.rgb * ndotl * LIGHT_COLOR.rgb * LIGHT_ENERGY * 0.26, LIGHT_COLOR.a);
+}
+"""
+
+const DAB_SHADER := """
+shader_type canvas_item;
+uniform sampler2D normal_tex : filter_linear_mipmap;
+uniform sampler2D spec_tex : filter_linear_mipmap;
+uniform sampler2D mix_tex : filter_linear_mipmap;
+uniform sampler2D crack_tex : filter_linear_mipmap;
+uniform sampler2D crack_norm_tex : filter_linear_mipmap;
+uniform vec4 color_a = vec4(0.77, 0.28, 0.18, 1.0);
+uniform vec4 color_b = vec4(0.18, 0.31, 0.65, 1.0);
+uniform float has_mix = 0.0;
+uniform float wet = 0.0;
+uniform float crack = 0.0;
+uniform float dull = 0.0;
+uniform float alpha_mul = 1.0;
+
+void fragment() {
+	vec4 albedo = texture(TEXTURE, UV);
+	float m_raw = texture(mix_tex, UV).r;
+	float m = has_mix * m_raw;
+	vec3 pig = mix(color_a.rgb, color_b.rgb, m);
+	float seam = 4.0 * m * (1.0 - m);
+	pig = mix(pig, pig * 1.08, seam * 0.65);
+	pig = mix(pig, vec3(0.43, 0.39, 0.35), 0.36 * dull);
+	float ao = texture(spec_tex, UV).g;
+	vec3 col = pig * albedo.rgb * mix(0.82, 1.0, ao);
+	vec2 cr_s = texture(crack_tex, UV).rg;
+	float cr = max(crack * mix(cr_s.g, cr_s.r, crack), dull * 0.72 * cr_s.r);
+	col *= 1.0 - 0.72 * cr;
+	col *= mix(1.0, 0.92, wet);
+	float top_sheen = smoothstep(0.35, -0.35, UV.x + UV.y - 1.0) * 0.14 * wet;
+	col += vec3(0.98, 0.95, 0.88) * top_sheen * albedo.rgb;
+	COLOR = vec4(col, albedo.a * alpha_mul);
+	vec3 n_base = texture(normal_tex, UV).rgb * 2.0 - 1.0;
+	float mx = texture(mix_tex, UV + vec2(0.006, 0.0)).r - m_raw;
+	float my = texture(mix_tex, UV + vec2(0.0, 0.006)).r - m_raw;
+	n_base = normalize(n_base + vec3(-mx, -my, 0.0) * 1.35 * has_mix);
+	vec3 n_cr = texture(crack_norm_tex, UV).rgb * 2.0 - 1.0;
+	NORMAL_MAP = normalize(mix(n_base, n_cr, cr * 0.55)) * 0.5 + 0.5;
+	NORMAL_MAP_DEPTH = 1.45;
+}
+
+void light() {
+	vec3 N = normalize(NORMAL);
+	vec3 L = normalize(LIGHT_DIRECTION);
+	float ndotl = max(dot(N, L), 0.0);
+	vec3 H = normalize(L + vec3(0.0, 0.0, 1.0));
+	float spec_m = texture(spec_tex, UV).r;
+	float shininess = mix(20.0, 58.0, wet);
+	float spec_k = mix(0.24, 0.68, wet) * (1.0 - 0.65 * dull) * spec_m;
+	float spec = pow(max(dot(N, H), 0.0), shininess) * spec_k;
+	LIGHT = vec4((COLOR.rgb * ndotl + vec3(spec)) * LIGHT_COLOR.rgb * LIGHT_ENERGY, LIGHT_COLOR.a);
 }
 """
 
@@ -153,12 +217,12 @@ static func draw_scene(ci: CanvasItem, size: Vector2, seed: int) -> void:
 	]
 	var sky: Array = skies[r.randi() % skies.size()]
 	var left := r.randf() < 0.5 # window on the left, figure on the right
-	_gradient_rect(ci, Rect2(Vector2.ZERO, size), Color("#7b5b3f"), Color("#2d211f"), true)
-	daubs(ci, Rect2(Vector2.ZERO, size), [Color("#6e5038"), Color("#5a4030"), Color("#86674a"), Color("#3e2e26")], int(w * h / 260.0), w * 0.06, r, -0.4)
+	_gradient_rect(ci, Rect2(Vector2.ZERO, size), Color("#b8a48b"), Color("#5e4c3e"), true)
+	daubs(ci, Rect2(Vector2.ZERO, size), [Color("#a89378"), Color("#8e7962"), Color("#c3b096"), Color("#74614f")], int(w * h / 260.0), w * 0.06, r, -0.4)
 	# a lamp on the figure's side
 	var lamp := Vector2(w * (0.85 if left else 0.12), h * 0.3)
 	for i in 10:
-		ci.draw_circle(lamp, w * 0.45 * (1.0 - i / 10.0), Color(1, 0.77, 0.47, 0.045))
+		ci.draw_circle(lamp, w * 0.45 * (1.0 - i / 10.0), Color(1, 0.84, 0.58, 0.055))
 	# the window
 	var ww := w * 0.33
 	var wx := w * (0.1 if left else 0.56)
@@ -171,16 +235,16 @@ static func draw_scene(ci: CanvasItem, size: Vector2, seed: int) -> void:
 		cols.append((sky[0] as Color).lerp(sky[1], k * 2.0) if k < 0.5 else (sky[1] as Color).lerp(sky[2], (k - 0.5) * 2.0))
 	ci.draw_polygon(arch, cols)
 	daubs(ci, Rect2(wx + ww * 0.08, wy + ww * 0.25, ww * 0.84, wh * 0.7), [sky[0], sky[1], sky[2]], 120, ww * 0.12, r, 0.0)
-	ci.draw_circle(Vector2(wx + ww * 0.3, wy + wh * 0.24), ww * 0.06, Color(0.98, 0.93, 0.78, 0.9))
+	ci.draw_circle(Vector2(wx + ww * 0.3, wy + wh * 0.24), ww * 0.06, Color(0.99, 0.95, 0.82, 0.92))
 	_branch(ci, Vector2(wx + ww * 0.75, wy + wh), -PI / 2 - 0.25, wh * 0.3, 4.0, 7, r)
-	var frame := Color("#2b1d17")
+	var frame := Color("#2e221b")
 	ci.draw_polyline(arch, frame, w * 0.016, true)
 	ci.draw_line(Vector2(wx + ww / 2, wy), Vector2(wx + ww / 2, wy + wh), frame, w * 0.009)
 	ci.draw_line(Vector2(wx, wy + wh * 0.5), Vector2(wx + ww, wy + wh * 0.5), frame, w * 0.009)
 	# the table, and something left on it
-	_gradient_rect(ci, Rect2(0, h * 0.8, w, h * 0.2), Color("#3b2a20"), Color("#221711"))
-	daubs(ci, Rect2(0, h * 0.8, w, h * 0.2), [Color("#4a3326"), Color("#2a1c17"), Color("#5b3f2c")], 160, w * 0.08, r, 0.0)
-	ci.draw_rect(Rect2(0, h * 0.8, w, h * 0.012), Color(1, 0.78, 0.55, 0.25))
+	_gradient_rect(ci, Rect2(0, h * 0.8, w, h * 0.2), Color("#4c372a"), Color("#2c1f17"))
+	daubs(ci, Rect2(0, h * 0.8, w, h * 0.2), [Color("#5c4233"), Color("#38261e"), Color("#6d4f3b")], 160, w * 0.08, r, 0.0)
+	ci.draw_rect(Rect2(0, h * 0.8, w, h * 0.012), Color(1, 0.82, 0.58, 0.3))
 	_draw_object(ci, Vector2(w * (0.3 if left else 0.7), h * 0.87), w, h, r.randi() % 4, r)
 	# the figure, turned toward the window, lit on that side
 	var fx := w * (0.62 if left else 0.38)
@@ -197,10 +261,10 @@ static func draw_scene(ci: CanvasItem, size: Vector2, seed: int) -> void:
 	var bun := Vector2(fx - face * h * 0.06, h * 0.31)
 	var lit := Vector2(face * h * 0.012, 0)
 	# rim light: the shape in light, the dark body laid over it shifted away from the window
-	ci.draw_colored_polygon(torso, Color("#c98a64"))
-	ci.draw_circle(head, hr, Color("#c98a64"))
-	ci.draw_circle(bun, h * 0.045, Color("#c98a64"))
-	var dark := Color("#2a2025")
+	ci.draw_colored_polygon(torso, Color("#e0a978"))
+	ci.draw_circle(head, hr, Color("#e0a978"))
+	ci.draw_circle(bun, h * 0.045, Color("#e0a978"))
+	var dark := Color("#2c2320")
 	var shifted := PackedVector2Array()
 	for p in torso:
 		shifted.append(p - lit)
@@ -240,12 +304,42 @@ static func _draw_object(ci: CanvasItem, at: Vector2, w: float, h: float, kind: 
 	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
-## The overpaint: a dull, muddy coat brushed over everything.
+## The overpaint: a luminous aged-parchment / matte cream-gesso coat brushed over everything.
 static func draw_veil(ci: CanvasItem, size: Vector2, seed: int) -> void:
 	var r := make_rng(seed + 99)
-	ci.draw_rect(Rect2(Vector2.ZERO, size), Color("#4a3c31"))
-	daubs(ci, Rect2(Vector2(-20, -20), size + Vector2(40, 40)), [Color("#54453a"), Color("#463a30"), Color("#5a4a3d"), Color("#4e4035")], int(size.x * size.y / 360.0), size.x * 0.16, r, 0.15)
-	weave(ci, size, r, 0.45)
+	ci.draw_rect(Rect2(Vector2.ZERO, size), Color("#d6cab4"))
+	daubs(ci, Rect2(Vector2(-20, -20), size + Vector2(40, 40)), [Color("#cec0a6"), Color("#dfd4bf"), Color("#c7b79b"), Color("#d2c5ad")], int(size.x * size.y / 360.0), size.x * 0.16, r, 0.15)
+
+
+static func textures() -> Dictionary:
+	var dab_albedo: Array[Texture2D] = []
+	var dab_normal: Array[Texture2D] = []
+	var dab_spec: Array[Texture2D] = []
+	var mix_swirl: Array[Texture2D] = []
+	var flakes: Array[Texture2D] = []
+	for i in 4:
+		dab_albedo.append(load("res://assets/textures/dab_%d_albedo.png" % i))
+		dab_normal.append(load("res://assets/textures/dab_%d_normal.png" % i))
+		dab_spec.append(load("res://assets/textures/dab_%d_spec.png" % i))
+		mix_swirl.append(load("res://assets/textures/mix_swirl_%d.png" % i))
+		flakes.append(load("res://assets/textures/flake_%d.png" % i))
+	var tape := CanvasTexture.new()
+	tape.diffuse_texture = load("res://assets/textures/tape_strip_albedo.png")
+	tape.normal_texture = load("res://assets/textures/tape_strip_normal.png")
+	tape.specular_shininess = 0.15
+	return {
+		"dab_albedo": dab_albedo,
+		"dab_normal": dab_normal,
+		"dab_spec": dab_spec,
+		"mix_swirl": mix_swirl,
+		"crack_mask": load("res://assets/textures/crack_mask.png"),
+		"crack_normal": load("res://assets/textures/crack_normal.png"),
+		"linen_albedo": load("res://assets/textures/linen_albedo.png"),
+		"linen_normal": load("res://assets/textures/linen_normal.png"),
+		"tape_tex": tape,
+		"flakes": flakes,
+		"light_soft": load("res://assets/textures/light_soft.png"),
+	}
 
 
 # ---------- dabs ----------

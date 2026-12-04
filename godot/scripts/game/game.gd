@@ -12,6 +12,7 @@ const Music := preload("res://scripts/audio/music.gd")
 const Playlog := preload("res://scripts/net/playlog.gd")
 const Welcome := preload("res://scripts/game/welcome.gd")
 const Sfx := preload("res://scripts/audio/sfx.gd")
+const UiTheme := preload("res://scripts/ui/theme.gd")
 
 var data: LevelData
 var save: SaveData
@@ -21,6 +22,9 @@ var music: Music
 var sfx: Sfx
 var playlog: Playlog
 var _pad_logged := false
+var _fade: ColorRect
+var _fade_tween: Tween
+var _ready_done := false
 
 ## Web on a phone: the 1280x800 layout shrunk to fit a phone screen came out a third of its size. The
 ## content is scaled up so one design pixel is never under this many CSS pixels (desktop browsers and
@@ -29,6 +33,7 @@ const MIN_CSS_PER_PX := 0.8
 
 
 func _ready() -> void:
+	theme = UiTheme.build()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if OS.has_feature("web"):
 		_fit_small_screen()
@@ -51,6 +56,12 @@ func _ready() -> void:
 	add_child(play)
 	select = LevelSelect.new()
 	add_child(select)
+	_fade = ColorRect.new()
+	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_fade.color = Color(0.06, 0.08, 0.11, 1.0)
+	_fade.visible = false
+	add_child(_fade)
 	if data.error != "":
 		push_error(data.error)
 		return
@@ -72,6 +83,7 @@ func _ready() -> void:
 		save.sound = not save.sound
 		_on_settings_changed())
 	show_list()
+	_ready_done = true
 	if playlog.enabled:
 		_start_session()
 
@@ -129,9 +141,22 @@ func open_level(i: int) -> void:
 	play.load_level(i) # (emits level_opened -> _show_play)
 
 
+func _flash_transition(dur := 0.28) -> void:
+	if not _ready_done or _fade == null or DisplayServer.get_name() == "headless":
+		return
+	if _fade_tween:
+		_fade_tween.kill()
+	_fade.modulate.a = 0.88
+	_fade.visible = true
+	_fade_tween = create_tween()
+	_fade_tween.tween_property(_fade, "modulate:a", 0.0, dur).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_fade_tween.finished.connect(func(): _fade.visible = false)
+
+
 func _show_play() -> void:
 	select.hide()
 	play.show()
+	_flash_transition(0.28)
 
 
 func show_list() -> void:
@@ -140,6 +165,7 @@ func show_list() -> void:
 	play.hide()
 	select.show()
 	select.refresh(play.index)
+	_flash_transition(0.28)
 
 
 func _on_settings_changed() -> void:

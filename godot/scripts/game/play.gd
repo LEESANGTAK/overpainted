@@ -24,6 +24,8 @@ const BoardView := preload("res://scripts/game/board_view.gd")
 const Strings := preload("res://scripts/ui/strings.gd")
 const Controls := preload("res://scripts/input/controls.gd")
 const Solver := preload("res://scripts/core/solver.gd")
+const UiTheme := preload("res://scripts/ui/theme.gd")
+const AtelierBg := preload("res://scripts/ui/atelier_bg.gd")
 
 const TURN_MOVES := 2        ## the room turns this many moves after the blunder...
 ## ...or this long after it, or at a dead end (a variable so tests can shorten it)
@@ -32,11 +34,11 @@ var reveal_seconds := 2.6   ## the restored painting is shown alone this long be
 var _win_seq := 0           ## bumped by undo and a new attempt, so a late result card is not shown
 const SOLVER_LIMIT := 300_000
 
-const BG := Color("#1b170f")
-const INK := Color("#f4e9c8")
-const MUTED := Color("#9a8f7f")
-const GOLD := Color("#b8915c")
-const BAD := Color("#d9826a")
+const BG := UiTheme.BG_DEEP
+const INK := UiTheme.INK
+const MUTED := UiTheme.INK_DIM
+const GOLD := UiTheme.GOLD
+const BAD := UiTheme.BAD
 
 var data: LevelData
 var save                    ## save_data.gd
@@ -47,6 +49,7 @@ var hp: PackedByteArray
 var history: Array[PackedByteArray] = []
 var won := false
 var busy := false           ## never set now: a strike's staging plays on while the player goes on (kept for tests)
+var armed_tool := ""        ## "", "tape", or "palette"
 var lost_at := 0            ## moves made when the attempt became impossible (0: still possible)
 var turned := false         ## the room has turned
 var hints := 0              ## hints asked for in this attempt
@@ -63,6 +66,7 @@ var _clock := 0.0
 var _cursor_w := 0          ## board width the cursor index was made for
 
 var view: BoardView
+var _bg: AtelierBg
 var _chapter_label: Label
 var _name_label: Label
 var _back: Button
@@ -132,6 +136,7 @@ func load_level(i: int, restarting := false) -> void:
 	won = false
 	_win_seq += 1
 	busy = false
+	armed_tool = ""
 	hints = 0
 	_clear_hint()
 	_forget_all()
@@ -144,6 +149,10 @@ func load_level(i: int, restarting := false) -> void:
 	_cursor_w = board.w
 	_picker.select(i)
 	view.show_sight = save.sight
+	var ch_id := String(def.get("chapter", ""))
+	if _bg != null:
+		_bg.set_mood(ch_id)
+	view.set_chapter_mood(ch_id)
 	_label_level()
 	_refresh()
 	if not restarting:
@@ -190,6 +199,7 @@ func undo() -> void:
 	logged.emit("undo", {"wasWon": won})
 	sound.emit("undo", 1.0)
 	hp = history.pop_back()
+	armed_tool = ""
 	view.settle()
 	won = false
 	_win_seq += 1
@@ -210,8 +220,106 @@ func restart() -> void:
 
 # ---------- play ----------
 
+func _available_tools() -> Array[String]:
+	var out: Array[String] = []
+	if board == null or won or Rules.is_ruined(board, hp):
+		return out
+	if Rules.tape_left(board, hp) > 0:
+		out.append("tape")
+	if Rules.palette_left(board, hp) > 0:
+		out.append("palette")
+	return out
+
+
+func arm_tool(kind: String) -> void:
+	if board == null or won or Rules.is_ruined(board, hp):
+		return
+	if armed_tool == kind:
+		disarm_tool()
+		return
+	if kind in _available_tools():
+		armed_tool = kind
+		sound.emit("tick", 1.0)
+		_refresh()
+
+
+func disarm_tool() -> void:
+	if armed_tool == "":
+		return
+	armed_tool = ""
+	sound.emit("tape_off", 1.0)
+	_refresh()
+
+
+func cycle_tool() -> void:
+	var tools := _available_tools()
+	if tools.is_empty():
+		disarm_tool()
+		return
+	if armed_tool == "":
+		arm_tool(tools[0])
+	else:
+		var idx := tools.find(armed_tool)
+		if idx >= 0 and idx + 1 < tools.size():
+			arm_tool(tools[idx + 1])
+		else:
+			disarm_tool()
+
+
+func _on_tool_dropped(kind: String, c: int) -> void:
+	if kind == "tape":
+		place_tape(c, "drag")
+	elif kind == "palette":
+		place_palette(c, "drag")
+
+
+func place_tape(c: int, via := "click") -> void:
+	armed_tool = ""
+	if not Rules.can_tape(board, hp, c):
+		_refresh()
+		return
+	logged.emit("tape", {"cell": c, "via": via})
+	sound.emit("tape_on", 1.0)
+	history.append(hp)
+	hp = Rules.apply_tape(board, hp, c)
+	_clear_hint()
+	_note_blunder()
+	if lost_at > 0 and history.size() - lost_at >= TURN_MOVES:
+		_turn_room()
+	_refresh()
+
+
+func place_palette(c: int, via := "click") -> void:
+	armed_tool = ""
+	if not Rules.can_palette(board, hp, c):
+		if Rules.is_empty(board, hp, c):
+			_note = Strings.t("palette_no")
+		_refresh()
+		return
+	var src := Rules.palette_sources(board, hp, c)
+	var after := Rules.apply_palette(board, hp, c)
+	var sounds := [["palette", 1.0]]
+	if Rules.is_ruined(board, after) and not Rules.is_ruined(board, hp):
+		sounds.append(["ruin", 1.0])
+	view.play_palette(c, src, sounds)
+	logged.emit("palette", {"cell": c, "taken": src.size(), "via": via})
+	history.append(hp)
+	hp = after
+	_clear_hint()
+	_note_blunder()
+	if lost_at > 0 and history.size() - lost_at >= TURN_MOVES:
+		_turn_room()
+	_refresh()
+
+
 func _on_cell_pressed(c: int) -> void:
 	if won or Rules.is_ruined(board, hp):
+		return
+	if armed_tool == "tape":
+		place_tape(c, "click")
+		return
+	if armed_tool == "palette":
+		place_palette(c, "click")
 		return
 	var r = Rules.probe(board, hp, c)
 	if r == null:
@@ -317,6 +425,10 @@ func hint() -> void:
 		var first: Dictionary = a.solution[0]
 		logged.emit("hint", {"cell": first.cell})
 		view.set_hint(first.cell)
+		if first.get("tape", false):
+			_note = Strings.t("hint_tape")
+		elif first.get("palette", false):
+			_note = Strings.t("hint_palette")
 		if cursor_active:
 			cursor = first.cell
 	_refresh()
@@ -369,8 +481,10 @@ func _win() -> void:
 func _refresh() -> void:
 	view.show_state(board, hp)
 	view.interactive = not won and not busy and not Rules.is_ruined(board, hp)
+	view.set_armed_tool(armed_tool)
 	view.set_cursor(cursor if cursor_active and not won else -1)
-	_keys.text = Strings.t("keys_pad" if pad_last else "keys")
+	var has_tools := board.tape > 0 or board.palette > 0
+	_keys.text = Strings.t(("keys_pad_tool" if pad_last else "keys_tool") if has_tools else ("keys_pad" if pad_last else "keys"))
 	_hud.text = "%s %d   ·   %s %d" % [
 		Strings.t("strikes"), history.size(),
 		Strings.t("layers_left"), Rules.layers_left(board, hp)]
@@ -423,7 +537,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	var from_pad := event is InputEventJoypadButton or event is InputEventJoypadMotion
 	var handled := true
 	if event.is_action("undo"):
-		undo()
+		if armed_tool != "":
+			disarm_tool()
+		else:
+			undo()
 	elif event.is_action("restart"):
 		restart()
 	elif event.is_action("prev_level"):
@@ -431,7 +548,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action("next_level"):
 		step_level(1)
 	elif event.is_action("menu"):
-		back_requested.emit()
+		if armed_tool != "":
+			disarm_tool()
+		else:
+			back_requested.emit()
+	elif event.is_action("tool") and not _overlay.visible:
+		if from_pad:
+			_show_cursor(true)
+		cycle_tool()
 	elif event.is_action("hint"):
 		if from_pad:
 			_show_cursor(true)
@@ -530,18 +654,16 @@ func _button(text: String, on_press: Callable) -> Button:
 
 func _build() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var bg := ColorRect.new()
-	bg.color = BG
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(bg)
+	_bg = AtelierBg.new()
+	add_child(_bg)
 
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 24)
+		margin.add_theme_constant_override("margin_" + side, 26)
 	add_child(margin)
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 12)
+	col.add_theme_constant_override("separation", 10)
 	margin.add_child(col)
 
 	var header := HBoxContainer.new()
@@ -549,42 +671,62 @@ func _build() -> void:
 	col.add_child(header)
 	_back = _button("◀", func(): back_requested.emit())
 	_back.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_back.add_theme_font_size_override("font_size", 15)
+	UiTheme.style_ghost(_back)
 	header.add_child(_back)
 	var titles := VBoxContainer.new()
 	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	titles.add_theme_constant_override("separation", 2)
 	header.add_child(titles)
-	_chapter_label = _label(16, GOLD)
-	_name_label = _label(34, INK)
+	_chapter_label = _label(14, GOLD)
+	_chapter_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_name_label = _label(30, INK)
+	_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_name_label.add_theme_font_override("font", UiTheme.FONT_BOLD)
 	# no note under the name (designer, 2026-12-02): the rules are learnt from the material, not told
 	for l in [_chapter_label, _name_label]:
 		titles.add_child(l)
 	_picker = OptionButton.new()
 	_picker.focus_mode = Control.FOCUS_NONE
 	_picker.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	_picker.custom_minimum_size.x = 260
+	_picker.custom_minimum_size.x = 220
+	_picker.add_theme_font_size_override("font_size", 14)
 	_picker.item_selected.connect(func(i): load_level(_picker.get_item_id(i)))
 	header.add_child(_picker)
+	var balance := Control.new()
+	balance.custom_minimum_size.x = 120
+	balance.visible = not OS.has_feature("editor")
+	header.add_child(balance)
 
 	view = BoardView.new()
 	view.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	view.cell_pressed.connect(_on_cell_pressed)
 	view.cue.connect(func(n: String, p: float): sound.emit(n, p))
+	view.tool_toggled.connect(arm_tool)
+	view.tool_dropped.connect(_on_tool_dropped)
+	view.tool_cancelled.connect(disarm_tool)
 	col.add_child(view)
 
 	var footer := HBoxContainer.new()
-	footer.add_theme_constant_override("separation", 16)
+	footer.add_theme_constant_override("separation", 14)
 	col.add_child(footer)
-	_hud = _label(18, INK)
+	_hud = _label(13, Color(MUTED.r, MUTED.g, MUTED.b, 0.75))
 	footer.add_child(_hud)
-	_status = _label(16, BAD)
+	_status = _label(15, BAD)
 	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	footer.add_child(_status)
 	_undo = _button("", undo)
+	_undo.add_theme_font_size_override("font_size", 15)
+	UiTheme.style_ghost(_undo)
 	_restart = _button("", restart)
+	_restart.add_theme_font_size_override("font_size", 15)
+	UiTheme.style_ghost(_restart)
 	footer.add_child(_undo)
 	footer.add_child(_restart)
-	_keys = _label(13, MUTED)
+	_keys = _label(12, Color(MUTED.r, MUTED.g, MUTED.b, 0.48))
+	_keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(_keys)
 	# a phone (scaled-up small screen): the keyboard line only takes room from the board
 	var fit_keys := func(): _keys.visible = get_window().content_scale_factor <= 1.0
@@ -596,29 +738,26 @@ func _build() -> void:
 	_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_overlay)
 	var shade := ColorRect.new()
-	shade.color = Color(0, 0, 0, 0.35) # the restored painting stays visible behind the card
+	shade.color = Color(0.04, 0.05, 0.08, 0.45) # the restored painting stays visible behind the card
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_overlay.add_child(shade)
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_overlay.add_child(center)
 	var card := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#2a241b")
-	style.border_color = GOLD
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(8)
-	style.set_content_margin_all(28)
-	card.add_theme_stylebox_override("panel", style)
+	UiTheme.style_card(card, 32)
 	center.add_child(card)
 	var lines := VBoxContainer.new()
-	lines.add_theme_constant_override("separation", 10)
+	lines.add_theme_constant_override("separation", 12)
 	card.add_child(lines)
-	_ov_title = _label(30, INK)
-	_ov_chapter = _label(17, GOLD)
+	_ov_title = _label(32, INK)
+	_ov_title.add_theme_font_override("font", UiTheme.FONT_BOLD)
+	_ov_chapter = _label(16, GOLD)
 	for l in [_ov_title, _ov_chapter]:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		lines.add_child(l)
+	lines.add_child(_ov_title)
+	lines.add_child(UiTheme.make_rule(140.0))
+	lines.add_child(_ov_chapter)
 	var buttons := HFlowContainer.new() # (wraps on a phone held upright)
 	buttons.alignment = FlowContainer.ALIGNMENT_CENTER
 	buttons.add_theme_constant_override("h_separation", 12)

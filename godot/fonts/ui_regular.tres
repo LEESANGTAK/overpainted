@@ -1,9 +1,7 @@
 [gd_resource type="FontVariation" load_steps=2 format=3]
 
-[ext_resource type="FontFile" path="res://fonts/NotoSansKR-VF.ttf" id="1_noto"]
+[ext_resource type="FontFile" path="res://fonts/GowunBatang-Regular.ttf" id="1_gowun"]
 
 [resource]
-base_font = ExtResource("1_noto")
-variation_opentype = {
-2003265652: 400
-}
+base_font = ExtResource("1_gowun")
+spacing_glyph = 0

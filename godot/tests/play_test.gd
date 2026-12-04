@@ -37,14 +37,16 @@ func _run() -> void:
 	var played := 0
 	for i in play.data.levels.size():
 		var def: Dictionary = play.data.levels[i]
-		if def.has("tape") or def.has("palette"):
-			continue # tool levels have no controls yet (not in the demo)
 		play.load_level(i)
 		var line: Array = Solver.analyze(play.board).solution
 		for k in line.size():
 			var m: Dictionary = line[k]
 			if shots != "" and i == 0 and k == 0:
 				_shot_during(play, m.cell, shots.path_join("strike.png"))
+			if m.get("tape", false):
+				play.arm_tool("tape")
+			elif m.get("palette", false):
+				play.arm_tool("palette")
 			await play._on_cell_pressed(m.cell)
 		if not play.won:
 			_fail("%s: not won after its solution" % def.id)
@@ -64,6 +66,36 @@ func _run() -> void:
 		if play.history.size() != 0 or play.hp != play.board.init_hp:
 			_fail("%s: restart" % def.id)
 		played += 1
+	# tool tray visibility, arm/cancel cycle, drag placement, and undo
+	play.load_level(0)
+	if play.view._tray.visible:
+		_fail("tool tray visible on a level with no tools")
+	var mixmask_i: int = play.data.index_of("p-mixmask")
+	if mixmask_i >= 0:
+		play.load_level(mixmask_i)
+		if not play.view._tray.visible:
+			_fail("tool tray hidden on p-mixmask")
+		play.cycle_tool()
+		if play.armed_tool != "tape":
+			_fail("cycle_tool did not arm tape (%s)" % play.armed_tool)
+		play.cycle_tool()
+		if play.armed_tool != "palette":
+			_fail("cycle_tool did not arm palette (%s)" % play.armed_tool)
+		play.cycle_tool()
+		if play.armed_tool != "":
+			_fail("cycle_tool did not disarm (%s)" % play.armed_tool)
+		var empty_c := -1
+		for c in play.board.w * play.board.h:
+			if Rules.can_tape(play.board, play.hp, c):
+				empty_c = c
+				break
+		if empty_c >= 0:
+			play._on_tool_dropped("tape", empty_c)
+			if Rules.tape_left(play.board, play.hp) != play.board.tape - 1 or not Rules.is_taped(play.board, play.hp, empty_c):
+				_fail("drag drop tape failed")
+			play.undo()
+			if Rules.tape_left(play.board, play.hp) != play.board.tape or Rules.is_taped(play.board, play.hp, empty_c):
+				_fail("undo after tape did not restore tape")
 	# a strike that lifts nothing changes nothing
 	play.load_level(0)
 	var before: PackedByteArray = play.hp

@@ -1,8 +1,9 @@
 extends SceneTree
-## Screenshots of levels for a look at how tiles are drawn.
-##   godot --path godot --script res://tests/shots.gd -- out=<folder> <level id> ...
+## Screenshots of levels (or the gallery list) for visual inspection.
+##   godot --path godot --script res://tests/shots.gd -- out=<folder> [list] <level id> ...
 
 const SaveData := preload("res://scripts/game/save_data.gd")
+
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -10,23 +11,32 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var out := ""
-	var ids := []
+	var items := []
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("out="):
 			out = a.substr(4)
 		else:
-			ids.append(a)
+			items.append(a)
 	SaveData.path_override = "user://test_save.json"
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveData.path_override))
 	var game: Control = load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)
 	var play: Control = game.play
 	await process_frame
-	for id in ids:
+	for item in items:
+		if item == "list":
+			game.save.record("p-01", 2)
+			game.save.record("p-02", 4)
+			game.show_list()
+			await process_frame
+			await process_frame
+			root.get_texture().get_image().save_png(out.path_join("list.png"))
+			continue
 		for i in play.data.levels.size():
-			if play.data.levels[i].id == id:
-				play.load_level(i)
+			if play.data.levels[i].id == item:
+				game.open_level(i)
 				await process_frame
 				await process_frame
-				root.get_texture().get_image().save_png(out.path_join(id + ".png"))
+				root.get_texture().get_image().save_png(out.path_join(item + ".png"))
+				break
 	quit()

@@ -10,10 +10,11 @@ extends Control
 signal done(name: String)
 
 const Strings := preload("res://scripts/ui/strings.gd")
+const UiTheme := preload("res://scripts/ui/theme.gd")
 
-const INK := Color("#f4e9c8")
-const MUTED := Color("#9a8f7f")
-const GOLD := Color("#b8915c")
+const INK := UiTheme.INK
+const MUTED := UiTheme.INK_DIM
+const GOLD := UiTheme.GOLD
 
 var _name: LineEdit
 var _start: Button
@@ -121,20 +122,14 @@ func _build() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var shade := ColorRect.new()
-	shade.color = Color(0.06, 0.05, 0.04, 0.92)
+	shade.color = Color(0.04, 0.05, 0.08, 0.90)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(shade)
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 	var card := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#2a241b")
-	style.border_color = GOLD
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(8)
-	style.set_content_margin_all(32)
-	card.add_theme_stylebox_override("panel", style)
+	UiTheme.style_card(card, 32)
 	center.add_child(card)
 	var col := VBoxContainer.new()
 	col.custom_minimum_size.x = 640
@@ -144,7 +139,9 @@ func _build() -> void:
 	get_viewport().size_changed.connect(_fit)
 	col.add_theme_constant_override("separation", 12)
 	card.add_child(col)
-	col.add_child(_label(26, INK, Strings.t("w_title")))
+	var w_title := _label(26, INK, Strings.t("w_title"))
+	w_title.add_theme_font_override("font", UiTheme.FONT_BOLD)
+	col.add_child(w_title)
 	for i in 4:
 		col.add_child(_label(17, INK, "%d. %s" % [i + 1, Strings.t("w%d" % (i + 1))]))
 	col.add_child(_label(16, GOLD, Strings.t("w_name_label")))
