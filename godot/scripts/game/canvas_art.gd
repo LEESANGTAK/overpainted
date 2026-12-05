@@ -51,13 +51,47 @@ void fragment() {
 			+ 0.35 * (noise(p * 9.0 + cc * 3.1) - 0.5);
 		keep *= smoothstep(R * 0.55, R + 0.001, length(dd) * ragged + wob * smoothstep(0.0, 0.5, r));
 	}
+	// Solvent wicking along the weave (designer, 2026-12-06: the drawn wet line with ticks read as a rail
+	// track). Wet cloth darkens; the band is widest where the drop landed and thins toward the front;
+	// its edges fray along the threads (noise stretched along the run), and the front is ragged, not round.
+	float wet = 0.0;
+	float rim = 0.0;
 	for (int i = 0; i < 16; i++) {
 		float a = trail_a[i];
 		if (a <= 0.0) continue;
 		vec2 A = trails[i].xy, ab = trails[i].zw - trails[i].xy;
-		float h = clamp(dot(p - A, ab) / max(dot(ab, ab), 0.0001), 0.0, 1.0);
-		keep *= 1.0 - a * (1.0 - smoothstep(0.04, 0.12, length(p - A - ab * h) + wob * 0.3));
+		float len = max(length(ab), 0.0001);
+		vec2 dir = ab / len, perp = vec2(-dir.y, dir.x);
+		float along = dot(p - A, dir);      // cells from the landing point
+		float side = dot(p - A, perp);
+		float t = clamp(along / max(len, 0.3), 0.0, 1.0);
+		// a soft wet band, wider near the drop, whose edge wavers; single threads carry the wet a little
+		// ahead at the front (fine strips across the run, each with its own reach)
+		float thread = floor(side * 70.0);
+		float reach = hash(vec2(thread, A.x * 13.0 + A.y * 7.0 + float(i)));
+		// each side of the band wanders on its own, slowly along the run, so it is never a ruled stroke
+		float lump = noise(vec2(along * 1.7, sign(side) * 4.0) + A * 3.0 + float(i) * 1.3);
+		float fray = noise(vec2(along * 1.5, side * 45.0) + A * 5.0);
+		float w = (0.06 + 0.09 * (1.0 - t) * (1.0 - t)) * (0.5 + 1.0 * lump);
+		float d = abs(side) - w * (0.85 + 0.3 * fray);
+		float band = 1.0 - smoothstep(-0.05, 0.035, d);
+		float lead = len * (0.9 + 0.12 * reach * reach * smoothstep(0.08, 0.0, abs(side)));
+		float front = 1.0 - smoothstep(-0.06, 0.02, along - lead);
+		float back = smoothstep(-0.05, 0.0, along);
+		float wi = a * band * front * back;
+		// the drop's own puddle where it landed: an uneven blot
+		vec2 q = p - A;
+		float ang = atan(q.y, q.x);
+		float pr = 0.16 * (1.0 + 0.3 * sin(ang * 3.0 + A.x * 5.0) + 0.15 * sin(ang * 7.0 + A.y * 3.0)) * (0.8 + 0.4 * noise(q * 6.0 + A * 3.0));
+		wi = max(wi, a * (1.0 - smoothstep(pr * 0.7, pr, length(q))));
+		wet = max(wet, wi);
+		// as it dries the edge darkens into a tide line
+		rim = max(rim, a * front * back * smoothstep(-0.04, -0.01, d) * (1.0 - smoothstep(-0.01, 0.025, d)));
 	}
+	wet = wet * (0.75 + 0.25 * noise(p * 14.0));
+	// wet paint goes deeper and a little richer, not grey
+	c.rgb = mix(c.rgb, pow(c.rgb, vec3(1.6)), wet) * (1.0 - 0.10 * wet - 0.12 * rim);
+	keep *= 1.0 - 0.22 * wet; // wet overpaint turns a little translucent
 	COLOR = vec4(c.rgb, c.a * base_alpha * keep * (1.0 - fade));
 	NORMAL_MAP = texture(linen_normal_tex, luv).rgb;
 	NORMAL_MAP_DEPTH = 0.28;

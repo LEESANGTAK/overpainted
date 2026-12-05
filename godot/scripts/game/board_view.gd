@@ -985,7 +985,7 @@ func _update_veil(now: float) -> void:
 		var fade := 1.0 - clampf((now - tr.t0 - tr.dur) / (1.5 if tr.fizzle else TRAIL_LIFE), 0.0, 1.0)
 		var b: Vector2 = (tr.a as Vector2).lerp(tr.b, k)
 		segs[i] = Vector4(tr.a.x, tr.a.y, b.x, b.y)
-		alphas[i] = 0.16 * fade if k > 0.0 else 0.0
+		alphas[i] = fade if k > 0.0 else 0.0
 	m.set_shader_parameter("trails", segs)
 	m.set_shader_parameter("trail_a", alphas)
 	m.set_shader_parameter("fade", _ease(clampf((now - _restore_t0) / RESTORE, 0.0, 1.0)) if _restore_t0 >= 0.0 else 0.0)
@@ -1412,40 +1412,19 @@ func _draw_preview(ci: CanvasItem, r: Dictionary) -> void:
 	ci.draw_circle(center_of(r.from), _cell * 0.032, Color(0.98, 0.92, 0.78, 0.75))
 
 
+## The solvent's run is drawn by the overpaint shader (canvas_art.gd VEIL_SHADER: wet cloth darkening
+## along the weave); here only a few glints of liquid ride at its front while it is still moving.
 func _draw_trail(ci: CanvasItem, tr: Dictionary, now: float) -> void:
 	var p := _ease_out(clampf((now - tr.t0) / maxf(0.001, tr.dur), 0.0, 1.0))
-	if p <= 0.0:
+	if p <= 0.0 or p >= 1.0:
 		return
-	var fade := 1.0 - clampf((now - tr.t0 - tr.dur) / (1.5 if tr.fizzle else TRAIL_LIFE), 0.0, 1.0)
 	var a := _px(tr.a)
 	var b := _px((tr.a as Vector2).lerp(tr.b, p))
-	var length := a.distance_to(b)
-	if length < 1.0:
-		return
-	var n := (b - a).normalized().orthogonal()
-	var steps := maxi(2, int(length / 6.0))
-	var wet := PackedVector2Array()
-	var shine := PackedVector2Array()
-	for i in steps + 1:
-		var s := float(i) / steps
-		var j := sin(s * length * 0.09 + tr.a.x * 3.0) * _cell * 0.02
-		wet.append(a.lerp(b, s) + n * j)
-		shine.append(a.lerp(b, s) + n * (j - _cell * 0.04))
-	ci.draw_polyline(wet, Color(0.2, 0.13, 0.08, 0.28 * fade), _cell * 0.2, true)
-	ci.draw_polyline(wet, Color(0.2, 0.13, 0.08, 0.2 * fade), _cell * 0.09, true)
-	ci.draw_polyline(shine, Color(1, 0.96, 0.86, 0.35 * fade), maxf(1.0, _cell * 0.025), true)
-	# the threads swelling across the wet line: the weave the solvent follows
-	var d := 4.0
-	var ticks := PackedVector2Array()
-	while d < length:
-		var q := a.lerp(b, d / length)
-		ticks.append(q - n * _cell * 0.1)
-		ticks.append(q + n * _cell * 0.1)
-		d += 4.2
-	if ticks.size() >= 2:
-		ci.draw_multiline(ticks, Color(0.16, 0.1, 0.05, 0.22 * fade), 1.0)
-	if p < 1.0:
-		ci.draw_circle(b, _cell * 0.035, Color(1, 0.97, 0.9, 0.9))
+	var d := (b - a).normalized()
+	var n := d.orthogonal()
+	for i in 3:
+		var q := b - d * _cell * (0.03 + 0.05 * i) + n * _cell * 0.03 * sin(now * 9.0 + i * 2.1)
+		ci.draw_line(q, q + d * _cell * 0.03, Color(1, 0.97, 0.9, 0.35 - 0.1 * i), maxf(1.0, _cell * 0.012), true)
 
 
 ## Wet where paint came off: an uneven blot soaking outward along the weave, never a disc (designer,
@@ -1504,14 +1483,7 @@ func _draw_drop(ci: CanvasItem, d: Dictionary, now: float) -> void:
 				var v := Vector2(cos(a) * 0.9, sin(a) * 1.5) * _cell * 0.32
 				var p := at + v * u + Vector2(0, _cell * 0.45 * u * u)
 				ci.draw_circle(p, r0 * 0.28, Color(water, 0.8 * (1.0 - u)))
-		var ring := PackedVector2Array()
-		var rr := _cell * (0.08 + s * 0.38)
 		var dseed: float = d.t0 * 13.0
-		for i in 37:
-			var a := TAU * i / 36.0
-			var w := 1.0 + 0.10 * sin(a * 3.0 + dseed) + 0.05 * sin(a * 5.0 + dseed * 1.7)
-			ring.append(at + Vector2(cos(a), sin(a) * 0.78) * rr * w)
-		ci.draw_polyline(ring, Color(0.98, 0.94, 0.86, 0.5 * (1.0 - s)), 1.5, true)
 		var mark := PackedVector2Array()
 		for i in 20:
 			var a := TAU * i / 20.0
