@@ -5,8 +5,10 @@ extends RefCounted
 ## varied per level from a seed (window side, time of day, the object on the table).
 ## Drawing functions take the CanvasItem whose _draw is running.
 
+## Earth pigments, matte (2026-12-05 art pass): vermilion, prussian blue, yellow ochre, terre verte,
+## a madder violet, lead white. Muted to sit with the paintings, still far apart in hue and value.
 const PIGMENTS: Array[Color] = [
-	Color("#c4472f"), Color("#2e4ea6"), Color("#d3a23c"), Color("#3d8c78"), Color("#7b4a8e"), Color("#d8cdb5"),
+	Color("#9e3f2c"), Color("#28466f"), Color("#b38a3c"), Color("#41735f"), Color("#64436d"), Color("#d9cfba"),
 ]
 
 const VEIL_SHADER := """
@@ -19,7 +21,7 @@ uniform float reveal[64];
 uniform vec4 trails[16];
 uniform float trail_a[16];
 uniform float fade = 0.0;
-uniform float base_alpha = 0.86;
+uniform float base_alpha = 0.97;
 uniform sampler2D linen_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D linen_normal_tex : repeat_enable, filter_linear_mipmap;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -99,7 +101,7 @@ void fragment() {
 	n_base = normalize(n_base + vec3(-mx, -my, 0.0) * 1.35 * has_mix);
 	vec3 n_cr = texture(crack_norm_tex, UV).rgb * 2.0 - 1.0;
 	NORMAL_MAP = normalize(mix(n_base, n_cr, cr * 0.55)) * 0.5 + 0.5;
-	NORMAL_MAP_DEPTH = 1.45;
+	NORMAL_MAP_DEPTH = 1.1;
 }
 
 void light() {
@@ -108,8 +110,8 @@ void light() {
 	float ndotl = max(dot(N, L), 0.0);
 	vec3 H = normalize(L + vec3(0.0, 0.0, 1.0));
 	float spec_m = texture(spec_tex, UV).r;
-	float shininess = mix(20.0, 58.0, wet);
-	float spec_k = mix(0.24, 0.68, wet) * (1.0 - 0.65 * dull) * spec_m;
+	float shininess = mix(9.0, 48.0, wet);
+	float spec_k = mix(0.06, 0.6, wet) * (1.0 - 0.65 * dull) * spec_m;
 	float spec = pow(max(dot(N, H), 0.0), shininess) * spec_k;
 	LIGHT = vec4((COLOR.rgb * ndotl + vec3(spec)) * LIGHT_COLOR.rgb * LIGHT_ENERGY, LIGHT_COLOR.a);
 }
@@ -304,11 +306,12 @@ static func _draw_object(ci: CanvasItem, at: Vector2, w: float, h: float, kind: 
 	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
-## The overpaint: a luminous aged-parchment / matte cream-gesso coat brushed over everything.
+## The overpaint: someone's dull grey-umber coat, brushed over the whole picture in broad strokes. It
+## hides the painting (2026-12-05 art pass): the picture is seen only where the overpaint comes off.
 static func draw_veil(ci: CanvasItem, size: Vector2, seed: int) -> void:
 	var r := make_rng(seed + 99)
-	ci.draw_rect(Rect2(Vector2.ZERO, size), Color("#d6cab4"))
-	daubs(ci, Rect2(Vector2(-20, -20), size + Vector2(40, 40)), [Color("#cec0a6"), Color("#dfd4bf"), Color("#c7b79b"), Color("#d2c5ad")], int(size.x * size.y / 360.0), size.x * 0.16, r, 0.15)
+	ci.draw_rect(Rect2(Vector2.ZERO, size), Color("#857a69"))
+	daubs(ci, Rect2(Vector2(-20, -20), size + Vector2(40, 40)), [Color("#7a6f5f"), Color("#918673"), Color("#80766a"), Color("#8c7f68")], int(size.x * size.y / 300.0), size.x * 0.22, r, 0.15)
 
 
 static func textures() -> Dictionary:

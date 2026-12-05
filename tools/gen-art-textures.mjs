@@ -215,104 +215,94 @@ function bakePeriodicNormalMap(height, w, h, strength) {
   return out;
 }
 
-// ---------- 1. Sculpted Impasto Oil Dab Variants (4x) ----------
+// ---------- 1. Palette-Knife Dab Variants (4x) ----------
+// A dab is one pass of the knife (2026-12-05, art pass "not a jelly button"): laid on thin and
+// broken where the knife touched down, flattened along its pass with drag lines, piled into a ridge
+// where it lifted off. Matte: oil paint dried in an attic, not candy. Square enough to read as a cell.
 function bakeDabVariant(variant) {
   const S = 256;
   const seed = 7100 + variant * 131;
   const H = new Float32Array(S * S);
   const depthArr = new Float32Array(S * S);
+  const alphaArr = new Float32Array(S * S);
   const glossArr = new Float32Array(S * S);
   const aoArr = new Float32Array(S * S);
 
-  const pExp = 3.55 + (variant % 3) * 0.14;
-  const strokeAngle = [-0.28, 0.34, -0.12, 0.22][variant];
-  const ca = Math.cos(strokeAngle);
-  const sa = Math.sin(strokeAngle);
-  const radius = 0.76;
+  // the knife's pass: mostly sideways, a little tilted, alternating direction
+  const angle = [-0.10, 0.14, 0.06, -0.16][variant] + (variant % 2 ? Math.PI : 0);
+  const ca = Math.cos(angle);
+  const sa = Math.sin(angle);
+  const halfU = 0.80; // along the pass
+  const halfV = 0.72; // across it
 
   for (let py = 0; py < S; py++) {
     const ny = (py / (S - 1)) * 2 - 1;
     for (let px = 0; px < S; px++) {
       const nx = (px / (S - 1)) * 2 - 1;
       const idx = py * S + px;
+      const u = nx * ca + ny * sa;  // -1: where the knife touched down, +1: where it lifted
+      const v = -nx * sa + ny * ca;
 
-      const ang = Math.atan2(ny, nx);
-      const lowWave = 0.024 * Math.sin(ang * 3 + variant * 1.4) + 0.015 * Math.cos(ang * 5 - variant * 0.9);
-      const edgeFbm = (fbm(nx * 3.8 + 10, ny * 3.8 + 10, seed, 4) - 0.5) * 0.065;
-      const rSuper = Math.pow(Math.pow(Math.abs(nx), pExp) + Math.pow(Math.abs(ny), pExp), 1 / pExp);
-      const rEff = radius + lowWave + edgeFbm;
-      const depth = rEff - rSuper;
+      // outline: a squarish slab whose sides waver and chip, wider where more paint was pushed
+      const sideNoise = (fbm(u * 3.2 + 4, v * 0.8 + variant, seed + 3, 4) - 0.5) * 0.10
+        + (valueNoise(u * 14, v * 2 + 9, seed + 5) - 0.5) * 0.035;
+      const endNoise = (fbm(v * 3.5 + 7, u * 0.5, seed + 11, 4) - 0.5) * 0.12;
+      const widen = 0.05 * smoothstep(-0.8, 0.6, u);
+      const dv = halfV + widen + sideNoise - Math.abs(v);
+      const du = halfU + endNoise - Math.abs(u + 0.02);
+      // rounded corners: a soft minimum of the two distances
+      const kr = 0.07;
+      const depth = -kr * Math.log(Math.exp(-dv / kr) + Math.exp(-du / kr));
       depthArr[idx] = depth;
-
       if (depth <= -0.02) {
-        H[idx] = 0;
-        glossArr[idx] = 0.5;
-        aoArr[idx] = 1.0;
-        continue;
+        H[idx] = 0; alphaArr[idx] = 0; glossArr[idx] = 0.3; aoArr[idx] = 1; continue;
       }
+      const d = Math.max(0, depth);
 
-      const dPos = Math.max(0, depth);
-      // Steep cushioned perimeter
-      const edgeRamp = Math.pow(smoothstep(0.0, 0.14, dPos), 0.65);
+      // thickness grows along the pass; a ridge where the knife lifted off
+      const along = smoothstep(-0.85, 0.55, u);
+      const body = lerp(0.14, 0.50, along);
+      const ridgeAt = halfU - 0.13 + endNoise * 0.6;
+      const ridge = Math.exp(-Math.pow((u - ridgeAt) / 0.075, 2)) * (0.26 + 0.12 * fbm(v * 5, 3, seed + 17, 2));
+      // paint squeezed out along both sides of the knife
+      const lip = Math.exp(-Math.pow((dv - 0.045) / 0.03, 2)) * 0.10 * along;
+      // drag lines along the pass (the knife's nicks), finer bristle-free texture
+      const drag = (fbm(u * 1.6, v * 26 + 3, seed + 41, 3) - 0.5) * 0.10
+        + Math.sin(v * 31 + fbm(u * 2, v * 4, seed + 43, 2) * 6) * 0.018;
+      const tooth = (valueNoise(nx * 30, ny * 30, seed + 157) - 0.5) * 0.025;
+      const edge = smoothstep(0.0, 0.035, d);
+      H[idx] = Math.max(0, edge * (body + drag * along + tooth) + ridge * edge + lip);
 
-      // Thick perimeter impasto ridge/lip
-      const lipMod = 0.8 + 0.45 * fbm(nx * 4.5, ny * 4.5, seed + 19, 3);
-      const lip = Math.exp(-Math.pow((dPos - 0.115) / 0.052, 2)) * 0.34 * lipMod;
-
-      // Inner cushion dome
-      const dome = 0.38 * smoothstep(0.0, 0.55, dPos);
-
-      // Curved palette-knife & bristle striations
-      const rx = nx * ca - ny * sa;
-      const ry = nx * sa + ny * ca;
-      const curvedY = ry + 0.15 * rx * rx;
-      const warp = (fbm(rx * 2.6, curvedY * 2.6, seed + 43, 3) - 0.5) * 0.22;
-      const ridgeBroad = Math.sin((curvedY + warp) * 16.0 + variant * 1.9);
-      const ridgeFine = fbm(rx * 2.2, (curvedY + warp * 0.5) * 18.0, seed + 71, 4) - 0.5;
-      const bristle = (fbm(rx * 3.0, curvedY * 42.0, seed + 109, 2) - 0.5) * 0.45;
-
-      const innerMask = smoothstep(0.03, 0.16, dPos);
-      const striations = (ridgeBroad * 0.075 + ridgeFine * 0.14 + bristle * 0.045) * innerMask;
-
-      // Subtle knife-drag scoop near center
-      const scoop = -0.06 * Math.exp(-Math.pow((rx - 0.05) / 0.42, 2) - Math.pow((curvedY + 0.05) / 0.36, 2)) * innerMask;
-
-      const tooth = (valueNoise(nx * 24.0, ny * 24.0, seed + 157) - 0.5) * 0.02;
-      const hVal = Math.max(0, edgeRamp * (0.48 + dome) + lip + striations + scoop + tooth * innerMask);
-
-      H[idx] = hVal;
-      glossArr[idx] = clamp(0.66 + ridgeBroad * 0.14 + lip * 0.35 - Math.abs(ridgeFine) * 0.18, 0.52, 0.96);
-      const lipCrease = Math.exp(-Math.pow((dPos - 0.21) / 0.055, 2)) * 0.18;
-      const bevelShadow = (1.0 - smoothstep(0.0, 0.08, dPos)) * 0.22;
-      aoArr[idx] = clamp(1.0 - lipCrease - bevelShadow + Math.max(0, ridgeFine) * 0.08, 0.62, 1.0);
+      // where it touched down the paint is thin and breaks over the weave
+      const dry = 1 - smoothstep(-0.78, -0.35, u);
+      const grain = fbm(u * 9, v * 3.5, seed + 61, 4);
+      const broken = dry > 0 ? smoothstep(dry * 0.62 - 0.08, dry * 0.62 + 0.08, grain) : 1;
+      alphaArr[idx] = smoothstep(0.0, 0.02, depth) * broken;
+      glossArr[idx] = clamp(0.30 + ridge * 0.5 + drag * 0.6, 0.15, 0.55);
+      const underRidge = Math.exp(-Math.pow((u - ridgeAt + 0.1) / 0.05, 2)) * 0.16;
+      aoArr[idx] = clamp(1.0 - underRidge - (1 - edge) * 0.12, 0.7, 1.0);
     }
   }
 
   const albedo = Buffer.allocUnsafe(S * S * 4);
   const spec = Buffer.allocUnsafe(S * S * 4);
-  const normal = bakeNormalMap(H, S, S, 42.0);
+  const normal = bakeNormalMap(H, S, S, 30.0);
 
   for (let py = 0; py < S; py++) {
     for (let px = 0; px < S; px++) {
       const idx = py * S + px;
       const o = idx * 4;
-      const d = depthArr[idx];
-      const alpha = smoothstep(0.0, 0.024, d);
-
-      // Subtle baked bevel & height shading on neutral grayscale
       const hx0 = H[py * S + Math.max(0, px - 1)];
       const hx1 = H[py * S + Math.min(S - 1, px + 1)];
       const hy0 = H[Math.max(0, py - 1) * S + px];
       const hy1 = H[Math.min(S - 1, py + 1) * S + px];
-      const topLeftSlope = clamp((hx1 - hx0) * 1.4 + (hy1 - hy0) * 1.4, -0.18, 0.18);
-      const shade = clamp(0.87 * aoArr[idx] + topLeftSlope * 0.45 + (H[idx] - 0.55) * 0.08, 0.64, 0.99);
-
-      const gByte = Math.round(shade * 255);
-      albedo[o] = gByte;
-      albedo[o + 1] = gByte;
-      albedo[o + 2] = gByte;
-      albedo[o + 3] = Math.round(alpha * 255);
-
+      const slope = clamp((hx1 - hx0) * 1.2 + (hy1 - hy0) * 1.2, -0.14, 0.14);
+      // flat, even colour: the light does the modelling, not a baked bevel
+      const thin = 1 - smoothstep(0.1, 0.35, H[idx]);
+      const shade = clamp(0.93 * aoArr[idx] + slope * 0.35 + thin * 0.05, 0.72, 1.0);
+      const g = Math.round(shade * 255);
+      albedo[o] = g; albedo[o + 1] = g; albedo[o + 2] = g;
+      albedo[o + 3] = Math.round(alphaArr[idx] * 255);
       spec[o] = Math.round(glossArr[idx] * 255);
       spec[o + 1] = Math.round(aoArr[idx] * 255);
       spec[o + 2] = Math.round(clamp(H[idx], 0, 1) * 255);

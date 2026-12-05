@@ -101,7 +101,7 @@ class PaintingCard extends Button:
 		draw_line(o1, i1, seam, 1.0, true)
 		draw_line(o2, i2, seam, 1.0, true)
 		draw_line(o3, i3, seam, 1.0, true)
-		var rim_col := UiTheme.GOLD_BRIGHT if hot else Color(0.78, 0.65, 0.42, 0.65 if cleared else (0.16 if locked else 0.30))
+		var rim_col := UiTheme.GOLD_BRIGHT if hot else Color(GOLD.r, GOLD.g, GOLD.b, 0.65 if cleared else (0.16 if locked else 0.30))
 		draw_rect(frame_rect, Color(0.06, 0.04, 0.03, 0.72), false, 1.2)
 		draw_rect(art_rect.grow(1.5), rim_col, false, 1.2)
 
@@ -117,17 +117,17 @@ class PaintingCard extends Button:
 			draw_line(i0 + Vector2(0, 1.5), i1 + Vector2(0, 1.5), Color(0.05, 0.03, 0.02, 0.25), 3.0)
 			draw_line(i0 + Vector2(1.5, 0), i3 + Vector2(1.5, 0), Color(0.05, 0.03, 0.02, 0.25), 3.0)
 		elif locked:
-			draw_rect(art_rect, Color("#1c1e26"))
+			draw_rect(art_rect, Color("#1e1c1a"))
 			draw_line(art_rect.position + Vector2(8, 8), art_rect.end - Vector2(8, 8), Color(1, 1, 1, 0.03), 1.0)
 			var lc := art_rect.get_center()
 			draw_arc(lc - Vector2(0, 4), 5.0, PI, TAU, 12, Color(GOLD.r, GOLD.g, GOLD.b, 0.45), 1.4, true)
 			draw_rect(Rect2(lc - Vector2(6.5, 3.0), Vector2(13, 10)), Color(GOLD.r, GOLD.g, GOLD.b, 0.35), false, 1.4)
 		else:
-			# Open painting waiting to be restored: aged parchment veil + faint hint + mini oil dabs
-			draw_rect(art_rect, Color("#cfc2ab"))
+			# Open painting waiting to be restored: the grey-umber overpaint + faint hint + mini oil dabs
+			draw_rect(art_rect, Color("#857a69"))
 			if painting_tex != null:
 				var src := Paintings.source_rect(painting_tex.get_size(), art_rect.size, painting_crop)
-				draw_texture_rect_region(painting_tex, art_rect, src, Color(1, 1, 1, 0.16))
+				draw_texture_rect_region(painting_tex, art_rect, src, Color(1, 1, 1, 0.10))
 			var rng := Art.make_rng(seed_id)
 			var spots := [Vector2(0.28, 0.32), Vector2(0.72, 0.34), Vector2(0.36, 0.70), Vector2(0.68, 0.68)]
 			var count := mini(dab_colors.size(), spots.size())
@@ -136,9 +136,11 @@ class PaintingCard extends Button:
 					(spots[i].x + (rng.randf() - 0.5) * 0.08) * art_rect.size.x,
 					(spots[i].y + (rng.randf() - 0.5) * 0.08) * art_rect.size.y
 				)
-				draw_circle(p + Vector2(0, 1.5), 5.6, Color(0.06, 0.04, 0.02, 0.26))
-				draw_circle(p, 5.2, dab_colors[i])
-				draw_circle(p + Vector2(-1.4, -1.4), 1.6, Color(1, 1, 1, 0.22))
+				# a small flat knife dab, as on the board (no shine)
+				draw_set_transform(p, (rng.randf() - 0.5) * 0.3, Vector2.ONE)
+				draw_rect(Rect2(-5.5, -5.0, 11.0, 10.0), dab_colors[i])
+				draw_rect(Rect2(3.0, -5.0, 2.5, 10.0), Color(1, 1, 1, 0.08))
+				draw_set_transform_matrix(Transform2D.IDENTITY)
 
 		draw_rect(art_rect, Color(0, 0, 0, 0.48), false, 1.0)
 

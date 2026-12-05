@@ -1,16 +1,16 @@
 extends RefCounted
-## Gallery UI theme for The Overpainted: dark twilight slate, warm parchment ink,
-## and muted antique gold borders replacing Godot's default grey controls.
+## UI theme for The Overpainted: dark plaster, warm parchment ink, and quiet bone-coloured lines
+## (2026-12-05 art pass: the antique gold read as stock "premium" decoration; names kept as GOLD*).
 
-const BG_DEEP := Color("#10141d")
-const BG_MID := Color("#181e2c")
+const BG_DEEP := Color("#141311")
+const BG_MID := Color("#1d1b19")
 const INK := Color("#f2e8d2")
 const INK_DIM := Color("#9c9383")
-const GOLD := Color("#c6a46c")
-const GOLD_BRIGHT := Color("#e0c088")
-const GOLD_DIM := Color("#7d6847")
+const GOLD := Color("#a99d88")
+const GOLD_BRIGHT := Color("#e6dcc8")
+const GOLD_DIM := Color("#6b6355")
 const BAD := Color("#d98870")
-const CARD_BG := Color("#1b1f29")
+const CARD_BG := Color("#1f1d1a")
 
 const FONT_BOLD := preload("res://fonts/ui_bold.tres")
 
@@ -28,17 +28,11 @@ class RuleDivider extends Control:
 		var y := size.y * 0.5
 		var cx := size.x * 0.5
 		var half := minf(rule_width * 0.5, size.x * 0.5)
-		var gap := 8.0
+		var gap := 0.0
 		var line_col := Color(GOLD.r, GOLD.g, GOLD.b, 0.42)
 		if half > gap + 2.0:
 			draw_line(Vector2(cx - half, y), Vector2(cx - gap, y), line_col, 1.0, true)
 			draw_line(Vector2(cx + gap, y), Vector2(cx + half, y), line_col, 1.0, true)
-		var d := 3.2
-		var diamond := PackedVector2Array([
-			Vector2(cx, y - d), Vector2(cx + d, y),
-			Vector2(cx, y + d), Vector2(cx - d, y),
-		])
-		draw_colored_polygon(diamond, Color(GOLD.r, GOLD.g, GOLD.b, 0.72))
 
 
 static func _box(bg: Color, border: Color, bw := 1, radius := 3, pad_x := 14, pad_y := 7) -> StyleBoxFlat:
@@ -57,11 +51,11 @@ static func _box(bg: Color, border: Color, bw := 1, radius := 3, pad_x := 14, pa
 static func build() -> Theme:
 	var t := Theme.new()
 
-	var btn_normal := _box(Color("#191e2a"), Color(GOLD.r, GOLD.g, GOLD.b, 0.35), 1, 3)
-	var btn_hover := _box(Color("#222838"), Color(GOLD.r, GOLD.g, GOLD.b, 0.68), 1, 3)
-	var btn_pressed := _box(Color("#151923"), Color(GOLD_BRIGHT.r, GOLD_BRIGHT.g, GOLD_BRIGHT.b, 0.8), 1, 3)
-	var btn_focus := _box(Color("#202636"), GOLD_BRIGHT, 1, 3)
-	var btn_disabled := _box(Color("#141822"), Color(GOLD.r, GOLD.g, GOLD.b, 0.14), 1, 3)
+	var btn_normal := _box(Color("#1d1b18"), Color(GOLD.r, GOLD.g, GOLD.b, 0.35), 1, 3)
+	var btn_hover := _box(Color("#272420"), Color(GOLD.r, GOLD.g, GOLD.b, 0.68), 1, 3)
+	var btn_pressed := _box(Color("#171613"), Color(GOLD_BRIGHT.r, GOLD_BRIGHT.g, GOLD_BRIGHT.b, 0.8), 1, 3)
+	var btn_focus := _box(Color("#25221e"), GOLD_BRIGHT, 1, 3)
+	var btn_disabled := _box(Color("#171513"), Color(GOLD.r, GOLD.g, GOLD.b, 0.14), 1, 3)
 
 	for kind in ["Button", "OptionButton"]:
 		t.set_stylebox("normal", kind, btn_normal)
@@ -92,8 +86,8 @@ static func build() -> Theme:
 	t.set_color("font_focus_color", "CheckButton", GOLD_BRIGHT)
 
 	# LineEdit: recessed dark inset with gold focus
-	t.set_stylebox("normal", "LineEdit", _box(Color("#121620"), Color(GOLD.r, GOLD.g, GOLD.b, 0.35), 1, 3, 12, 8))
-	t.set_stylebox("focus", "LineEdit", _box(Color("#141925"), GOLD_BRIGHT, 1, 3, 12, 8))
+	t.set_stylebox("normal", "LineEdit", _box(Color("#151311"), Color(GOLD.r, GOLD.g, GOLD.b, 0.35), 1, 3, 12, 8))
+	t.set_stylebox("focus", "LineEdit", _box(Color("#181613"), GOLD_BRIGHT, 1, 3, 12, 8))
 	t.set_color("font_color", "LineEdit", INK)
 	t.set_color("font_placeholder_color", "LineEdit", Color(INK_DIM.r, INK_DIM.g, INK_DIM.b, 0.6))
 	t.set_color("caret_color", "LineEdit", GOLD_BRIGHT)

@@ -1044,31 +1044,8 @@ func _draw_art(ci: CanvasItem) -> void:
 	ci.draw_line(o2, i2, seam, 1.2, true)
 	ci.draw_line(o3, i3, seam, 1.2, true)
 
-	# Art Deco stepped gold corner inlays
-	var inlay := Color(0.78, 0.65, 0.42, 0.55)
-	var leg := f * 1.15
-	var m0 := f * 0.22
-	for c in [
-		[o0, Vector2(1, 1)],
-		[o1, Vector2(-1, 1)],
-		[o2, Vector2(-1, -1)],
-		[o3, Vector2(1, -1)],
-	]:
-		var p: Vector2 = c[0]
-		var s: Vector2 = c[1]
-		for k in 2:
-			var inset := m0 + float(k) * (f * 0.22)
-			var arm := leg - float(k) * (f * 0.28)
-			var corner := p + s * inset
-			ci.draw_polyline(PackedVector2Array([
-				corner + Vector2(s.x * arm, 0.0),
-				corner,
-				corner + Vector2(0.0, s.y * arm),
-			]), inlay if k == 0 else Color(inlay.r, inlay.g, inlay.b, 0.35), 1.1, true)
-
-	# Outer rim bevel + warm antique-gold inner fillet
+	# Outer rim bevel and the dark rabbet edge
 	ci.draw_rect(outer, Color(0.06, 0.04, 0.03, 0.65), false, 1.5)
-	ci.draw_rect(inner.grow(f * 0.14), Color(0.78, 0.65, 0.42, 0.48), false, 1.3)
 	ci.draw_rect(inner.grow(2.0), Color(0.08, 0.05, 0.03, 0.72), false, 2.5)
 
 	# Hidden painting texture + soft inner rabbet shadow on top & left edges
@@ -1161,7 +1138,7 @@ func _draw_shadows(ci: CanvasItem) -> void:
 		for i in 3:
 			var sc := 1.08 - float(i) * 0.12
 			ci.draw_set_transform(ds.pos, 0.0, Vector2(sc, sc * 0.90))
-			ci.draw_circle(Vector2.ZERO, ds.rad, Color(0.06, 0.04, 0.02, ds.alpha * (0.12 + float(i) * 0.08)))
+			ci.draw_circle(Vector2.ZERO, ds.rad, Color(0.06, 0.04, 0.02, ds.alpha * (0.05 + float(i) * 0.03)))
 			ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
@@ -1372,7 +1349,7 @@ func _sync_dabs(now: float) -> void:
 				sp_under.rotation = rot
 				sp_under.scale = Vector2.ONE * base_scale
 				_set_dab_params(sp_under, v, under, under, 0.0, 0.0, 0.0, 0.0, 1.0, v)
-				_shadow_dabs.append({"pos": at + Vector2(0, _cell * 0.042), "rad": _cell * 0.38, "alpha": 1.0})
+				_shadow_dabs.append({"pos": at + Vector2(0, _cell * 0.02), "rad": _cell * 0.38, "alpha": 1.0})
 				if not gone:
 					var top_v := (v + 1) & 3
 					var top_pos := top_at + Vector2(0, -_cell * 0.015)
@@ -1382,7 +1359,7 @@ func _sync_dabs(now: float) -> void:
 					sp_sh.position = top_pos + Vector2(0, _cell * 0.028 * shadow_mul)
 					sp_sh.rotation = rot * 1.3
 					sp_sh.scale = Vector2.ONE * (base_scale * 0.67 * grow)
-					sp_sh.modulate = Color(0.04, 0.02, 0.01, 0.34 * alpha)
+					sp_sh.modulate = Color(0.04, 0.02, 0.01, 0.2 * alpha)
 					var sp_top := _ensure_dab_sprite(d_idx, true)
 					d_idx += 1
 					sp_top.position = top_pos
@@ -1403,7 +1380,7 @@ func _sync_dabs(now: float) -> void:
 			sp.rotation = rot
 			sp.scale = Vector2.ONE * (base_scale * grow)
 			_set_dab_params(sp, v, ca, cb, 1.0 if mix_c >= 0 else 0.0, wet, crack, dull, alpha, v)
-			_shadow_dabs.append({"pos": top_at + Vector2(0, _cell * 0.042 * shadow_mul), "rad": _cell * 0.38 * grow, "alpha": alpha})
+			_shadow_dabs.append({"pos": top_at + Vector2(0, _cell * 0.02 * shadow_mul), "rad": _cell * 0.38 * grow, "alpha": alpha})
 	for i in range(t_idx, _tape_sprites.size()):
 		_tape_sprites[i].visible = false
 	for i in range(d_idx, _dab_sprites.size()):
