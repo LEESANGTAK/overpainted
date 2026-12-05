@@ -3,12 +3,13 @@ extends RefCounted
 ## aspect-preserving focal crops. Unmapped levels (Chapters 6–10) fall back to Art.draw_scene.
 
 const ENTRIES := {
-	# Chapter 1 · 용제 (어린 시절: 밝은 아침 창가와 마당)
-	"p-01":      {"path": "res://assets/paintings/ch1_window.png",    "crop": Rect2(0.14, 0.08, 0.62, 0.62)},
-	"p-02":      {"path": "res://assets/paintings/ch1_courtyard.png", "crop": Rect2(0.05, 0.14, 0.64, 0.64)},
-	"p-alone":   {"path": "res://assets/paintings/ch1_window.png",    "crop": Rect2(0.46, 0.42, 0.48, 0.56)},
-	"p-03":      {"path": "res://assets/paintings/ch1_courtyard.png", "crop": Rect2(0.42, 0.36, 0.56, 0.58)},
-	"p-pair":    {"path": "res://assets/paintings/ch1_window.png",    "crop": Rect2(0.40, 0.25, 0.58, 0.68)},
+	# Chapter 1 · 용제 (어린 시절: 함께 있던 평범한 날). OpenAI paintings drawn against art/reference/sheet.png
+	# (2026-12-05). Fragments show at most a sliver of the scarf's red; the whole paintings at the chapter's end show the hidden person.
+	"p-01":      {"path": "res://assets/paintings/ch1_window.png",    "crop": Rect2(0.30, 0.25, 0.50, 0.70)}, # the painter at the table
+	"p-02":      {"path": "res://assets/paintings/ch1_courtyard.png", "crop": Rect2(0.42, 0.00, 0.40, 0.55)}, # the arched window from outside
+	"p-alone":   {"path": "res://assets/paintings/ch1_window.png",    "crop": Rect2(0.62, 0.00, 0.38, 0.75)}, # the empty stairs
+	"p-03":      {"path": "res://assets/paintings/ch1_courtyard.png", "crop": Rect2(0.62, 0.30, 0.38, 0.70)}, # the painter with the basket
+	"p-pair":    {"path": "res://assets/paintings/ch1_window.png",    "crop": Rect2(0.22, 0.40, 0.36, 0.40)}, # the two cups
 	"p-05":      {"path": "res://assets/paintings/ch1_courtyard.png", "crop": Rect2(0.00, 0.00, 1.00, 1.00)},
 	"p-06":      {"path": "res://assets/paintings/ch1_window.png",    "crop": Rect2(0.00, 0.00, 1.00, 1.00)},
 

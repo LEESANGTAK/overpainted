@@ -14,3 +14,6 @@ playtests/archive-*/
 
 # sound-effect candidates from tools/sfx.mjs (they cost credits: keep the folder, pick in tools/sfx-pick.html)
 audio-candidates/
+
+# painting candidates from tools/paint.mjs (they cost credits: keep the folder, the designer picks)
+art/candidates/
