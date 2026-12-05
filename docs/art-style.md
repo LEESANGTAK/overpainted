@@ -51,8 +51,10 @@
   `two identical handleless white bowl-shaped cups side by side, one with a small chip in the rim, one half full with a spoon resting in it`
 - **편지** (5장): 받는 사람 칸이 빈 봉투. 봉인의 붉은색이 숨은 사람의 편지임을 말한다.
   `a folded yellowed envelope, the address lines on its front left blank, sealed with a plain muted-vermilion wax seal`
+- **책** (2장): 숨은 사람의 책. 목도리와 같은 붉은 실 한 가닥을 책갈피로 끼웠다.
+  `a small cloth-bound book, a length of the same muted-vermilion yarn as the scarf tucked between its pages as a bookmark`
 - **집**: 다락이 있는 2층 목조 집. 둥근 아치 창 하나가 여러 그림에 다시 나온다.
-  `a two-storey timber house: one tall round-arched window that recurs, wide plank floors, a narrow steep staircase, an attic under a sloping roof`
+  `a two-storey timber house: one tall round-arched window in the main room only (every other window is plain and rectangular), wide plank floors, a narrow steep staircase, an attic under a sloping roof`
 
 **크기**: 모티프는 장면 속에서 실제 크기로 그린다. 잔은 한 손에 들어가고, 목도리 폭은 손바닥 하나 정도이며, 멀리 있는 것은 더 작다. 기준 그림(art/reference/sheet.png)의 소품은 확대한 습작이라, 이 규칙이 없으면 장면에 그 크기가 그대로 옮겨진다(2026-12-05, 마당 그림에서 잔이 사람 머리만 하게 나왔다).
 

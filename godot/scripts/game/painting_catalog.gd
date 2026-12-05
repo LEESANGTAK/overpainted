@@ -13,12 +13,13 @@ const ENTRIES := {
 	"p-05":      {"path": "res://assets/paintings/ch1_courtyard.png", "crop": Rect2(0.00, 0.00, 1.00, 1.00)},
 	"p-06":      {"path": "res://assets/paintings/ch1_window.png",    "crop": Rect2(0.00, 0.00, 1.00, 1.00)},
 
-	# Chapter 2 · 방패 (자라는 시절: 문 너머와 회랑의 거리감)
-	"p-order":   {"path": "res://assets/paintings/ch2_doorway.png",   "crop": Rect2(0.08, 0.52, 0.42, 0.46)},
-	"p-reach":   {"path": "res://assets/paintings/ch2_doorway.png",   "crop": Rect2(0.28, 0.08, 0.58, 0.78)},
-	"p-apart":   {"path": "res://assets/paintings/ch2_archway.png",   "crop": Rect2(0.20, 0.18, 0.60, 0.68)},
+	# Chapter 2 · 방패 (자라는 시절: 사람이 사물 뒤에, 문 너머에). OpenAI, against the reference sheet (2026-12-05).
+	# As in chapter 1, the fragments leave the hidden person out; the whole paintings show them half hidden.
+	"p-order":   {"path": "res://assets/paintings/ch2_doorway.png",   "crop": Rect2(0.15, 0.00, 0.45, 0.90)}, # the painter at the easel
+	"p-reach":   {"path": "res://assets/paintings/ch2_doorway.png",   "crop": Rect2(0.00, 0.40, 0.36, 0.60)}, # brushes and the two cups
+	"p-apart":   {"path": "res://assets/paintings/ch2_kitchen.png",   "crop": Rect2(0.15, 0.55, 0.45, 0.45)}, # the table: cups and the book
 	"p-08":      {"path": "res://assets/paintings/ch2_doorway.png",   "crop": Rect2(0.00, 0.00, 1.00, 1.00)},
-	"p-hold":    {"path": "res://assets/paintings/ch2_archway.png",   "crop": Rect2(0.00, 0.00, 1.00, 1.00)},
+	"p-hold":    {"path": "res://assets/paintings/ch2_kitchen.png",   "crop": Rect2(0.00, 0.00, 1.00, 1.00)},
 
 	# Chapter 3 · 두 겹 (위험의 시작: 반쯤 닫힌 커튼과 계단)
 	"p-twice":   {"path": "res://assets/paintings/ch3_curtain.png",   "crop": Rect2(0.18, 0.14, 0.56, 0.66)},

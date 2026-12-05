@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dvg31pa4te2tv"
-path="res://.godot/imported/ch2_archway.png-ed0706a13d7d873f3dbbef379a8831e7.ctex"
+uid="uid://hjqbr6asucpo"
+path="res://.godot/imported/ch2_kitchen.png-6c76f07e4feff87911c7a2eb2131aa0b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/paintings/ch2_archway.png"
-dest_files=["res://.godot/imported/ch2_archway.png-ed0706a13d7d873f3dbbef379a8831e7.ctex"]
+source_file="res://assets/paintings/ch2_kitchen.png"
+dest_files=["res://.godot/imported/ch2_kitchen.png-6c76f07e4feff87911c7a2eb2131aa0b.ctex"]
 
 [params]
 

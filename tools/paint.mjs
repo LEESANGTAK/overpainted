@@ -18,7 +18,8 @@ const M = {
   scarf: 'a chunky hand-knitted wool scarf in muted vermilion, fringe on one end only, one darned patch in paler yarn near the middle',
   cups: 'two identical handleless white bowl-shaped cups side by side, one with a small chip in the rim, one half full with a spoon resting in it',
   letter: 'a folded yellowed envelope, the address lines on its front left blank, sealed with a plain muted-vermilion wax seal',
-  house: 'a two-storey timber house: one tall round-arched window that recurs, wide plank floors, a narrow steep staircase, an attic under a sloping roof',
+  book: 'a small cloth-bound book, a length of the same muted-vermilion yarn as the scarf tucked between its pages as a bookmark',
+  house: 'a two-storey timber house: one tall round-arched window in the main room only (every other window is plain and rectangular), wide plank floors, a narrow steep staircase, an attic under a sloping roof',
 };
 
 // docs/art-style.md section 7
@@ -69,6 +70,30 @@ const SCENES = {
       `${M.hidden}, without the scarf today, pegging a sheet to the line.`,
       `${M.painter}, younger, dark-haired, carrying a basket from the door, seen from behind.`,
       'Packed earth, a bench, a wooden bucket; an ordinary day.',
+    ].join(' '),
+  },
+
+  // ---- chapter 2 (docs/story.md): the growing years. People are behind things, beyond doors (the shield
+  // rule: sight passes on beyond what was lifted). Both a little older than in chapter 1.
+  ch2_doorway: {
+    ref: true,
+    prompt: () => [
+      style({ focus: 'the open doorway' }),
+      `A painting looking along a narrow hallway inside ${M.house} (the staircase is not in view), towards an open door at the far end.`,
+      `In the foreground, ${M.painter}, a few years older, dark-haired, standing at an easel, seen from behind.`,
+      `Through the far doorway, in the next room and half hidden by the door frame, ${M.hidden}, a few years older, sitting on the floor reading ${M.book}.`,
+      'A coat on a peg, a pair of boots by the wall; an ordinary afternoon.',
+    ].join(' '),
+  },
+  ch2_kitchen: {
+    ref: true,
+    prompt: () => [
+      style({ focus: 'the gap between the hanging sheet and the dresser' }),
+      `A painting of the kitchen of ${M.house} (the staircase is not in view): a plank table, a stove, a tall dresser with plates.`,
+      `${M.painter}, a few years older, dark-haired, at the stove, seen from behind.`,
+      `Behind a sheet hung up to dry across the room, only partly visible through the gap beside the dresser, ${M.hidden}, a few years older.`,
+      `On the table, ${M.book}.`,
+      'Things stand in front of things; nothing dramatic.',
     ].join(' '),
   },
 };
