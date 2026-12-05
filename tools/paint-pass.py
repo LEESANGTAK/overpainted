@@ -1,11 +1,13 @@
 """Post-process an AI painting into the house style (docs/art-style.md section 9).
 
-    python tools/paint-pass.py <in.png> <out.png> [--focus X,Y] [--red KEEP]
+    python tools/paint-pass.py <in.png> <out.png> [--focus X,Y] [--red KEEP] [--dim D]
 
 --focus  the painting's focal point, 0..1 of width and height (default 0.5,0.5): detail stays
          there and softens toward the edges.
 --red    how much of the red accent to keep, 0..1 (default 1). Chapters 3-7 use less: the
          hidden person's red shows only under the overpaint then.
+--dim    0..1 (default 0): darker values and closing edges, for the dangerous years (chapter 3 on,
+         docs/story.md: the curtains close, the lamps go low, the rooms shrink).
 
 Needs Pillow and numpy. Same input, same output (the paper grain is seeded).
 """
@@ -69,7 +71,7 @@ def paper(w, h, seed=20261205):
     return 1.0 + (fine - 0.5) * 0.05 + (fib - 0.5) * 0.04 + (blot - 0.5) * 0.06
 
 
-def run(src, dst, focus=(0.5, 0.5), keep_red=1.0):
+def run(src, dst, focus=(0.5, 0.5), keep_red=1.0, dim=0.0):
     im = Image.open(src).convert("RGBA")
     alpha = im.getchannel("A")
     base = im.convert("RGB")
@@ -87,6 +89,7 @@ def run(src, dst, focus=(0.5, 0.5), keep_red=1.0):
     lum = img @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
     lo, hi = np.percentile(lum, [1.0, 99.5])
     lum_n = np.clip((lum - lo) / max(hi - lo, 1e-3), 0.0, 1.0)
+    lum_n = lum_n ** (1.0 + 0.8 * dim)  # dusk: the mid tones sink, the lights stay
     out = gradient_map(lum_n)
 
     # 2. colour: blues and greens to the grey-blue, reds to the one red, the rest absorbed
@@ -103,6 +106,9 @@ def run(src, dst, focus=(0.5, 0.5), keep_red=1.0):
     k = (redness * keep_red)[..., None]
     out = out * (1.0 - k) + red * k
 
+    # the room closes in: the edges darken away from the focus
+    out *= (1.0 - dim * (0.10 + 0.30 * smoothstep(0.30, 0.95, dist)))[..., None]
+
     # 4. one paper for every painting
     out *= paper(w, h)[..., None]
     out = np.clip(out, 0.0, 1.0)
@@ -117,6 +123,7 @@ if __name__ == "__main__":
     ap.add_argument("dst")
     ap.add_argument("--focus", default="0.5,0.5")
     ap.add_argument("--red", type=float, default=1.0)
+    ap.add_argument("--dim", type=float, default=0.0)
     a = ap.parse_args()
     fx, fy = (float(v) for v in a.focus.split(","))
-    run(a.src, a.dst, (fx, fy), a.red)
+    run(a.src, a.dst, (fx, fy), a.red, a.dim)

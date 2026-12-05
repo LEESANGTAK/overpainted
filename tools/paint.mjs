@@ -96,6 +96,31 @@ const SCENES = {
       'Things stand in front of things; nothing dramatic.',
     ].join(' '),
   },
+
+  // ---- chapter 3 (docs/story.md): danger begins. Curtains half drawn, rooms smaller, one cup instead of
+  // two. From here the red shows only faintly (paint-pass --red below 1): the scarf is kept out of sight.
+  ch3_curtain: {
+    ref: true,
+    prompt: () => [
+      style({ focus: 'the hand on the half-drawn curtain' }),
+      `A painting of the main room of ${M.house} at dusk, the round-arched window with a heavy curtain drawn half across it.`,
+      `${M.painter}, a few years older still, dark hair, standing at the window holding the edge of the curtain, looking out through the gap, seen from behind.`,
+      `Far from the window, low in the shadowed corner, ${M.hidden}, sitting on the floor with knees drawn up, the scarf folded in the lap and mostly hidden.`,
+      'On the plank table, a single white handleless bowl-shaped cup, empty; only one.',
+      'The room feels smaller and closed; dim, quiet, nothing dramatic happens.',
+    ].join(' '),
+  },
+  ch3_stairwell: {
+    ref: true,
+    prompt: () => [
+      style({ focus: 'the cracked glass of the leaning frame' }),
+      `A painting of the narrow steep staircase of ${M.house} in the evening, seen from the foot of the stairs.`,
+      `${M.hidden}, high up the stairs near the attic hatch, partly cut off by the stair wall, climbing, seen from behind; the scarf not visible.`,
+      `${M.painter}, at the foot of the stairs, holding a small oil lamp low, seen from behind.`,
+      'Against the wall below the stairs leans an empty picture frame, its glass cracked across.',
+      'Drawn in the same ink line and wash as the people; no solid black shapes.',
+    ].join(' '),
+  },
 };
 // The sheet draws the scarf and cups as enlarged studies; without this the scenes copy that size
 // (2026-12-05: in ch1_courtyard a cup came out as big as a head).

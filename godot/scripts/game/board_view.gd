@@ -1073,8 +1073,7 @@ func _draw_fx_under(ci: CanvasItem) -> void:
 		return
 	var now := _now()
 	for s in _stains:
-		var k: float = (now - s.t0) / 3.0
-		ci.draw_circle(_px(s.at), _cell * 0.38 * (1.0 + k * 0.2), Color(0.16, 0.1, 0.06, 0.3 * (1.0 - k)))
+		_draw_stain(ci, s, now)
 	for tr in _trails:
 		_draw_trail(ci, tr, now)
 	_draw_grid(ci)
@@ -1449,6 +1448,28 @@ func _draw_trail(ci: CanvasItem, tr: Dictionary, now: float) -> void:
 		ci.draw_circle(b, _cell * 0.035, Color(1, 0.97, 0.9, 0.9))
 
 
+## Wet where paint came off: an uneven blot soaking outward along the weave, never a disc (designer,
+## 2026-12-06: a perfect circle looked artificial). Its outline is seeded by the cell, so each blot keeps
+## its own shape while it spreads and dries.
+func _draw_stain(ci: CanvasItem, s: Dictionary, now: float) -> void:
+	var k: float = clampf((now - s.t0) / 3.0, 0.0, 1.0)
+	var at: Vector2 = s.at
+	var seed := int(at.x * 37.0 + at.y * 101.0)
+	var spread := _ease_out(minf(1.0, k * 2.5)) # soaks out fast, then only dries
+	var fade := 1.0 - smoothstep(0.35, 1.0, k)
+	for layer in 3:
+		var r := _cell * (0.20 + 0.09 * layer) * (0.55 + 0.45 * spread)
+		var pts := PackedVector2Array()
+		var n := 30
+		for i in n:
+			var a := TAU * i / n
+			var w := 1.0 + 0.22 * sin(a * 3.0 + seed * 0.7 + layer) + 0.12 * sin(a * 7.0 + seed * 1.3) 				+ 0.07 * sin(a * 13.0 + seed * 2.1 + layer * 0.5)
+			# the weave pulls the wet along the threads (horizontal and vertical) a little further
+			w *= 1.0 + 0.12 * pow(absf(cos(2.0 * a)), 6.0)
+			pts.append(_px(at) + Vector2.from_angle(a) * r * w)
+		ci.draw_colored_polygon(pts, Color(0.16, 0.1, 0.06, (0.12 - 0.03 * layer) * fade))
+
+
 ## The drop as a real drop (designer, 2026-12-02: the first one felt snappy):
 ## light gathers into a bead that swells (fast, then slower), sags under its weight and trembles;
 ## it lets go and falls under gravity (slow at first, never slowing at the end), stretching into a
@@ -1483,10 +1504,19 @@ func _draw_drop(ci: CanvasItem, d: Dictionary, now: float) -> void:
 				var v := Vector2(cos(a) * 0.9, sin(a) * 1.5) * _cell * 0.32
 				var p := at + v * u + Vector2(0, _cell * 0.45 * u * u)
 				ci.draw_circle(p, r0 * 0.28, Color(water, 0.8 * (1.0 - u)))
-		ci.draw_set_transform(at, 0.0, Vector2(1.0, 0.78))
-		ci.draw_arc(Vector2.ZERO, _cell * (0.08 + s * 0.38), 0, TAU, 40, Color(0.98, 0.94, 0.86, 0.5 * (1.0 - s)), 1.5, true)
-		ci.draw_set_transform_matrix(Transform2D.IDENTITY)
-		ci.draw_circle(at, _cell * (0.1 + 0.06 * s), Color(0.24, 0.16, 0.1, 0.28 * (1.0 - s)))
+		var ring := PackedVector2Array()
+		var rr := _cell * (0.08 + s * 0.38)
+		var dseed: float = d.t0 * 13.0
+		for i in 37:
+			var a := TAU * i / 36.0
+			var w := 1.0 + 0.10 * sin(a * 3.0 + dseed) + 0.05 * sin(a * 5.0 + dseed * 1.7)
+			ring.append(at + Vector2(cos(a), sin(a) * 0.78) * rr * w)
+		ci.draw_polyline(ring, Color(0.98, 0.94, 0.86, 0.5 * (1.0 - s)), 1.5, true)
+		var mark := PackedVector2Array()
+		for i in 20:
+			var a := TAU * i / 20.0
+			mark.append(at + Vector2.from_angle(a) * _cell * (0.1 + 0.06 * s) * (1.0 + 0.2 * sin(a * 3.0 + dseed) + 0.1 * sin(a * 7.0 - dseed)))
+		ci.draw_colored_polygon(mark, Color(0.24, 0.16, 0.1, 0.28 * (1.0 - s)))
 
 
 const DROP_HEIGHT := 0.45 ## cells above the cell where the drop gathers before it falls

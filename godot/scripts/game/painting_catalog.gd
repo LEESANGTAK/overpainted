@@ -21,10 +21,11 @@ const ENTRIES := {
 	"p-08":      {"path": "res://assets/paintings/ch2_doorway.png",   "crop": Rect2(0.00, 0.00, 1.00, 1.00)},
 	"p-hold":    {"path": "res://assets/paintings/ch2_kitchen.png",   "crop": Rect2(0.00, 0.00, 1.00, 1.00)},
 
-	# Chapter 3 · 두 겹 (위험의 시작: 반쯤 닫힌 커튼과 계단)
-	"p-twice":   {"path": "res://assets/paintings/ch3_curtain.png",   "crop": Rect2(0.18, 0.14, 0.56, 0.66)},
-	"p-count":   {"path": "res://assets/paintings/ch3_curtain.png",   "crop": Rect2(0.50, 0.36, 0.48, 0.60)},
-	"p-thin":    {"path": "res://assets/paintings/ch3_stairwell.png", "crop": Rect2(0.24, 0.42, 0.48, 0.54)},
+	# Chapter 3 · 두 겹 (위험의 시작: 반쯤 닫힌 커튼, 잔 하나). OpenAI, against the reference sheet, passed with
+	# --dim 0.35 --red 0.4 (2026-12-05; 0.6 made the reveal holes murky in the game): darker, and the scarf's red only faint from here on.
+	"p-twice":   {"path": "res://assets/paintings/ch3_curtain.png",   "crop": Rect2(0.10, 0.00, 0.45, 0.80)}, # the hand on the curtain
+	"p-count":   {"path": "res://assets/paintings/ch3_curtain.png",   "crop": Rect2(0.00, 0.50, 0.35, 0.50)}, # the one cup
+	"p-thin":    {"path": "res://assets/paintings/ch3_stairwell.png", "crop": Rect2(0.70, 0.40, 0.30, 0.60)}, # the cracked frame
 	"p-09":      {"path": "res://assets/paintings/ch3_curtain.png",   "crop": Rect2(0.00, 0.00, 1.00, 1.00)},
 	"p-10":      {"path": "res://assets/paintings/ch3_stairwell.png", "crop": Rect2(0.00, 0.00, 1.00, 1.00)},
 

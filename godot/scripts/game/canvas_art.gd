@@ -44,7 +44,12 @@ void fragment() {
 		if (r <= 0.0) continue;
 		vec2 cc = vec2(float(i % gw), float(i / gw)) + 0.5;
 		float R = 0.68 * r;
-		keep *= smoothstep(R * 0.55, R + 0.001, length(p - cc) + wob);
+		// uneven at every size: a multiplicative ripple keeps even a small opening from being a disc
+		vec2 dd = p - cc;
+		float ang = atan(dd.y, dd.x);
+		float ragged = 1.0 + 0.28 * sin(ang * 3.0 + float(i) * 1.7) + 0.14 * sin(ang * 7.0 + float(i) * 2.9)
+			+ 0.35 * (noise(p * 9.0 + cc * 3.1) - 0.5);
+		keep *= smoothstep(R * 0.55, R + 0.001, length(dd) * ragged + wob * smoothstep(0.0, 0.5, r));
 	}
 	for (int i = 0; i < 16; i++) {
 		float a = trail_a[i];
