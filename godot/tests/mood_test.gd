@@ -181,7 +181,13 @@ func _run() -> void:
 	play.undo()
 	await _strike(Solver.analyze(play.board).solution[0].cell)
 	play.restart()
-	for n in ["lift", "undo", "restart"]: # ceramic (2026-12-07): no drop or soak; every matched tile clacks
+	for m in Solver.analyze(play.board).solution:
+		await _strike(m.cell)
+	for i in 200:
+		if play._overlay.visible:
+			break
+		await process_frame
+	for n in ["lift", "undo", "restart", "miss", "clear"]: # ceramic (2026-12-07): no drop or soak; every matched tile clacks
 		_check(n in heard, "no %s sound: %s" % [n, heard])
 	for n in heard + ["tick", "ruin", "tape_on", "tape_off", "palette"]:
 		_check(game.sfx.has(n), "sound %s is asked for but not made" % n)

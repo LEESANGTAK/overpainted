@@ -447,7 +447,8 @@ func _win() -> void:
 	var chapter_was_done := data.chapter_cleared(ch, save)
 	save.record(def.id, strikes)
 	logged.emit("win", {"strikes": strikes, "par": par if par >= 0 else null, "hints": hints})
-	# no sound: the painting is restored in quiet (designer, 2026-12-02; every candidate felt wrong)
+	# a short bright "done" (designer, 2026-12-07: a clear needs a sound now; the quiet was for the painting era)
+	sound.emit("clear", 1.0)
 	# no stars or par (designer, 2026-12-02: a score did not belong in a quiet restoration); the strike
 	# count is still saved and logged, for a hidden condition later (docs/later.md: secrets)
 	_ov_title.text = Strings.t("restored")

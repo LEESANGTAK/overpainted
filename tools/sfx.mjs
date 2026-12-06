@@ -69,6 +69,20 @@ export const SOUNDS = {
       `Close-up foley: small glazed tiles gathered and set back down together, a gentle rattling clatter that settles. ${QUIET}`,
     ],
   },
+  miss: {
+    seconds: 0.5, ko: '짝이 안 맞음: 빛이 닿은 타일이 제자리에서 흔들림',
+    text: [
+      `Close-up foley: a glazed ceramic tile wobbles loose in its seat on a tiled floor and settles back, a quick soft dull double rattle, muted and low, a gentle "nope", not harsh. ${QUIET}`,
+      `Close-up foley: a ceramic tile nudged in its grout so it rocks twice and stays put, two small dull taps, wooden and soft, no ring. ${QUIET}`,
+    ],
+  },
+  clear: {
+    seconds: 1.5, ko: '판을 다 비움 (레벨 클리어)',
+    text: [
+      `A short cheerful success jingle for a cozy puzzle game: a quick rising kalimba arpeggio of four notes in a major key, ending on a bright warm note that rings out softly. Gentle, playful, not a fanfare. No drums, no voice.`,
+      `A small happy puzzle-solved sound: a light run of glazed ceramic tiles clinking upward in pitch like a tiny xylophone, then one clear bright chime that rings and fades. Warm and cozy, not loud. No voice.`,
+    ],
+  },
 };
 
 const CREDITS_PER_SECOND = 40;

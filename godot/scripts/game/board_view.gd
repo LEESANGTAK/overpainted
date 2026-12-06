@@ -472,6 +472,7 @@ func _strike(cell: int, t0: float, hits: Array, sounds: Array) -> float:
 	var rays := []
 	var lifting := []
 	var last := -INF
+	var first_shake := INF
 	for ray in r.rays:
 		var d := Vector2(Rules.DIRS[ray.dir])
 		var stop: bool = ray.end >= 0
@@ -489,7 +490,11 @@ func _strike(cell: int, t0: float, hits: Array, sounds: Array) -> float:
 			last = maxf(last, arrive)
 		else:
 			_shake[ray.tile] = arrive
+			first_shake = minf(first_shake, arrive)
 	var end := 0.0
+	if hits.is_empty() and first_shake < INF:
+		# no match: the tiles the light reached rock in place, with one soft rattle (designer, 2026-12-07)
+		_cues.append({"at": first_shake, "sound": "miss", "pitch": 1.0})
 	if not lifting.is_empty():
 		for t in lifting:
 			_lift[t] = {"at": last, "look": _look_of(t), "cell": _cell_of_tile(t)}
