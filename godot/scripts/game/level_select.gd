@@ -219,7 +219,7 @@ func _build() -> void:
 	var titles := VBoxContainer.new()
 	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(titles)
-	var main_title := _label(38, INK, "CROSS TILES") # working title (2026-12-07)
+	var main_title := _label(38, INK, Strings.t("title"))
 	main_title.add_theme_font_override("font", UiTheme.FONT_BOLD)
 	titles.add_child(main_title)
 	_title_sub = _label(16, GOLD)

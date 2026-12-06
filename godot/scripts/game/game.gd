@@ -41,6 +41,8 @@ func _ready() -> void:
 	save = SaveData.new()
 	save.load_file()
 	Strings.lang = save.lang if save.lang in ["ko", "en"] else Strings.system_lang()
+	# the title (2026-12-07). config/name stays "The Overpainted" so saves stay where they are
+	DisplayServer.window_set_title("딸깍 · Clack")
 	data = LevelData.new(OS.has_feature("demo"))
 
 	playlog = Playlog.new()

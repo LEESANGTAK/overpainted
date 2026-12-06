@@ -2,72 +2,72 @@
   "chapters": [
     {
       "id": "solvent",
-      "name": "Solvent",
+      "name": "Pairs",
       "ko": {
-        "name": "용제"
+        "name": "짝"
       }
     },
     {
       "id": "shield",
-      "name": "Shields",
+      "name": "Across",
       "ko": {
-        "name": "방패"
+        "name": "건너편"
       }
     },
     {
       "id": "coat",
-      "name": "Double Coat",
+      "name": "Stacked",
       "ko": {
-        "name": "두 겹"
+        "name": "포개기"
       }
     },
     {
       "id": "under",
-      "name": "Undercoat",
+      "name": "Underneath",
       "ko": {
-        "name": "밑칠"
+        "name": "밑장"
       }
     },
     {
       "id": "mix",
-      "name": "Mixed Paint",
+      "name": "Half and Half",
       "ko": {
-        "name": "혼색"
+        "name": "반반"
       }
     },
     {
       "id": "palette",
-      "name": "The Palette",
+      "name": "The Kiln",
       "ko": {
-        "name": "팔레트"
+        "name": "가마"
       }
     },
     {
       "id": "tape",
-      "name": "Masking Tape",
+      "name": "Stones",
       "ko": {
-        "name": "테이프"
+        "name": "돌"
       }
     },
     {
       "id": "orig",
-      "name": "Original Paint",
+      "name": "Keepers",
       "ko": {
-        "name": "원본"
+        "name": "남길 것"
       }
     },
     {
       "id": "together",
-      "name": "The Attic",
+      "name": "Mosaic",
       "ko": {
-        "name": "다락"
+        "name": "모자이크"
       }
     },
     {
       "id": "attic2",
-      "name": "Deeper in the Attic",
+      "name": "The Tiled Wall",
       "ko": {
-        "name": "다락 깊은 곳"
+        "name": "타일 벽"
       }
     }
   ],
