@@ -1,6 +1,9 @@
 // Download tester sessions from the Google Sheet collector into playtests/<session>.jsonl,
 // so tools/playtest.mjs and tools/predict.mjs --calibrate can use them.
-//   node tools/pull-playtests.mjs
+//   node tools/pull-playtests.mjs         sessions since the last reset ("since" in collector.json, ms)
+//   node tools/pull-playtests.mjs --all   every session in the sheet
+// A reset never deletes rows from the sheet: it moves the local logs to playtests/archive-<date>/ and
+// sets "since", so older rows are simply not pulled.
 // Needs playtests/collector.json (not committed):  { "url": "https://script.google.com/…/exec", "key": "<READ_KEY>" }
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -12,8 +15,10 @@ if (!existsSync(cfgFile)) {
   console.error('Missing playtests/collector.json  ->  { "url": "<web app …/exec URL>", "key": "<READ_KEY>" }  (see docs/playtest-setup.md)');
   process.exit(1);
 }
-const { url, key } = JSON.parse(readFileSync(cfgFile, 'utf8'));
-const res = await fetch(`${url}?key=${encodeURIComponent(key)}`, { redirect: 'follow' });
+const { url, key, since } = JSON.parse(readFileSync(cfgFile, 'utf8'));
+const from = process.argv.includes('--all') ? 0 : Number(since || 0);
+const res = await fetch(`${url}?key=${encodeURIComponent(key)}${from ? `&since=${from}` : ''}`, { redirect: 'follow' });
+if (from) console.log(`Since the reset of ${new Date(from).toLocaleString()} (--all for everything)`);
 const text = await res.text();
 if (!res.ok || text.startsWith('forbidden') || text.trimStart().startsWith('<')) {
   console.error(`Collector refused (${res.status}): ${text.slice(0, 200)}`);

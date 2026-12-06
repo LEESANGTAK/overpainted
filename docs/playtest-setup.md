@@ -72,3 +72,11 @@ node tools/predict.mjs --calibrate  # 첫 수 예측기를 테스터 데이터�
 - 테스트용으로 로컬에서도 시트로 보내 보려면 브라우저 콘솔에서 `localStorage.setItem('overpainted.collector', '<웹 앱 URL>')`.
 - 포커스 그룹: 같은 링크를 여러 PC에서 열면 됩니다. 세션 이름에 임의 문자가 붙어서 동시에 해도 섞이지 않습니다.
 - 브라우저가 갑자기 종료되면 마지막 2초 정도의 기록은 빠질 수 있습니다. 그 전까지는 2초마다 전송됩니다.
+
+## 기록 초기화 (새로 시작하기)
+
+시트의 행은 지우지 않는다. 대신:
+1. `playtests/`의 `*.jsonl`과 `report.json`을 `playtests/archive-<날짜>/`로 옮긴다.
+2. `playtests/collector.json`에 `"since": <지금 시각, ms>`를 넣는다. 이후 `pull-playtests.mjs`는 그 뒤 기록만 가져온다(`--all`이면 전부).
+
+2026-12-07: 도자기 타일 게임으로 바뀌면서 초기화했다(물감 시절 기록은 `archive-2026-12-07`).
