@@ -109,7 +109,7 @@ func apply_language() -> void:
 	_picker.clear()
 	for i in data.levels.size():
 		var d: Dictionary = data.levels[i]
-		_picker.add_item("%d · %s%s" % [data.chapter_number(data.chapter_of(d)), Strings.field(d, "name"), "  (Extra)" if d.get("extra", false) else ""], i)
+		_picker.add_item(data.label_of(d), i)
 	if index >= 0:
 		_picker.select(index)
 		_label_level()
@@ -178,7 +178,7 @@ func leave() -> void:
 func _label_level() -> void:
 	var ch := data.chapter_of(def)
 	_chapter_label.text = Strings.t("chapter_label", {"n": data.chapter_number(ch), "name": Strings.field(ch, "name")})
-	_name_label.text = Strings.field(def, "name")
+	_name_label.text = data.label_of(def)
 
 
 ## The previous / next painting that is open, in list order (LB/RB, Page Up/Down).
@@ -460,7 +460,7 @@ func _win() -> void:
 	_extra_index = data.index_of(extras[0].id) if not extras.is_empty() else -1
 	_ov_extra.visible = _extra_index >= 0
 	if _extra_index >= 0:
-		_ov_extra.text = "%s: %s" % [Strings.t("extra"), Strings.field(extras[0], "name")]
+		_ov_extra.text = data.label_of(extras[0])
 	_next_index = data.next_main(index)
 	_ov_next.visible = _next_index >= 0
 	_ov_list.visible = _next_index < 0 # the last painting (of the demo): back to the list

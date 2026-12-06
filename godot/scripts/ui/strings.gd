@@ -31,7 +31,7 @@ const STR := {
 		"hint_too_big": "판이 너무 커서 힌트를 계산할 수 없습니다.",
 		"title_sub": "빈칸을 두드려 같은 색 타일을 떼어내는 퍼즐",
 		"paintings": "판", "back_to_list": "판 목록", "extra": "Extra", "locked": "잠김",
-		"unlock_hint": "{name}을(를) 풀면 열립니다",
+		"unlock_hint": "{name} 판을 풀면 열립니다",
 		"chapter_done": "{n}장 「{name}」을(를) 모두 풀었습니다.",
 		"lang_button": "English", "sight": "시선 미리 보기", "sound": "소리",
 		"select_keys": "방향키·십자키로 고르고 Enter·A로 엽니다",

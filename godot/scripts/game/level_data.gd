@@ -53,6 +53,21 @@ func chapter_number(ch: Dictionary) -> int:
 	return chapters.find(ch) + 1
 
 
+## What a level is called on screen: levels have numbers, not names (designer, 2026-12-07: with the
+## story gone, names were filler or hints). A main level is "chapter-n"; an extra is "Extra k", counted
+## over the whole list. The name in the levels file stays for the tools and the logs.
+func label_of(def: Dictionary) -> String:
+	if def.get("extra", false):
+		var k := 0
+		for d in levels:
+			if d.get("extra", false):
+				k += 1
+			if d == def:
+				return "Extra %d" % k
+	var ch := chapter_of(def)
+	return "%d-%d" % [chapter_number(ch), mains_of(ch).find(def) + 1]
+
+
 func mains_of(ch: Dictionary) -> Array:
 	return levels.filter(func(d): return d.chapter == ch.id and not d.get("extra", false))
 

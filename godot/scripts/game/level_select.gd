@@ -95,8 +95,6 @@ class BoardCard extends Button:
 			draw_string(FONT_REG, Vector2(4.0, area.end.y + 38.0), "✓ " + meta_text, HORIZONTAL_ALIGNMENT_CENTER, size.x - 8.0, 11, MUTED)
 		elif locked:
 			draw_string(FONT_REG, Vector2(4.0, area.end.y + 38.0), meta_text, HORIZONTAL_ALIGNMENT_CENTER, size.x - 8.0, 11, Color(MUTED.r, MUTED.g, MUTED.b, 0.45))
-		elif is_extra:
-			draw_string(FONT_REG, Vector2(4.0, area.end.y + 38.0), "Extra", HORIZONTAL_ALIGNMENT_CENTER, size.x - 8.0, 11, MUTED)
 
 
 func setup(level_data: LevelData, save_data) -> void:
@@ -170,16 +168,14 @@ func _level_button(i: int, def: Dictionary) -> Button:
 	var b := BoardCard.new()
 	var locked := data.is_locked(def, save)
 	var is_extra: bool = def.get("extra", false)
-	var title := Strings.field(def, "name")
-	if is_extra:
-		title = "%s · %s" % [Strings.t("extra"), title]
+	var title := data.label_of(def)
 	var cleared: bool = save.cleared(def.id)
 	var meta: String
 	if locked:
 		meta = Strings.t("locked")
 		var parent := data.index_of(String(def.get("parent", "")))
 		if parent >= 0:
-			b.tooltip_text = Strings.t("unlock_hint", {"name": Strings.field(data.levels[parent], "name")})
+			b.tooltip_text = Strings.t("unlock_hint", {"name": data.label_of(data.levels[parent])})
 	elif cleared:
 		meta = Strings.t("cleared")
 	else:
