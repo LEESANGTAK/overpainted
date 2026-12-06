@@ -121,6 +121,32 @@ const SCENES = {
       'Drawn in the same ink line and wash as the people; no solid black shapes.',
     ].join(' '),
   },
+
+  // ---- chapter 4 (docs/story.md): paintings hidden from the start: the painter paints the hidden person as
+  // something else (a coat among coats, a shape behind canvases), and their colour lies only in the underlayer.
+  // The workbench object is a key. Same dim and faint red as chapter 3 (paint-pass --dim 0.35 --red 0.4).
+  ch4_coatstand: {
+    ref: true,
+    prompt: () => [
+      style({ focus: 'the coats on the stand and the key on the small table' }),
+      `A painting of the narrow entrance hall of ${M.house} by the plain rectangular front door, closed, in the evening (no arches in this room).`,
+      'A tall wooden coatstand crowded with long dark coats hanging one over another.',
+      `Standing pressed among the hanging coats so that at first it looks like one more coat on the stand, ${M.hidden}, seen from behind, the long braid and a thin edge of the scarf just showing between the coats.`,
+      'On a small narrow table by the door, an old iron door key, at true size, and a candle in a holder, unlit.',
+      'Boots on the floor; nobody else in the hall. Quiet, held breath, nothing dramatic.',
+    ].join(' '),
+  },
+  ch4_alcove: {
+    ref: true,
+    prompt: () => [
+      style({ focus: 'the canvas on the easel' }),
+      `A painting of a cramped corner of the main room of ${M.house} used as a studio, in the evening, the round-arched window just out of frame, its grey light on the side of the easel.`,
+      `${M.painter}, older, dark hair with a little grey, at the easel, seen from behind, brush raised.`,
+      'On the easel a canvas in progress: a figure laid in with a muted vermilion underpainting, half covered already by grey-umber strokes that turn it into a hanging coat.',
+      `Behind the easel, in a shallow recess in the wall, half hidden by canvases leaning against each other, ${M.hidden}, sitting still, seen from behind, the scarf not visible.`,
+      'Jars of brushes, a rag, a palette on a stool. Dim, quiet, nothing dramatic.',
+    ].join(' '),
+  },
 };
 // The sheet draws the scarf and cups as enlarged studies; without this the scenes copy that size
 // (2026-12-05: in ch1_courtyard a cup came out as big as a head).
