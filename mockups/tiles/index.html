@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cross Tiles · 타일 외형 시안</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; font: 14px/1.3 system-ui, sans-serif; }
+  canvas { display: block; width: 100vw; height: 100vh; touch-action: none; }
+  .bar { position: fixed; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .top { top: 14px; }
+  .bottom { bottom: 16px; }
+  button, select {
+    font: inherit; color: var(--fg); background: var(--btn); border: 1px solid var(--line);
+    border-radius: 999px; padding: 8px 14px; cursor: pointer;
+  }
+  button.on { background: var(--fg); color: var(--btn); }
+  .note { position: fixed; top: 60px; left: 50%; transform: translateX(-50%); color: var(--fg); opacity: .6; font-size: 12px; text-align: center; }
+  .win { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); color: var(--fg); font-size: 22px;
+         background: var(--btn); border: 1px solid var(--line); border-radius: 14px; padding: 14px 22px; display: none; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="bar top">
+  <button data-style="ceramic">① 도자기</button>
+  <button data-style="wood">② 나무 블록</button>
+  <button data-style="paper">③ 종이 접기</button>
+  <select id="level"></select>
+</div>
+<div class="note" id="note"></div>
+<div class="win" id="win">다 떼어냈어요</div>
+<div class="bar bottom">
+  <button id="undo">↶ 되돌리기 (Z)</button>
+  <button id="restart">⟲ 처음부터 (R)</button>
+  <button id="sound">♪ 임시 소리 켜짐</button>
+</div>
+<script type="module" src="./mockup.js"></script>
+</body>
+</html>
