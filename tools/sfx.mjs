@@ -10,46 +10,64 @@
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
+// Ceramic tiles (2026-12-07). The paint-era prompts (drop, soak, blistering paint...) are at tag overpainted-final.
+const QUIET = 'Dry, close, no room reverb, no music, no voice.';
 export const SOUNDS = {
-  drop: {
-    seconds: 0.5, ko: '용제 방울이 캔버스에 떨어짐',
-    text: 'Extreme close-up foley: a single small drop of clear liquid falls onto a stretched linen canvas, a soft delicate tap with a tiny wet bloop. Very quiet studio, no music, no voice, no reverb.',
-  },
-  soak: {
-    seconds: 1.5, ko: '용제가 천에 스며듦',
-    text: 'Extreme close-up foley: a little solvent soaking into dry linen canvas, a faint soft fizzing hush that slowly fades out. Very quiet, no music, no voice.',
-  },
   lift: {
-    seconds: 0.8, ko: '물감이 용제에 녹아 떨어짐',
-    text: 'Close-up foley: paint stripper working on old oil paint. The paint blisters and bubbles with soft tiny fizzing pops and a wet crackle, like foam settling, then sags loose. Gentle, organic, no knife, no scraping, no water splash. No music, no voice.',
+    seconds: 0.5, ko: '짝 맞은 타일이 딸깍 튀어 오름',
+    text: [
+      `Close-up foley: a single small glazed ceramic tile is knocked loose from a tiled floor and pops up, one crisp bright clack, short and satisfying, like a mahjong tile tapped hard. ${QUIET}`,
+      `Close-up foley: one thick glazed ceramic tile flicked up off a ceramic surface, a clean hard "tock" with a tiny glassy ring. ${QUIET}`,
+    ],
   },
   peel: {
-    seconds: 0.6, ko: '위 겹만 녹아 떨어짐 (아래 겹이 남음)',
-    text: 'Close-up foley: paint stripper on a thin top skin of paint: a short, light, delicate fizz of tiny bubbles popping as the skin wrinkles and lets go. Quieter and thinner. No knife, no scraping. No music, no voice.',
+    seconds: 0.5, ko: '겹친 타일의 위 장만 떨어짐 (아래 장이 남음)',
+    text: [
+      `Close-up foley: a thin glazed ceramic tile lifted off another tile it was stacked on, a light, higher, delicate clink. Quieter and thinner than a full tile. ${QUIET}`,
+      `Close-up foley: two thin porcelain tiles separate, the top one clicks off: a small bright "tik". ${QUIET}`,
+    ],
   },
   lift_mix: {
-    seconds: 0.8, ko: '혼색 물감이 녹아 떨어짐',
-    text: 'Close-up foley: paint stripper on a thick dab of two mixed oil paints: a soft rich bubbling, blistering crackle with slightly thicker, slower gloopy pops, then it sags loose. No knife, no scraping. No music, no voice.',
-  },
-  tape_on: {
-    seconds: 0.5, ko: '테이프 붙이기 (도구 이식 후)',
-    text: 'Close-up foley: a strip of masking tape pressed flat onto a canvas, a short soft sticky press. No music, no voice.',
-  },
-  tape_off: {
-    seconds: 1.0, ko: '테이프 떼기 (도구 이식 후)',
-    text: 'Close-up foley: masking tape peeled off a canvas in one quick pull, a short papery rip. No music, no voice.',
-  },
-  palette: {
-    seconds: 0.6, ko: '팔레트 물감 찍기 (도구 이식 후)',
-    text: 'Close-up foley: a brush picks up a small dab of wet paint from a wooden palette and taps it onto a canvas, soft and short. No music, no voice.',
+    seconds: 0.5, ko: '두 색 타일이 딸깍 튀어 오름',
+    text: [
+      `Close-up foley: a glazed ceramic tile pops loose with a quick double click, two clacks a split second apart, bright and crisp. ${QUIET}`,
+      `Close-up foley: a ceramic tile made of two glued halves knocked loose, a crisp clack with a second softer click right after. ${QUIET}`,
+    ],
   },
   ruin: {
-    seconds: 1.2, ko: '원본 물감을 벗겨 버림 (데모 밖)',
-    text: 'Close-up foley: brittle old paint cracks and flakes off a painting by mistake, a dull dry crack, a little ominous. No music, no voice, no boom.',
+    seconds: 1.0, ko: '깨면 안 되는 타일이 깨짐',
+    text: [
+      `Close-up foley: an old unglazed terracotta tile cracks in two by mistake, a dull dry crack and a couple of small fragments settling. A little ominous, no boom. ${QUIET}`,
+      `Close-up foley: a fired clay tile snaps, a short gritty crack, a tiny crumble after. ${QUIET}`,
+    ],
+  },
+  tape_on: {
+    seconds: 0.5, ko: '돌 놓기 (테이프 규칙)',
+    text: [
+      `Close-up foley: a small heavy slate stone block set down onto a ceramic tile floor, a soft solid low thunk. ${QUIET}`,
+      `Close-up foley: a smooth stone placed firmly on a tiled surface, one short dense knock. ${QUIET}`,
+    ],
+  },
+  tape_off: {
+    seconds: 0.6, ko: '돌 치우기 (되돌리기)',
+    text: [
+      `Close-up foley: a small stone block lifted off a ceramic tile floor with a short gritty slide. ${QUIET}`,
+      `Close-up foley: a slate stone dragged a few centimetres across glazed tiles and picked up, a brief scrape. ${QUIET}`,
+    ],
+  },
+  palette: {
+    seconds: 0.6, ko: '팔레트로 새 타일 내려놓기',
+    text: [
+      `Close-up foley: a glazed ceramic tile set down into its place on a tiled floor, a light tap and a small settling clink. ${QUIET}`,
+      `Close-up foley: a porcelain tile laid gently into a gap among other tiles, a soft click as it seats. ${QUIET}`,
+    ],
   },
   restart: {
-    seconds: 0.8, ko: '처음부터',
-    text: 'Close-up foley: a soft cloth sweeps once across a canvas, a gentle short whoosh. No music, no voice.',
+    seconds: 0.8, ko: '처음부터 (타일이 제자리로)',
+    text: [
+      `Close-up foley: a handful of small ceramic tiles quickly swept back into place, a soft short cascade of light clicks. ${QUIET}`,
+      `Close-up foley: small glazed tiles gathered and set back down together, a gentle rattling clatter that settles. ${QUIET}`,
+    ],
   },
 };
 
