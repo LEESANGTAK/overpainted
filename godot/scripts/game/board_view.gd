@@ -34,7 +34,7 @@ const SHAKE := 0.18      ## a reached tile that does not match shakes this long
 const CHAIN_WINDOW := 0.9  ## seconds since the last strike to count as a rapid chain
 const CHAIN_DECAY := 0.80  ## multiplicative speed-up per chained move
 const CHAIN_MIN := 0.45    ## floor multiplier so chained strikes stay readable
-const RESTORE := 2.2     ## a band of light crosses the cleared floor
+const RESTORE := 0.9     ## a band of light crosses the cleared floor
 const APPEAR := 0.22     ## a tile set down by the palette settles into place
 
 var board: Rules.Board

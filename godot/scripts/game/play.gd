@@ -30,7 +30,7 @@ const AtelierBg := preload("res://scripts/ui/atelier_bg.gd")
 const TURN_MOVES := 2        ## the room turns this many moves after the blunder...
 ## ...or this long after it, or at a dead end (a variable so tests can shorten it)
 var turn_seconds := 25.0
-var reveal_seconds := 2.6   ## the restored painting is shown alone this long before the result card (tests: 0)
+var reveal_seconds := 0.7   ## the cleared floor is shown alone this long before the result card (tests: 0; was 2.6 for the painting, designer 2026-12-07: too long)
 var _win_seq := 0           ## bumped by undo and a new attempt, so a late result card is not shown
 const SOLVER_LIMIT := 300_000
 
@@ -467,7 +467,7 @@ func _win() -> void:
 	if _next_index >= 0:
 		var next_ch := data.chapter_of(data.levels[_next_index])
 		_ov_next.text = Strings.t("next_chapter", {"name": Strings.field(next_ch, "name")}) if next_ch != ch else Strings.t("next")
-	# the rest of the overpaint lifts and the painting is seen alone for a moment, then the card
+	# a band of light crosses the cleared floor for a moment, then the card
 	view.play_restore()
 	if reveal_seconds > 0.0:
 		var seq := _win_seq
