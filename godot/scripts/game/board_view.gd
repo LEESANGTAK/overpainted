@@ -396,8 +396,8 @@ func _cell_of_tile(t: int) -> int:
 
 ## Play the strike on `cell` lifting `hits`. Call it with the state from before the strike, then show the
 ## state after at once: the lifting tiles are drawn as they were until the light reaches them. Returns the
-## seconds until the last one has hopped off. `sounds` ([name, pitch] pairs): the first clacks for every
-## tile as it goes, the others (ruin) play once, with the first.
+## seconds until the last one has hopped off. `sounds` ([name, pitch] pairs) play once per strike, as the
+## light reaches the first matched tile (designer, 2026-12-07: a clack for every tile sounded messy).
 func play_lift(cell: int, hits: Array, sounds: Array = []) -> float:
 	return _strike(cell, _now(), hits, sounds)
 
@@ -487,13 +487,11 @@ func _strike(cell: int, t0: float, hits: Array, sounds: Array) -> float:
 			_lift[ray.tile] = {"at": arrive, "look": _look_of(ray.tile), "cell": _cell_of_tile(ray.tile)}
 			end = maxf(end, arrive - t0 + 0.3 * p)
 			first = minf(first, arrive)
-			if not sounds.is_empty():
-				_cues.append({"at": arrive, "sound": sounds[0][0], "pitch": sounds[0][1] * (0.97 + 0.06 * randf())})
 		else:
 			_shake[ray.tile] = arrive
 	if first < INF:
-		for i in range(1, sounds.size()):
-			_cues.append({"at": first, "sound": sounds[i][0], "pitch": sounds[i][1]})
+		for s in sounds:
+			_cues.append({"at": first, "sound": s[0], "pitch": s[1]})
 	_sweeps.append({"cell": cell, "t0": t0, "speed": speed, "rays": rays})
 	while _sweeps.size() > 8:
 		_sweeps.pop_front()
