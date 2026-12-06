@@ -96,7 +96,7 @@ func _run() -> void:
 		_check(play.turned and music.lost, "the room did not turn %d moves after the blunder" % play.TURN_MOVES)
 		await _frames(20)
 		_check(play.view.dry_amount() > 0.0, "the canvas is not drying")
-		_check(music._target.lost > music._target.calm, "the music balance did not move to the lost piece")
+		_check(music._target.calm < music.VOLUME, "the music did not soften") # one piece since 2026-12-07: it muffles
 		play.undo()
 		play.undo()
 		_check(play.turned, "undoing moves after the blunder calmed the room")

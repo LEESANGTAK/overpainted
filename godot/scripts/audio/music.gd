@@ -1,15 +1,15 @@
 extends Node
-## The room's music (port of prototype/mood.js): two pieces with the same tempo and tonal centre,
-## `calm` and `lost` (tools/music.mjs), play together all the time. set_lost() moves the balance between
-## them slowly and closes a low-pass filter a little, so the change is felt rather than announced.
-## Each piece loops on two players that overlap by SEAM seconds, crossfading where it meets its own start.
+## The music: one light, cozy piece (the kalimba candidate of tools/music.mjs, designer's pick 2026-12-07)
+## on a loop. When the board can no longer be cleared, set_lost() slowly muffles it (a low-pass filter)
+## and lowers it a little; undo past the mistake and it clears again. The change is felt, not announced.
+## (Until 2026-12-07 a second, dark piece faded in instead; too gloomy for the tile game.)
+## The piece loops on two players that overlap by SEAM seconds, crossfading where it meets its own start.
 
-const FILES := {"calm": "res://audio/calm.mp3", "lost": "res://audio/lost.mp3"}
+const FILES := {"calm": "res://audio/calm.mp3"}
 const VOLUME := 0.42   ## music under everything
-## loudness match: measured RMS calm -25.6 dB, lost -19.5 dB (2026-11-23 files), so lost plays ~6 dB lower
-const LEVEL := {"calm": 1.0, "lost": 0.5}
+const LOST_LEVEL := 0.6  ## how loud the muffled piece is
 const SEAM := 6.0      ## seconds of crossfade where a loop meets its own start
-const TURN := 9.0      ## seconds (time constant x3) for calm -> lost
+const TURN := 9.0      ## seconds (time constant x3) to muffle
 const RETURN := 6.0    ## and back
 const OPEN_HZ := 18000.0
 const CLOSED_HZ := 2600.0
@@ -18,8 +18,8 @@ const BUS := "Music"
 var lost := false
 var muted := false
 
-var _gain := {"calm": 0.0, "lost": 0.0}       ## current level of each piece (0..1, linear)
-var _target := {"calm": 0.0, "lost": 0.0}
+var _gain := {"calm": 0.0}       ## current level (0..1, linear)
+var _target := {"calm": 0.0}
 var _cutoff := OPEN_HZ
 var _time_constant := 2.0 / 3.0               ## the first fade in: ~2 s
 var _players := {}                            ## piece -> [AudioStreamPlayer, AudioStreamPlayer]
@@ -92,8 +92,7 @@ func set_muted(on: bool) -> void:
 
 
 func _apply() -> void:
-	_target.calm = (0.12 if lost else 1.0) * VOLUME * LEVEL.calm
-	_target.lost = (1.0 if lost else 0.0) * VOLUME * LEVEL.lost
+	_target.calm = (LOST_LEVEL if lost else 1.0) * VOLUME
 
 
 ## Current level of a piece (0..1, before the seam fades). For tests.
