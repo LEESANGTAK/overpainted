@@ -395,9 +395,10 @@ func _cell_of_tile(t: int) -> int:
 
 
 ## Play the strike on `cell` lifting `hits`. Call it with the state from before the strike, then show the
-## state after at once: the lifting tiles are drawn as they were until the light reaches them. Returns the
-## seconds until the last one has hopped off. `sounds` ([name, pitch] pairs) play once per strike, as the
-## light reaches the first matched tile (designer, 2026-12-07: a clack for every tile sounded messy).
+## state after at once: the lifting tiles are drawn as they were until they go. They all hop off together,
+## once the light has reached the farthest of them, and `sounds` ([name, pitch] pairs) play once, then
+## (designer, 2026-12-07: a clack for every tile, one after another, sounded messy). Returns the seconds
+## until they have hopped off.
 func play_lift(cell: int, hits: Array, sounds: Array = []) -> float:
 	return _strike(cell, _now(), hits, sounds)
 
@@ -469,8 +470,8 @@ func _strike(cell: int, t0: float, hits: Array, sounds: Array) -> float:
 	var x0 := cell % board.w
 	var y0 := cell / board.w
 	var rays := []
-	var end := 0.0
-	var first := INF
+	var lifting := []
+	var last := -INF
 	for ray in r.rays:
 		var d := Vector2(Rules.DIRS[ray.dir])
 		var stop: bool = ray.end >= 0
@@ -484,14 +485,17 @@ func _strike(cell: int, t0: float, hits: Array, sounds: Array) -> float:
 			continue
 		var arrive := t0 + (n - 0.4) / speed
 		if hits.has(ray.tile):
-			_lift[ray.tile] = {"at": arrive, "look": _look_of(ray.tile), "cell": _cell_of_tile(ray.tile)}
-			end = maxf(end, arrive - t0 + 0.3 * p)
-			first = minf(first, arrive)
+			lifting.append(ray.tile)
+			last = maxf(last, arrive)
 		else:
 			_shake[ray.tile] = arrive
-	if first < INF:
+	var end := 0.0
+	if not lifting.is_empty():
+		for t in lifting:
+			_lift[t] = {"at": last, "look": _look_of(t), "cell": _cell_of_tile(t)}
 		for s in sounds:
-			_cues.append({"at": first, "sound": s[0], "pitch": s[1]})
+			_cues.append({"at": last, "sound": s[0], "pitch": s[1]})
+		end = last - t0 + 0.3 * p
 	_sweeps.append({"cell": cell, "t0": t0, "speed": speed, "rays": rays})
 	while _sweeps.size() > 8:
 		_sweeps.pop_front()
