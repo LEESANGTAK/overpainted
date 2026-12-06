@@ -3,16 +3,14 @@ extends Node
 ## are stand-ins until the sound design pass: short, soft, and tuned around D, the music's tonal
 ## centre, so they sit under the music rather than on top of it.
 ##
-##   drop      the drop of solvent lands on the canvas (a soft tap and a small bright bloop)
-##   soak      the solvent soaks into the cloth along the threads (a faint fizzing hush)
-##   lift      a strike lifts paint off the canvas (wet scrape + soft thock)
-##   peel      a strike takes a top coat and a coat stays (thinner, higher)
-##   lift_mix  a strike lifts a mixed tile (the scrape with a two-note thock)
-##   ruin      original paint was lifted (low, detuned)
+##   lift      a matched tile clacks and hops off (ceramic, 2026-12-07)
+##   peel      a stacked tile loses its top tile (lighter, higher)
+##   lift_mix  a two-colour tile hops off (a double click)
+##   ruin      a tile that must stay was broken
 ##   undo      undo (a scrape played backwards)
 ##   restart   restart (a soft swell)
 ##   tick      a painting opened from the list
-##   tape_on, tape_off, palette   for the tape and palette tools (not in the Godot game yet)
+##   tape_on, tape_off, palette   a stone set down / taken away, a palette tile set down
 ##
 ## Recorded sounds replace a placeholder when they are there: res://audio/sfx/<name>_<k>.wav (k = 1..3,
 ## made with tools/sfx.mjs and picked in tools/sfx-pick.html); one of them plays at random each time.
