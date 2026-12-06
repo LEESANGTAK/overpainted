@@ -63,7 +63,7 @@ func _find_blunder(after: int) -> Dictionary:
 
 func _strike(c: int) -> void:
 	await play._on_cell_pressed(c)
-	while play.view.cues_pending(): # its sounds come as the drop lands and the paint lifts
+	while play.view.cues_pending(): # its sounds come as the light reaches each tile
 		await process_frame
 	await _frames()
 
@@ -181,7 +181,7 @@ func _run() -> void:
 	play.undo()
 	await _strike(Solver.analyze(play.board).solution[0].cell)
 	play.restart()
-	for n in ["drop", "soak", "undo", "restart"]:
+	for n in ["lift", "undo", "restart"]: # ceramic (2026-12-07): no drop or soak; every matched tile clacks
 		_check(n in heard, "no %s sound: %s" % [n, heard])
 	for n in heard + ["tick", "ruin", "tape_on", "tape_off", "palette"]:
 		_check(game.sfx.has(n), "sound %s is asked for but not made" % n)

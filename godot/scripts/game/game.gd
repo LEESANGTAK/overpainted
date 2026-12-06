@@ -59,7 +59,7 @@ func _ready() -> void:
 	_fade = ColorRect.new()
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_fade.color = Color(0.06, 0.08, 0.11, 1.0)
+	_fade.color = Color("#e6ddd0") # the page, between screens
 	_fade.visible = false
 	add_child(_fade)
 	if data.error != "":

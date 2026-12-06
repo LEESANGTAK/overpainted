@@ -1,7 +1,6 @@
 extends Control
-## The Restorer's Gallery Wall: chapters in chronological order with brass picture rails,
-## miniature framed paintings (showing restored art once cleared, overpainted canvases before),
-## mouse, keyboard, and gamepad focus navigation.
+## The list of boards: chapters in order, each board drawn as a small floor of its tiles (empty once
+## cleared), with mouse, keyboard, and gamepad focus navigation.
 
 signal level_chosen(index: int)
 signal settings_changed
@@ -11,8 +10,8 @@ const LevelData := preload("res://scripts/game/level_data.gd")
 const Play := preload("res://scripts/game/play.gd")
 const UiTheme := preload("res://scripts/ui/theme.gd")
 const AtelierBg := preload("res://scripts/ui/atelier_bg.gd")
-const Paintings := preload("res://scripts/game/painting_catalog.gd")
-const Art := preload("res://scripts/game/canvas_art.gd")
+const Tiles := preload("res://scripts/game/tile_art.gd")
+const Rules := preload("res://scripts/core/rules.gd")
 
 const BG := UiTheme.BG_DEEP
 const INK := UiTheme.INK
@@ -35,16 +34,13 @@ var _buttons := {}   ## level index -> Button
 var rec_on := false  ## a playtest build that is recording (shows the REC mark)
 
 
-class PaintingCard extends Button:
+class BoardCard extends Button:
 	var level_title := ""
 	var meta_text := ""
 	var cleared := false
 	var locked := false
 	var is_extra := false
-	var painting_tex: Texture2D
-	var painting_crop := Rect2(0, 0, 1, 1)
-	var dab_colors: Array[Color] = []
-	var seed_id := 0
+	var board: Rules.Board  ## the level, drawn as a small floor of tiles
 
 	func _init() -> void:
 		custom_minimum_size = Vector2(186, 170)
@@ -59,101 +55,48 @@ class PaintingCard extends Button:
 			add_theme_color_override(ck, zero)
 
 	func _draw() -> void:
-		var frame_w := 156.0
-		var frame_h := 112.0
-		var fx := (size.x - frame_w) * 0.5
-		var fy := 14.0
-		var frame_rect := Rect2(fx, fy, frame_w, frame_h)
 		var hot := (is_hovered() or has_focus()) and not locked
-
-		# Hanging brass wires up to the chapter gallery rail
-		var wire_col := Color(0.84, 0.71, 0.46, 0.52 if hot else 0.28)
-		draw_line(Vector2(fx + 22.0, 0.0), Vector2(fx + 22.0, fy), wire_col, 1.0, true)
-		draw_line(Vector2(fx + frame_w - 22.0, 0.0), Vector2(fx + frame_w - 22.0, fy), wire_col, 1.0, true)
-
-		# Warm spotlight glow on hover or keyboard/pad focus
+		var area := Rect2((size.x - 156.0) * 0.5, 10.0, 156.0, 116.0)
+		if board == null:
+			return
+		var cell := floorf(minf((area.size.x - 12.0) / board.w, (area.size.y - 12.0) / board.h))
+		var span := Vector2(board.w, board.h) * cell
+		var origin := (area.position + (area.size - span) * 0.5).floor()
+		var fr := Rect2(origin - Vector2.ONE * 6.0, span + Vector2.ONE * 12.0)
 		if hot:
-			for i in 4:
-				draw_rect(frame_rect.grow(3.0 + float(i) * 3.5), Color(0.95, 0.80, 0.48, 0.07))
-
-		# Wall drop shadow beneath miniature frame
-		for i in 4:
-			var k := float(i)
-			draw_rect(Rect2(frame_rect.position + Vector2(0, 3.0 + k * 2.0), frame_rect.size).grow(k * 1.8), Color(0, 0, 0, 0.11))
-
-		# Carved mitered walnut miniature frame
-		var border := 8.0
-		var art_rect := frame_rect.grow(-border)
-		var o0 := frame_rect.position
-		var o1 := Vector2(frame_rect.end.x, frame_rect.position.y)
-		var o2 := frame_rect.end
-		var o3 := Vector2(frame_rect.position.x, frame_rect.end.y)
-		var i0 := art_rect.position
-		var i1 := Vector2(art_rect.end.x, art_rect.position.y)
-		var i2 := art_rect.end
-		var i3 := Vector2(art_rect.position.x, art_rect.end.y)
-		draw_colored_polygon(PackedVector2Array([o0, o1, i1, i0]), Color("#5b432e"))
-		draw_colored_polygon(PackedVector2Array([o0, i0, i3, o3]), Color("#493524"))
-		draw_colored_polygon(PackedVector2Array([o1, o2, i2, i1]), Color("#3c2b1d"))
-		draw_colored_polygon(PackedVector2Array([i3, i2, o2, o3]), Color("#2e2016"))
-		var seam := Color(0.08, 0.05, 0.03, 0.45)
-		draw_line(o0, i0, seam, 1.0, true)
-		draw_line(o1, i1, seam, 1.0, true)
-		draw_line(o2, i2, seam, 1.0, true)
-		draw_line(o3, i3, seam, 1.0, true)
-		var rim_col := UiTheme.GOLD_BRIGHT if hot else Color(GOLD.r, GOLD.g, GOLD.b, 0.65 if cleared else (0.16 if locked else 0.30))
-		draw_rect(frame_rect, Color(0.06, 0.04, 0.03, 0.72), false, 1.2)
-		draw_rect(art_rect.grow(1.5), rim_col, false, 1.2)
-
-		# Artwork inside the frame
-		if cleared:
-			if painting_tex != null:
-				var src := Paintings.source_rect(painting_tex.get_size(), art_rect.size, painting_crop)
-				draw_texture_rect_region(painting_tex, art_rect, src)
+			Tiles.fill(self, Tiles.rounded(fr.grow(4.0), 12.0), Color(Tiles.SHADOW, 0.18))
+		Tiles.fill(self, Tiles.rounded(Rect2(fr.position + Vector2(0, 3), fr.size), 10.0), Color(Tiles.SHADOW, 0.12))
+		Tiles.fill(self, Tiles.rounded(fr, 10.0), Tiles.GROUT.lerp(Tiles.BISQUE, 0.4) if locked else Tiles.GROUT)
+		for c in board.w * board.h:
+			var r := Rect2(origin + Vector2(c % board.w, c / board.w) * cell, Vector2.ONE * cell)
+			Tiles.draw_cell(self, r, Tiles.BISQUE)
+			if locked:
+				continue
+			if board.blocked[c]:
+				Tiles.draw_stone(self, r, false)
+				continue
+			var t := board.tile_at[c]
+			if t < 0 or (cleared and not Rules.is_original(board, t)):
+				continue
+			var h: int = board.init_hp[t]
+			var m: int = board.mix_color[t]
+			var lk: Dictionary
+			if h >= 2:
+				var under := Tiles.PIGMENTS[board.under_color[t]]
+				if board.under_color[t] == board.tile_color[t]:
+					under = under.darkened(0.3)
+				lk = Tiles.look(Tiles.PIGMENTS[board.tile_color[t]], under, null, 2)
 			else:
-				draw_rect(art_rect, Color("#9e8970"))
-				draw_circle(art_rect.get_center() - Vector2(0, 6), art_rect.size.y * 0.28, Color("#c7b296", 0.55))
-			# Subtle top/left inner frame shadow
-			draw_line(i0 + Vector2(0, 1.5), i1 + Vector2(0, 1.5), Color(0.05, 0.03, 0.02, 0.25), 3.0)
-			draw_line(i0 + Vector2(1.5, 0), i3 + Vector2(1.5, 0), Color(0.05, 0.03, 0.02, 0.25), 3.0)
-		elif locked:
-			draw_rect(art_rect, Color("#1e1c1a"))
-			draw_line(art_rect.position + Vector2(8, 8), art_rect.end - Vector2(8, 8), Color(1, 1, 1, 0.03), 1.0)
-			var lc := art_rect.get_center()
-			draw_arc(lc - Vector2(0, 4), 5.0, PI, TAU, 12, Color(GOLD.r, GOLD.g, GOLD.b, 0.45), 1.4, true)
-			draw_rect(Rect2(lc - Vector2(6.5, 3.0), Vector2(13, 10)), Color(GOLD.r, GOLD.g, GOLD.b, 0.35), false, 1.4)
-		else:
-			# Open painting waiting to be restored: the grey-umber overpaint + faint hint + mini oil dabs
-			draw_rect(art_rect, Color("#857a69"))
-			if painting_tex != null:
-				var src := Paintings.source_rect(painting_tex.get_size(), art_rect.size, painting_crop)
-				draw_texture_rect_region(painting_tex, art_rect, src, Color(1, 1, 1, 0.10))
-			var rng := Art.make_rng(seed_id)
-			var spots := [Vector2(0.28, 0.32), Vector2(0.72, 0.34), Vector2(0.36, 0.70), Vector2(0.68, 0.68)]
-			var count := mini(dab_colors.size(), spots.size())
-			for i in count:
-				var p := art_rect.position + Vector2(
-					(spots[i].x + (rng.randf() - 0.5) * 0.08) * art_rect.size.x,
-					(spots[i].y + (rng.randf() - 0.5) * 0.08) * art_rect.size.y
-				)
-				# a small flat knife dab, as on the board (no shine)
-				draw_set_transform(p, (rng.randf() - 0.5) * 0.3, Vector2.ONE)
-				draw_rect(Rect2(-5.5, -5.0, 11.0, 10.0), dab_colors[i])
-				draw_rect(Rect2(3.0, -5.0, 2.5, 10.0), Color(1, 1, 1, 0.08))
-				draw_set_transform_matrix(Transform2D.IDENTITY)
-
-		draw_rect(art_rect, Color(0, 0, 0, 0.48), false, 1.0)
-
-		# Museum wall plaque below the frame
+				lk = Tiles.look(Tiles.PIGMENTS[board.under_color[t]], Tiles.PIGMENTS[board.under_color[t]], Tiles.PIGMENTS[m] if m >= 0 else null, 1, Rules.is_original(board, t))
+			Tiles.draw_tile(self, r, lk)
 		var title_col := UiTheme.GOLD_BRIGHT if hot else (Color(MUTED.r, MUTED.g, MUTED.b, 0.52) if locked else INK)
-		draw_string(UiTheme.FONT_BOLD, Vector2(4.0, frame_rect.end.y + 20.0), level_title, HORIZONTAL_ALIGNMENT_CENTER, size.x - 8.0, 13, title_col)
+		draw_string(UiTheme.FONT_BOLD, Vector2(4.0, area.end.y + 22.0), level_title, HORIZONTAL_ALIGNMENT_CENTER, size.x - 8.0, 13, title_col)
 		if cleared:
-			var sub_col := UiTheme.GOLD_BRIGHT if hot else GOLD
-			draw_string(FONT_REG, Vector2(4.0, frame_rect.end.y + 36.0), "◆ " + meta_text, HORIZONTAL_ALIGNMENT_CENTER, size.x - 8.0, 11, sub_col)
+			draw_string(FONT_REG, Vector2(4.0, area.end.y + 38.0), "✓ " + meta_text, HORIZONTAL_ALIGNMENT_CENTER, size.x - 8.0, 11, MUTED)
 		elif locked:
-			draw_string(FONT_REG, Vector2(4.0, frame_rect.end.y + 36.0), meta_text, HORIZONTAL_ALIGNMENT_CENTER, size.x - 8.0, 11, Color(MUTED.r, MUTED.g, MUTED.b, 0.45))
+			draw_string(FONT_REG, Vector2(4.0, area.end.y + 38.0), meta_text, HORIZONTAL_ALIGNMENT_CENTER, size.x - 8.0, 11, Color(MUTED.r, MUTED.g, MUTED.b, 0.45))
 		elif is_extra:
-			draw_string(FONT_REG, Vector2(4.0, frame_rect.end.y + 36.0), "Extra", HORIZONTAL_ALIGNMENT_CENTER, size.x - 8.0, 11, Color(GOLD.r, GOLD.g, GOLD.b, 0.72))
+			draw_string(FONT_REG, Vector2(4.0, area.end.y + 38.0), "Extra", HORIZONTAL_ALIGNMENT_CENTER, size.x - 8.0, 11, MUTED)
 
 
 func setup(level_data: LevelData, save_data) -> void:
@@ -223,24 +166,8 @@ func _first_open_button() -> Button:
 	return _buttons.get(0)
 
 
-static func _sample_dab_colors(def: Dictionary) -> Array[Color]:
-	var out: Array[Color] = []
-	var seen := {}
-	for row in def.get("rows", []):
-		for idx in String(row).length():
-			var code := String(row).unicode_at(idx) - 65
-			if code >= 0 and code < Art.PIGMENTS.size() and not seen.has(code):
-				seen[code] = true
-				out.append(Art.PIGMENTS[code])
-				if out.size() >= 4:
-					return out
-	if out.is_empty():
-		out.append(Art.PIGMENTS[0])
-	return out
-
-
 func _level_button(i: int, def: Dictionary) -> Button:
-	var b := PaintingCard.new()
+	var b := BoardCard.new()
 	var locked := data.is_locked(def, save)
 	var is_extra: bool = def.get("extra", false)
 	var title := Strings.field(def, "name")
@@ -263,12 +190,7 @@ func _level_button(i: int, def: Dictionary) -> Button:
 	b.cleared = cleared
 	b.locked = locked
 	b.is_extra = is_extra
-	b.seed_id = hash(def.id)
-	b.dab_colors = _sample_dab_colors(def)
-	var p_entry := Paintings.get_entry(def.id)
-	if not p_entry.is_empty():
-		b.painting_tex = Paintings.load_texture(def.id)
-		b.painting_crop = p_entry.crop
+	b.board = Rules.parse_level(def)
 	b.disabled = locked
 	b.pressed.connect(func(): level_chosen.emit(i))
 	_buttons[i] = b
@@ -301,7 +223,7 @@ func _build() -> void:
 	var titles := VBoxContainer.new()
 	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(titles)
-	var main_title := _label(38, INK, "THE OVERPAINTED")
+	var main_title := _label(38, INK, "CROSS TILES") # working title (2026-12-07)
 	main_title.add_theme_font_override("font", UiTheme.FONT_BOLD)
 	titles.add_child(main_title)
 	_title_sub = _label(16, GOLD)

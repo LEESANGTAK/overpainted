@@ -1,6 +1,8 @@
 extends Control
-## Antique brass restorer's tool tray beside the canvas: holds masking tape and
-## the porcelain palette dish. Supports click-to-arm and drag-and-drop (mouse & touch).
+## The tool tray beside the board: stones to set down (the tape rule) and blank tiles (the palette).
+## Supports click-to-arm and drag-and-drop (mouse & touch).
+
+const Tiles := preload("res://scripts/game/tile_art.gd")
 
 signal tool_toggled(kind: String)
 signal drag_started(kind: String, global_pos: Vector2, is_touch: bool)
@@ -15,7 +17,6 @@ var armed := ""
 var dragging := ""
 var interactive := true
 
-var _tape_tex: Texture2D
 var _slots: Array[Dictionary] = []
 var _hover_idx := -1
 var _down_idx := -1
@@ -28,7 +29,6 @@ var _is_dragging := false
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	_tape_tex = load("res://assets/textures/tape_strip_albedo.png")
 	resized.connect(_rebuild_slots)
 
 
@@ -204,18 +204,10 @@ func _draw() -> void:
 		return
 
 	var full := Rect2(Vector2.ZERO, size)
-	# Drop shadow onto twilight wall + antique brass outer rim
-	draw_style_box(_round_style(Color("#5a4a2d"), Color("#9e8455"), 2, 10, 14), full)
-	# Outer dark rim hairline
-	draw_style_box(_round_style(Color(0, 0, 0, 0), Color(0.08, 0.06, 0.03, 0.72), 1, 10), full)
-
-	# Recessed bronze-walnut bed
-	var bed := full.grow(-6.0)
-	draw_style_box(_round_style(Color("#473b25"), Color("#2c2315"), 2, 7), bed)
-	# Top highlight bevel inside brass rim
-	draw_line(bed.position + Vector2(6, 1), Vector2(bed.end.x - 6, bed.position.y + 1), Color(0.88, 0.74, 0.48, 0.22), 1.0, true)
-	# Subtle bottom recess shadow
-	draw_line(Vector2(bed.position.x + 6, bed.end.y - 1), bed.end - Vector2(6, 1), Color(0, 0, 0, 0.35), 1.0, true)
+	# the tray: a strip of the same grout and floor as the board
+	Tiles.fill(self, Tiles.rounded(Rect2(full.position + Vector2(0, 4), full.size), 12.0), Color(Tiles.SHADOW, 0.12))
+	Tiles.fill(self, Tiles.rounded(full, 12.0), Tiles.GROUT)
+	Tiles.fill(self, Tiles.rounded(full.grow(-6.0), 8.0), Tiles.BISQUE)
 
 	for i in _slots.size():
 		var sl: Dictionary = _slots[i]
@@ -230,10 +222,10 @@ func _draw() -> void:
 
 		if is_armed:
 			for k in 4:
-				draw_circle(c, span * (0.46 - float(k) * 0.06), Color(0.95, 0.80, 0.48, 0.09))
-			draw_arc(c, span * 0.43, 0, TAU, 36, Color(0.92, 0.78, 0.48, 0.72), 1.6, true)
+				draw_circle(c, span * (0.46 - float(k) * 0.06), Color(0.24, 0.16, 0.12, 0.06))
+			draw_arc(c, span * 0.43, 0, TAU, 36, Color(0.24, 0.16, 0.12, 0.6), 1.6, true)
 		elif is_hover:
-			draw_circle(c, span * 0.42, Color(0.96, 0.86, 0.62, 0.09))
+			draw_circle(c, span * 0.42, Color(1, 1, 1, 0.45))
 
 		var alpha := 0.16 if (is_used or is_lifted) else 1.0
 		var scale_mul := 1.08 if is_armed else (1.03 if is_hover else 1.0)
@@ -244,31 +236,14 @@ func _draw() -> void:
 			_draw_palette_dish(c, span * 0.36 * scale_mul, alpha, not is_used and not is_lifted)
 
 
-func _draw_tape_piece(center: Vector2, len_px: float, alpha: float, cast_shadow: bool) -> void:
-	var w_px := len_px * 0.27
-	for rot in [PI * 0.25, -PI * 0.25]:
-		if cast_shadow:
-			draw_set_transform(center + Vector2(0, 3.0), rot, Vector2.ONE)
-			draw_rect(Rect2(-len_px * 0.46, -w_px * 0.42, len_px * 0.92, w_px * 0.84), Color(0.05, 0.03, 0.02, 0.28))
-		draw_set_transform(center, rot, Vector2.ONE)
-		if _tape_tex != null:
-			draw_texture_rect(_tape_tex, Rect2(-len_px * 0.5, -w_px * 0.5, len_px, w_px), false, Color(0.95, 0.90, 0.78, alpha))
-		else:
-			draw_rect(Rect2(-len_px * 0.5, -w_px * 0.4, len_px, w_px * 0.8), Color(0.95, 0.90, 0.78, alpha))
-	draw_set_transform_matrix(Transform2D.IDENTITY)
+## A stone the player can set down (the tape rule: it blocks the light).
+func _draw_tape_piece(center: Vector2, len_px: float, alpha: float, _cast_shadow: bool) -> void:
+	var side := len_px * 0.8
+	Tiles.draw_stone(self, Rect2(center - Vector2.ONE * side * 0.5, Vector2.ONE * side), true, alpha)
 
 
-func _draw_palette_dish(center: Vector2, rad: float, alpha: float, cast_shadow: bool) -> void:
-	if cast_shadow:
-		for i in 3:
-			draw_circle(center + Vector2(0, 3.5 + float(i) * 1.2), rad * (1.04 - float(i) * 0.05), Color(0.04, 0.03, 0.02, 0.14))
-	# Outer porcelain rim
-	draw_circle(center, rad, Color(0.88, 0.85, 0.79, alpha))
-	# Rim top-left bevel light
-	draw_arc(center, rad * 0.96, PI * 0.85, PI * 1.85, 24, Color(0.99, 0.98, 0.95, 0.75 * alpha), 1.8, true)
-	# Recessed porcelain well
-	draw_circle(center, rad * 0.74, Color(0.76, 0.73, 0.67, alpha))
-	draw_circle(center + Vector2(rad * 0.05, rad * 0.05), rad * 0.68, Color(0.93, 0.91, 0.86, alpha))
-	# Inner bowl rim shadow & glossy specular highlight
-	draw_arc(center, rad * 0.74, PI * 0.9, PI * 1.9, 24, Color(0.45, 0.42, 0.37, 0.45 * alpha), 1.4, true)
-	draw_arc(center, rad * 0.56, PI * 1.05, PI * 1.55, 16, Color(1.0, 1.0, 1.0, 0.72 * alpha), 2.2, true)
+## A blank white tile: the palette sets a new tile down, glazed from the two colours it takes.
+func _draw_palette_dish(center: Vector2, rad: float, alpha: float, _cast_shadow: bool) -> void:
+	var side := rad * 2.2
+	var lk := Tiles.look(Color("#f4efe6"), Color("#f4efe6"), null, 1)
+	Tiles.draw_tile(self, Rect2(center - Vector2.ONE * side * 0.5, Vector2.ONE * side), lk, 0.0, 1.0, alpha)

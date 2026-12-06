@@ -1,16 +1,16 @@
 extends RefCounted
-## UI theme for The Overpainted: dark plaster, warm parchment ink, and quiet bone-coloured lines
-## (2026-12-05 art pass: the antique gold read as stock "premium" decoration; names kept as GOLD*).
+## UI theme: warm brown ink on the bisque page of the ceramic tiles (2026-12-07; the paint theme's dark
+## plaster is kept at tag overpainted-final). Names kept from then: GOLD* are the quiet lines and accents.
 
-const BG_DEEP := Color("#141311")
-const BG_MID := Color("#1d1b19")
-const INK := Color("#f2e8d2")
-const INK_DIM := Color("#9c9383")
-const GOLD := Color("#a99d88")
-const GOLD_BRIGHT := Color("#e6dcc8")
-const GOLD_DIM := Color("#6b6355")
-const BAD := Color("#d98870")
-const CARD_BG := Color("#1f1d1a")
+const BG_DEEP := Color("#d9cfc0")
+const BG_MID := Color("#efe8dd")
+const INK := Color("#3b3330")
+const INK_DIM := Color("#7c7066")
+const GOLD := Color("#9a8b7b")
+const GOLD_BRIGHT := Color("#1f1916")
+const GOLD_DIM := Color("#c4b8a8")
+const BAD := Color("#b0472e")
+const CARD_BG := Color("#f6f1e8")
 
 const FONT_BOLD := preload("res://fonts/ui_bold.tres")
 
@@ -51,11 +51,11 @@ static func _box(bg: Color, border: Color, bw := 1, radius := 3, pad_x := 14, pa
 static func build() -> Theme:
 	var t := Theme.new()
 
-	var btn_normal := _box(Color("#1d1b18"), Color(GOLD.r, GOLD.g, GOLD.b, 0.35), 1, 3)
-	var btn_hover := _box(Color("#272420"), Color(GOLD.r, GOLD.g, GOLD.b, 0.68), 1, 3)
-	var btn_pressed := _box(Color("#171613"), Color(GOLD_BRIGHT.r, GOLD_BRIGHT.g, GOLD_BRIGHT.b, 0.8), 1, 3)
-	var btn_focus := _box(Color("#25221e"), GOLD_BRIGHT, 1, 3)
-	var btn_disabled := _box(Color("#171513"), Color(GOLD.r, GOLD.g, GOLD.b, 0.14), 1, 3)
+	var btn_normal := _box(Color("#f4efe6"), Color(GOLD.r, GOLD.g, GOLD.b, 0.35), 1, 3)
+	var btn_hover := _box(Color("#fbf8f2"), Color(GOLD.r, GOLD.g, GOLD.b, 0.68), 1, 3)
+	var btn_pressed := _box(Color("#e6ddd0"), Color(GOLD_BRIGHT.r, GOLD_BRIGHT.g, GOLD_BRIGHT.b, 0.8), 1, 3)
+	var btn_focus := _box(Color("#fbf8f2"), GOLD_BRIGHT, 1, 3)
+	var btn_disabled := _box(Color("#ebe4d8"), Color(GOLD.r, GOLD.g, GOLD.b, 0.14), 1, 3)
 
 	for kind in ["Button", "OptionButton"]:
 		t.set_stylebox("normal", kind, btn_normal)
@@ -86,8 +86,8 @@ static func build() -> Theme:
 	t.set_color("font_focus_color", "CheckButton", GOLD_BRIGHT)
 
 	# LineEdit: recessed dark inset with gold focus
-	t.set_stylebox("normal", "LineEdit", _box(Color("#151311"), Color(GOLD.r, GOLD.g, GOLD.b, 0.35), 1, 3, 12, 8))
-	t.set_stylebox("focus", "LineEdit", _box(Color("#181613"), GOLD_BRIGHT, 1, 3, 12, 8))
+	t.set_stylebox("normal", "LineEdit", _box(Color("#fbf8f2"), Color(GOLD.r, GOLD.g, GOLD.b, 0.35), 1, 3, 12, 8))
+	t.set_stylebox("focus", "LineEdit", _box(Color("#ffffff"), GOLD_BRIGHT, 1, 3, 12, 8))
 	t.set_color("font_color", "LineEdit", INK)
 	t.set_color("font_placeholder_color", "LineEdit", Color(INK_DIM.r, INK_DIM.g, INK_DIM.b, 0.6))
 	t.set_color("caret_color", "LineEdit", GOLD_BRIGHT)
@@ -110,7 +110,7 @@ static func build() -> Theme:
 
 	# Tooltips
 	var tip_panel := _box(CARD_BG, Color(GOLD.r, GOLD.g, GOLD.b, 0.65), 1, 4, 12, 8)
-	tip_panel.shadow_color = Color(0, 0, 0, 0.45)
+	tip_panel.shadow_color = Color(0.24, 0.16, 0.12, 0.2)
 	tip_panel.shadow_size = 8
 	t.set_stylebox("panel", "TooltipPanel", tip_panel)
 	t.set_color("font_color", "TooltipLabel", INK)
@@ -142,7 +142,7 @@ static func style_card(p: PanelContainer, pad := 30) -> void:
 	s.set_border_width_all(1)
 	s.set_corner_radius_all(4)
 	s.set_content_margin_all(pad)
-	s.shadow_color = Color(0, 0, 0, 0.55)
+	s.shadow_color = Color(0.24, 0.16, 0.12, 0.22)
 	s.shadow_size = 18
 	s.shadow_offset = Vector2(0, 8)
 	p.add_theme_stylebox_override("panel", s)

@@ -738,7 +738,7 @@ func _build() -> void:
 	_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_overlay)
 	var shade := ColorRect.new()
-	shade.color = Color(0.04, 0.05, 0.08, 0.45) # the restored painting stays visible behind the card
+	shade.color = Color(0.94, 0.91, 0.86, 0.55) # the cleared floor stays visible behind the card
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_overlay.add_child(shade)
 	var center := CenterContainer.new()
