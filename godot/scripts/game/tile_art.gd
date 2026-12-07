@@ -40,6 +40,15 @@ static func fill(ci: CanvasItem, pts: PackedVector2Array, col: Color) -> void:
 	ci.draw_polyline(closed, col, 1.0, true) # a soft edge
 
 
+## A polygon filled with a diagonal gradient from `a` (top left) to `b` (bottom right) over `r`.
+static func gradient(ci: CanvasItem, pts: PackedVector2Array, r: Rect2, a: Color, b: Color) -> void:
+	var cols := PackedColorArray()
+	for p in pts:
+		var t := clampf((p.x - r.position.x) / r.size.x * 0.35 + (p.y - r.position.y) / r.size.y * 0.65, 0.0, 1.0)
+		cols.append(a.lerp(b, t))
+	ci.draw_polygon(pts, cols)
+
+
 ## The look of one tile: {top, under, mix (Color, alpha 0 if none), layers, orig}.
 static func look(top: Color, under: Color, mix: Variant, layers: int, orig := false) -> Dictionary:
 	return {"top": top, "under": under, "mix": mix, "layers": layers, "orig": orig}

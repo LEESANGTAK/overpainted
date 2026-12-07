@@ -93,6 +93,38 @@ func _run() -> void:
 	var first_button: Button = game.select._buttons[0]
 	_check(first_button.text.contains(Strings.t("cleared")), "the list does not mark it restored: %s" % first_button.text)
 
+	# the wall of sample boards: the wheel over a tile moves it sideways, and the D-pad crosses from one
+	# chapter's board to the next
+	var sel: Control = game.select
+	var scroll: ScrollContainer = sel._scroll
+	await _frames(3)
+	var before := scroll.scroll_horizontal
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	wheel.pressed = true
+	wheel.position = root.get_final_transform() * (first_button.get_global_rect().get_center())
+	wheel.global_position = wheel.position
+	Input.parse_input_event(wheel)
+	Input.flush_buffered_events()
+	await _frames()
+	_check(scroll.scroll_horizontal > before, "the wheel over a tile did not move the wall sideways (%d)" % scroll.scroll_horizontal)
+	scroll.scroll_horizontal = 0
+	var ch0: Dictionary = game.data.chapters[0]
+	var last_of_row := -1
+	for i in game.data.levels.size():
+		if game.data.levels[i].chapter == ch0.id and sel._buttons[i].get_index() == sel._buttons[i].get_parent().columns - 1:
+			last_of_row = i # the last tile of the first row
+	sel._buttons[last_of_row].grab_focus()
+	await _frames()
+	await _button(JOY_BUTTON_DPAD_RIGHT)
+	var owner: Control = root.gui_get_focus_owner()
+	var landed = sel._buttons.find_key(owner)
+	_check(landed != null and game.data.levels[landed].chapter == game.data.chapters[1].id,
+		"the D-pad did not cross to the next chapter's board (%s)" % str(landed))
+	_check(scroll.scroll_horizontal > 0 or owner.get_global_rect().end.x <= scroll.get_global_rect().end.x, "the wall did not follow the focus")
+	sel.refresh(0)
+	await _frames()
+
 	# an extra is locked until its parent is restored, and the parent's card offers it
 	var data: LevelData = game.data
 	var extra_i := -1
