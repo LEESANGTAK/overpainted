@@ -20,6 +20,11 @@ const MUTED := UiTheme.INK_DIM
 const GOLD := UiTheme.GOLD
 const FONT_REG := preload("res://fonts/ui_regular.tres")
 const WHEEL_STEP := 90.0   ## pixels the wall moves per wheel notch
+## Drag the wall anywhere with the mouse or a finger, as on a phone (designer, 2026-12-07: the thin scroll
+## bar was awkward), and it glides on after a flick.
+const DRAG_START := 10.0   ## pixels the pointer moves before a press becomes a drag (less is a tap)
+const FRICTION := 4.0      ## how fast a flick slows down (per second, exponential)
+const FLING_MIN := 30.0    ## pixels per second below which the glide stops
 
 var data: LevelData
 var save
@@ -32,6 +37,13 @@ var _keys: Label
 var _back: Button
 var _buttons := {}   ## level index -> Button
 var rec_on := false  ## a playtest build that is recording (shows the REC mark)
+
+var _press := false           ## the left button / a finger is down on the wall
+var _dragging := false        ## ...and has moved far enough to be a drag
+var _press_at := Vector2.ZERO
+var _pos := Vector2.ZERO      ## the scroll position as floats (the container keeps whole pixels)
+var _vel := Vector2.ZERO      ## pixels per second the wall is moving
+var _last_move_ms := 0
 
 
 ## One chapter: a plywood board with screws in its corners and a brass plate with the name and count.
@@ -240,7 +252,13 @@ func refresh(focus_index := -1) -> void:
 		return # (not on screen: nothing to focus)
 	var target: Button = _buttons.get(focus_index, _first_open_button())
 	if target:
-		target.grab_focus.call_deferred()
+		_focus_later.call_deferred(target)
+
+
+## Focus a tile once the frame settles, unless a newer refresh has taken it off the wall meanwhile.
+func _focus_later(b: Button) -> void:
+	if is_instance_valid(b) and b.is_inside_tree():
+		b.grab_focus()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -249,6 +267,71 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action("menu") or event.is_action("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		back_requested.emit()
+
+
+## Press and drag anywhere on the wall to slide it; a tap still opens a level. Read in _input, before the
+## tiles (buttons) see the events, so a drag that starts on a tile moves the wall instead of opening it.
+func _input(event: InputEvent) -> void:
+	if not is_visible_in_tree() or _scroll == null:
+		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			if _scroll.get_global_rect().has_point(event.position):
+				_press = true
+				_dragging = false
+				_press_at = event.position
+				_vel = Vector2.ZERO
+				_pos = Vector2(_scroll.scroll_horizontal, _scroll.scroll_vertical)
+		elif _press:
+			_press = false
+			if _dragging:
+				_dragging = false # (the release still reaches the tile, which forgot its press: no level opens)
+				if Time.get_ticks_msec() - _last_move_ms > 80:
+					_vel = Vector2.ZERO # held still before letting go: no glide
+	elif event is InputEventMouseMotion and _press:
+		if not _dragging and event.position.distance_to(_press_at) >= DRAG_START:
+			_dragging = true
+			_cancel_tile_press()
+		if _dragging:
+			_slide(-event.relative)
+			var now := Time.get_ticks_msec()
+			var dt := maxf(0.004, (now - _last_move_ms) / 1000.0)
+			_vel = _vel.lerp(-event.relative / dt, 0.4) if now - _last_move_ms < 100 else -event.relative / dt
+			_last_move_ms = now
+			get_viewport().set_input_as_handled()
+
+
+func _process(delta: float) -> void:
+	if _press or _vel.length() < FLING_MIN:
+		return
+	_slide(_vel * delta)
+	_vel *= exp(-FRICTION * delta)
+	if _vel.length() < FLING_MIN:
+		_vel = Vector2.ZERO
+
+
+func _slide(by: Vector2) -> void:
+	var h := _scroll.get_h_scroll_bar()
+	var v := _scroll.get_v_scroll_bar()
+	_pos.x = clampf(_pos.x + by.x, 0.0, maxf(0.0, h.max_value - h.page))
+	_pos.y = clampf(_pos.y + by.y, 0.0, maxf(0.0, v.max_value - v.page))
+	_scroll.scroll_horizontal = roundi(_pos.x)
+	_scroll.scroll_vertical = roundi(_pos.y)
+	if (by.x != 0.0 and (_pos.x <= 0.0 or _pos.x >= h.max_value - h.page)):
+		_vel.x = 0.0 # at an end of the wall
+	if (by.y != 0.0 and (_pos.y <= 0.0 or _pos.y >= v.max_value - v.page)):
+		_vel.y = 0.0
+
+
+## The tile under the press must not open when the finger lifts after a drag: a disabled button forgets
+## the press it was holding.
+func _cancel_tile_press() -> void:
+	for b: Button in _buttons.values():
+		if b.is_pressed() or b.is_hovered():
+			var was := b.disabled
+			b.disabled = true
+			b.disabled = was
+			b.queue_redraw()
 
 
 ## The wheel moves the wall sideways (the boards run left to right).
@@ -260,6 +343,7 @@ func _on_scroll_input(event: InputEvent) -> void:
 		elif event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_LEFT:
 			step = -WHEEL_STEP
 		if step != 0.0:
+			_vel = Vector2.ZERO
 			_scroll.scroll_horizontal += int(step * (event.factor if event.factor > 0.0 else 1.0))
 			_scroll.accept_event()
 

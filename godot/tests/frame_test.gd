@@ -47,6 +47,29 @@ func _button(index: int) -> void:
 	await _frames()
 
 
+func _mouse_button(at: Vector2, down: bool) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = down
+	e.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+	e.position = root.get_final_transform() * at
+	e.global_position = e.position
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+	await _frames(1)
+
+
+func _mouse_motion(at: Vector2, rel: Vector2) -> void:
+	var e := InputEventMouseMotion.new()
+	e.button_mask = MOUSE_BUTTON_MASK_LEFT
+	e.position = root.get_final_transform() * at
+	e.global_position = e.position
+	e.relative = rel * root.get_final_transform().get_scale()
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+	await _frames(1)
+
+
 func _start_game() -> void:
 	if game:
 		game.queue_free()
@@ -122,6 +145,34 @@ func _run() -> void:
 	_check(landed != null and game.data.levels[landed].chapter == game.data.chapters[1].id,
 		"the D-pad did not cross to the next chapter's board (%s)" % str(landed))
 	_check(scroll.scroll_horizontal > 0 or owner.get_global_rect().end.x <= scroll.get_global_rect().end.x, "the wall did not follow the focus")
+	# drag anywhere: a press on a tile that moves slides the wall and opens nothing; a flick glides on;
+	# a tap still opens the level
+	sel.refresh(0)
+	await _frames(3)
+	scroll.scroll_horizontal = 0
+	var tile: Button = sel._buttons[1]
+	var at := tile.get_global_rect().get_center()
+	await _mouse_button(at, true)
+	for k in 6:
+		await _mouse_motion(at - Vector2(40.0 * (k + 1), 0), Vector2(-40, 0))
+	var dragged := scroll.scroll_horizontal
+	_check(dragged >= 200, "dragging the wall did not slide it (%d)" % dragged)
+	await _mouse_button(at - Vector2(240, 0), false)
+	await _frames(10)
+	_check(not play.visible, "the tile under a drag opened its level")
+	_check(scroll.scroll_horizontal > dragged, "a flick did not glide on (%d after %d)" % [scroll.scroll_horizontal, dragged])
+	await create_timer(1.5).timeout
+	var resting := scroll.scroll_horizontal
+	await _frames(5)
+	_check(scroll.scroll_horizontal == resting, "the glide never stopped")
+	scroll.scroll_horizontal = 0
+	await _frames(3)
+	at = sel._buttons[0].get_global_rect().get_center()
+	await _mouse_button(at, true)
+	await _mouse_button(at, false)
+	await _frames()
+	_check(play.visible and play.index == 0, "a tap on a tile did not open its level")
+	game.show_list()
 	sel.refresh(0)
 	await _frames()
 
