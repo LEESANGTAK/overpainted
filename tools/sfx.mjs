@@ -83,6 +83,22 @@ export const SOUNDS = {
       `A small happy puzzle-solved sound: a light run of glazed ceramic tiles clinking upward in pitch like a tiny xylophone, then one clear bright chime that rings and fades. Warm and cozy, not loud. No voice.`,
     ],
   },
+  load: {
+    seconds: 0.5, ko: '떨어진 타일이 트럭 짐칸에 담김 (나무 짐칸 + 타일)',
+    text: [
+      `Close-up foley: a small glazed ceramic tile dropped into the wooden bed of a toy truck, a light hollow wooden knock with a tiny ceramic clink. ${QUIET}`,
+      `Close-up foley: a ceramic tile lands on a small pile of other ceramic tiles in a wooden crate, a short bright clatter that settles at once. ${QUIET}`,
+      `Close-up foley: a little porcelain tile tossed into a wooden toy cart, one soft "tok" on the wood and a small rattle. Gentle and satisfying. ${QUIET}`,
+    ],
+  },
+  truck: {
+    seconds: 2.0, ko: '판을 비우면 덤프트럭이 타일을 싣고 떠남 (부르릉~)',
+    text: [
+      `A small cartoonish dump truck starts and drives away: a short engine turnover, a brief chugging idle, then a friendly "vroom" as it pulls off and fades into the distance. Cozy and playful, not loud or aggressive. No horn, no music, no voice.`,
+      `A little vintage pickup truck engine putt-putting at idle, then revving up warmly and pulling away, the sound moving off and fading out, with a faint rattle of small ceramic tiles in the back. Gentle, cozy. No horn, no music, no voice.`,
+      `A toy-sized truck motor goes "brrrum", a quick playful rev with a soft rumble, then drives off and fades away. Light, cute, for a cozy puzzle game. No horn, no music, no voice.`,
+    ],
+  },
 };
 
 const CREDITS_PER_SECOND = 40;

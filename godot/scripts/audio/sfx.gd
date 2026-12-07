@@ -8,6 +8,8 @@ extends Node
 ##   ruin      a tile that must stay was broken
 ##   miss      a strike with no match: the tiles the light reached rock in place
 ##   clear     the board is cleared (the level is won)
+##   load      a collected tile lands in the truck's bed (silent until a recorded one is picked)
+##   truck     the truck drives off with the load (silent until a recorded one is picked)
 ##   undo      undo (a scrape played backwards)
 ##   restart   restart (a soft swell)
 ##   tick      a painting opened from the list
@@ -116,6 +118,8 @@ func _build_all() -> void:
 	_streams.tape_on = _wav(_crackle(0.14, 0.5, 4000.0))
 	_streams.tape_off = _wav(_crackle(0.30, 0.7, 6000.0))
 	_streams.miss = _wav(_sum([_thock(0.07, D3, 0.4), _mix_at(PackedFloat32Array(), _thock(0.07, D3 * 0.9, 0.3), int(0.09 * RATE))]))
+	_streams.load = _wav(PackedFloat32Array([0.0])) # no stand-in either
+	_streams.truck = _wav(PackedFloat32Array([0.0])) # no stand-in: the truck is silent until one is picked
 	_streams.clear = _wav(_sum([_tone(0.5, D6 * 0.5, 0.25, 0.02), _mix_at(PackedFloat32Array(), _tone(0.5, D6 * 0.63, 0.25, 0.02), int(0.1 * RATE)),
 		_mix_at(PackedFloat32Array(), _tone(0.9, D6 * 0.75, 0.3, 0.02), int(0.2 * RATE))]))
 	_streams.palette = _wav(_sum([_thock(0.09, 300.0, 0.45), _scrape(0.08, 2200.0, 800.0, 0.4)]))
