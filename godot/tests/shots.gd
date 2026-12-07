@@ -1,6 +1,6 @@
 extends SceneTree
 ## Screenshots of levels (or the gallery list) for visual inspection.
-##   godot --path godot --script res://tests/shots.gd -- out=<folder> [list] <level id> ...
+##   godot --path godot --script res://tests/shots.gd -- out=<folder> [menu] [options] [list] <level id> ...
 
 const SaveData := preload("res://scripts/game/save_data.gd")
 
@@ -24,6 +24,15 @@ func _run() -> void:
 	var play: Control = game.play
 	await process_frame
 	for item in items:
+		if item == "menu" or item == "options":
+			game.show_menu()
+			if item == "options":
+				game.menu.open_options()
+			for f in 3:
+				await process_frame
+			root.get_texture().get_image().save_png(out.path_join(item + ".png"))
+			game.menu.close_options()
+			continue
 		if item == "list":
 			game.save.record("p-01", 2)
 			game.save.record("p-02", 4)

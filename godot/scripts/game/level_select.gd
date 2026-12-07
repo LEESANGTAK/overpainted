@@ -3,7 +3,7 @@ extends Control
 ## cleared), with mouse, keyboard, and gamepad focus navigation.
 
 signal level_chosen(index: int)
-signal settings_changed
+signal back_requested   ## to the title menu (the ◀ button, Esc / Menu)
 
 const Strings := preload("res://scripts/ui/strings.gd")
 const LevelData := preload("res://scripts/game/level_data.gd")
@@ -27,9 +27,7 @@ var _scroll: ScrollContainer
 var _title_sub: Label
 var _rec: Label
 var _keys: Label
-var _lang: Button
-var _sight: CheckButton
-var _sound: CheckButton
+var _back: Button
 var _buttons := {}   ## level index -> Button
 var rec_on := false  ## a playtest build that is recording (shows the REC mark)
 
@@ -114,11 +112,7 @@ func refresh(focus_index := -1) -> void:
 	_rec.visible = save.tester != "" and rec_on
 	_rec.text = "%s · %s" % [Strings.t("rec"), save.tester]
 	_keys.text = Strings.t("select_keys")
-	_lang.text = Strings.t("lang_button")
-	_sight.text = Strings.t("sight")
-	_sound.text = Strings.t("sound")
-	_sight.set_pressed_no_signal(save.sight)
-	_sound.set_pressed_no_signal(save.sound)
+	_back.tooltip_text = Strings.t("to_menu")
 	for ch in data.chapters:
 		var mains := data.mains_of(ch)
 		var done := mains.filter(func(d): return save.cleared(d.id)).size()
@@ -151,10 +145,18 @@ func refresh(focus_index := -1) -> void:
 		gap.custom_minimum_size.y = 14
 		_list.add_child(gap)
 	if focus_index == -2:
-		return # (a settings change: focus stays on the setting)
+		return # (not on screen: nothing to focus)
 	var target: Button = _buttons.get(focus_index, _first_open_button())
 	if target:
 		target.grab_focus.call_deferred()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not is_visible_in_tree() or not event.is_pressed() or event.is_echo():
+		return
+	if event.is_action("menu") or event.is_action("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		back_requested.emit()
 
 
 func _first_open_button() -> Button:
@@ -213,9 +215,17 @@ func _build() -> void:
 	col.add_theme_constant_override("separation", 14)
 	margin.add_child(col)
 
-	var header := HFlowContainer.new() # the settings drop under the title on a narrow screen
-	header.add_theme_constant_override("v_separation", 8)
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 14)
 	col.add_child(header)
+	_back = Button.new()
+	_back.text = "◀"
+	_back.focus_mode = Control.FOCUS_NONE
+	_back.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_back.add_theme_font_size_override("font_size", 15)
+	UiTheme.style_ghost(_back)
+	_back.pressed.connect(func(): back_requested.emit())
+	header.add_child(_back)
 	var titles := VBoxContainer.new()
 	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(titles)
@@ -227,26 +237,6 @@ func _build() -> void:
 	_rec = _label(14, UiTheme.BAD)
 	_rec.visible = false
 	titles.add_child(_rec)
-	var settings := HBoxContainer.new()
-	settings.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	settings.add_theme_constant_override("separation", 10)
-	header.add_child(settings)
-	_lang = Button.new()
-	_lang.pressed.connect(func():
-		Strings.lang = "en" if Strings.lang == "ko" else "ko"
-		save.lang = Strings.lang
-		settings_changed.emit())
-	_sight = CheckButton.new()
-	_sight.toggled.connect(func(on):
-		save.sight = on
-		settings_changed.emit())
-	_sound = CheckButton.new()
-	_sound.toggled.connect(func(on):
-		save.sound = on
-		settings_changed.emit())
-	for c in [_lang, _sight, _sound]:
-		c.add_theme_font_size_override("font_size", 15)
-		settings.add_child(c)
 
 	var header_rule := ColorRect.new()
 	header_rule.custom_minimum_size.y = 1

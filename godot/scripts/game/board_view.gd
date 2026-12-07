@@ -21,8 +21,10 @@ const ToolTray := preload("res://scripts/game/tool_tray.gd")
 const PIGMENTS := Tiles.PIGMENTS
 const MAX_CELL := 104.0
 const PAD := 0.22        ## grout around the cells, in cells
-const DRY_IN := 7.0      ## seconds for the glaze to dull once the room turns
-const DRY_OUT := 3.0     ## and to come back
+const DRY_IN := 0.25     ## seconds for the glaze to dull once the board is stuck (was 7 s; designer
+						 ## 2026-12-07: a slow turn did not fit a light, quick game: say it at once)
+const DRY_OUT := 0.25    ## and to come back
+const JOLT := 0.32       ## every tile on a stuck board gives one shake this long
 ## Times in seconds for a lone strike. Strikes made in quick succession speed up (CHAIN_*), so a player
 ## who has the order in mind is not held back (playtest, 2026-12-05).
 const SPEED := 13.0      ## cells per second the light runs along the grout
@@ -68,6 +70,7 @@ var _drag_cell := -1
 # what is playing (times in seconds, _now())
 var _lift := {}           ## tile -> {at, look, cell}: drawn as it was until the light reaches it
 var _shake := {}          ## tile -> when the light reached it without a match
+var _jolt_t0 := -10.0     ## when the whole board last shook (stuck)
 var _appear := {}         ## cell -> when a palette tile is set down
 var _sweeps := []         ## {cell, t0, speed, rays: [{d (Vector2), len, stop}]}
 var _pieces := []         ## {look, p (cells), v, rot, vr, t0}
@@ -129,6 +132,7 @@ static func _now() -> float:
 func _new_board() -> void:
 	_lift.clear()
 	_shake.clear()
+	_jolt_t0 = -10.0
 	_appear.clear()
 	_sweeps.clear()
 	_pieces.clear()
@@ -140,13 +144,19 @@ func _new_board() -> void:
 
 # ---------- the room's mood ----------
 
-## Dull the glaze (true) or let it come back (false), slowly: the only sign that the board can no longer
-## be cleared, besides the music.
+## Dull the glaze (true) or let it come back (false), quickly: with the jolt and the line under the
+## board, the sign that the board can no longer be cleared.
 func set_dry(on: bool) -> void:
 	if _dry_tween:
 		_dry_tween.kill()
 	_dry_tween = create_tween()
 	_dry_tween.tween_method(_set_dry_amount, _dry, 1.0 if on else 0.0, DRY_IN if on else DRY_OUT)
+
+
+## Every tile left gives one sharp shake at once: the board is stuck.
+func play_jolt() -> void:
+	_jolt_t0 = _now()
+	_redraw()
 
 
 ## Jump straight to fresh (a new board).
@@ -553,6 +563,8 @@ func _process(delta: float) -> void:
 	var busy := not (_pieces.is_empty() and _sweeps.is_empty() and _lift.is_empty() and _shake.is_empty() and _appear.is_empty())
 	if _restore_t0 >= 0.0 and now - _restore_t0 < RESTORE + 0.2:
 		busy = true
+	if now - _jolt_t0 < JOLT + 0.05:
+		busy = true
 	if busy or _hint >= 0:
 		_redraw()
 
@@ -649,6 +661,9 @@ func _draw_tiles(ci: CanvasItem) -> void:
 			var k: float = now - _shake[tile]
 			if k >= 0.0:
 				r.position.x += sin(k * 70.0) * _cell * 0.03 * (1.0 - k / SHAKE)
+		var j := now - _jolt_t0
+		if j >= 0.0 and j < JOLT:
+			r.position.x += sin(j * 62.0) * _cell * 0.06 * (1.0 - j / JOLT)
 		var alpha := 1.0
 		if _appear.has(c):
 			var k := clampf((now - _appear[c]) / APPEAR, 0.0, 1.0)

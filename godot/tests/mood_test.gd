@@ -1,6 +1,6 @@
 extends SceneTree
 ## The room's mood and hints (port stage 5), through the real screens:
-##   - a blunder does not turn the room; TURN_MOVES moves later it does (music lost, canvas drying)
+##   - a blunder does not turn the room; TURN_MOVES moves later it does (every tile rattles, the glaze dulls at once, a line says to undo; the music stays)
 ##   - undo back past the blunder calms it; the timer turns it too; a dead end turns it at once
 ##   - a hint marks the first move of a shortest line, is counted (for the log), says so when lost
 ##   - sound effects: a strike, a miss, a top coat, a mixed tile, undo, restart and a win each ask for
@@ -10,6 +10,7 @@ extends SceneTree
 
 const Solver := preload("res://scripts/core/solver.gd")
 const Rules := preload("res://scripts/core/rules.gd")
+const Strings := preload("res://scripts/ui/strings.gd")
 const SaveData := preload("res://scripts/game/save_data.gd")
 
 var _failures := 0
@@ -89,19 +90,21 @@ func _run() -> void:
 		game.open_level(found.index)
 		await _strike(found.blunder)
 		_check(play.lost_at == 1, "the blunder was not noticed (lost_at %d)" % play.lost_at)
-		_check(not play.turned and not music.lost, "the room turned on the blunder itself")
+		_check(not play.turned, "the room turned on the blunder itself")
 		await _strike(found.line[0])
 		_check(not play.turned, "the room turned one move after the blunder")
 		await _strike(found.line[1])
-		_check(play.turned and music.lost, "the room did not turn %d moves after the blunder" % play.TURN_MOVES)
-		await _frames(20)
-		_check(play.view.dry_amount() > 0.0, "the canvas is not drying")
-		_check(music._target.calm < music.VOLUME, "the music did not soften") # one piece since 2026-12-07: it muffles
+		_check(play.turned, "the room did not turn %d moves after the blunder" % play.TURN_MOVES)
+		_check(play._status.text == Strings.t("stuck"), "no line under a stuck board (%s)" % play._status.text)
+		_check(heard.has("miss"), "a stuck board made no sound")
+		await create_timer(play.view.DRY_IN + 0.1).timeout
+		_check(play.view.dry_amount() > 0.99, "the glaze did not dull at once (%.2f)" % play.view.dry_amount())
+		_check(music._target.calm == music.VOLUME, "the music changed on a stuck board") # not since 2026-12-07
 		play.undo()
 		play.undo()
 		_check(play.turned, "undoing moves after the blunder calmed the room")
 		play.undo()
-		_check(not play.turned and not music.lost and play.lost_at == 0, "undoing the blunder did not calm the room")
+		_check(not play.turned and play.lost_at == 0 and play._status.text == "", "undoing the blunder did not calm the room")
 
 		# the timer turns it too
 		play.turn_seconds = 0.3

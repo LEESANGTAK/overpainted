@@ -1,12 +1,13 @@
 extends Control
-## The game's root (scenes/main.tscn): loads the save and the levels, and moves between the list of
-## paintings and the play screen. A build exported with the "demo" feature tag (see
+## The game's root (scenes/main.tscn): loads the save and the levels, and moves between the title menu,
+## the list of boards and the play screen. A build exported with the "demo" feature tag (see
 ## export_presets.cfg) holds only the demo chapters.
 
 const LevelData := preload("res://scripts/game/level_data.gd")
 const SaveData := preload("res://scripts/game/save_data.gd")
 const Play := preload("res://scripts/game/play.gd")
 const LevelSelect := preload("res://scripts/game/level_select.gd")
+const MainMenu := preload("res://scripts/game/main_menu.gd")
 const Strings := preload("res://scripts/ui/strings.gd")
 const Music := preload("res://scripts/audio/music.gd")
 const Playlog := preload("res://scripts/net/playlog.gd")
@@ -18,6 +19,7 @@ var data: LevelData
 var save: SaveData
 var play: Play
 var select: LevelSelect
+var menu: MainMenu
 var music: Music
 var sfx: Sfx
 var playlog: Playlog
@@ -58,6 +60,8 @@ func _ready() -> void:
 	add_child(play)
 	select = LevelSelect.new()
 	add_child(select)
+	menu = MainMenu.new()
+	add_child(menu)
 	_fade = ColorRect.new()
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -69,14 +73,20 @@ func _ready() -> void:
 		return
 	play.setup(data, save)
 	select.setup(data, save)
+	menu.setup(save)
 	play.back_requested.connect(show_list)
 	play.level_opened.connect(_show_play)
 	select.level_chosen.connect(open_level)
-	select.settings_changed.connect(_on_settings_changed)
-	play.mood_changed.connect(music.set_lost)
+	select.back_requested.connect(show_menu)
+	menu.play_requested.connect(func():
+		sfx.play("tick")
+		show_list())
+	menu.settings_changed.connect(_on_settings_changed)
+	menu.sound.connect(sfx.play)
 	play.sound.connect(sfx.play)
 	play.logged.connect(_on_logged)
 	select.rec_on = playlog.enabled
+	menu.rec_on = playlog.enabled
 	Input.joy_connection_changed.connect(func(device, connected):
 		if connected and not _pad_logged:
 			_pad_logged = true
@@ -84,7 +94,7 @@ func _ready() -> void:
 	play.sound_toggled.connect(func():
 		save.sound = not save.sound
 		_on_settings_changed())
-	show_list()
+	show_menu()
 	_ready_done = true
 	if playlog.enabled:
 		_start_session()
@@ -120,6 +130,7 @@ func _start_session() -> void:
 		save.save_file()
 		playlog.add("tester", {"tester": name})
 		w.queue_free()
+		menu.refresh()
 		select.refresh(-1))
 
 
@@ -157,14 +168,25 @@ func _flash_transition(dur := 0.28) -> void:
 
 func _show_play() -> void:
 	select.hide()
+	menu.hide()
 	play.show()
+	_flash_transition(0.28)
+
+
+func show_menu() -> void:
+	play.leave()
+	play.hide()
+	select.hide()
+	menu.refresh()
+	menu.show()
+	menu.focus()
 	_flash_transition(0.28)
 
 
 func show_list() -> void:
 	play.leave()
-	music.set_lost(false) # the list is a calm place
 	play.hide()
+	menu.hide()
 	select.show()
 	select.refresh(play.index)
 	_flash_transition(0.28)
@@ -175,4 +197,7 @@ func _on_settings_changed() -> void:
 	music.set_muted(not save.sound)
 	sfx.set_muted(not save.sound)
 	play.apply_language()
-	select.refresh(-2) # (-2: no level to focus; the settings button keeps it)
+	menu.refresh()
+	select.refresh(-1 if select.visible else -2)
+	if menu.visible:
+		menu.focus()

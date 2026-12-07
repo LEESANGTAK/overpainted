@@ -8,8 +8,9 @@ extends Control
 ## The room's mood (the prototype's noteBlunder / turnRoom): after each move the solver checks whether the
 ## painting can still be restored; the move that makes it impossible is the blunder. The room does not
 ## turn on that move (that would make every move a free test): only TURN_MOVES moves later, after
-## turn_seconds, or at a dead end. Then the music turns (mood_changed) and the canvas dries dull. Undoing
-## back past the blunder, restarting or winning calms it again.
+## turn_seconds, or at a dead end. Then the board says so at once: every tile rattles, the glaze dulls, and a
+## line under the board says to undo (designer, 2026-12-07: the slow dulling and muffled music did not fit a
+## light, quick game). Undoing back past the blunder, restarting or winning calms it again.
 
 signal back_requested   ## the player wants the list of paintings
 signal level_opened     ## a painting was opened (from the result card, LB/RB, ...)
@@ -379,8 +380,9 @@ func _note_blunder() -> void:
 	lost_at = history.size()
 	var attempt := _attempt
 	get_tree().create_timer(turn_seconds).timeout.connect(func():
-		if attempt == _attempt and is_inside_tree():
-			_turn_room())
+		if attempt == _attempt and is_inside_tree() and not turned:
+			_turn_room()
+			_refresh())
 
 
 func _turn_room() -> void:
@@ -388,6 +390,9 @@ func _turn_room() -> void:
 		return
 	turned = true
 	view.set_dry(true)
+	view.play_jolt()
+	sound.emit("miss", 0.8) # the tiles' own rattle, lower: all of them at once
+	_undo.add_theme_color_override("font_color", BAD)
 	mood_changed.emit(true)
 	logged.emit("mood", {"lost": true, "moves": history.size() - lost_at})
 
@@ -397,6 +402,7 @@ func _calm_room() -> void:
 		return
 	turned = false
 	view.set_dry(false)
+	_undo.remove_theme_color_override("font_color")
 	mood_changed.emit(false)
 	logged.emit("mood", {"lost": false})
 
@@ -492,6 +498,8 @@ func _refresh() -> void:
 	_status.text = _note
 	if won:
 		return
+	if turned and _note == "":
+		_status.text = Strings.t("stuck")
 	var stuck := false
 	if Rules.is_ruined(board, hp):
 		_status.text = Strings.t("ruined")

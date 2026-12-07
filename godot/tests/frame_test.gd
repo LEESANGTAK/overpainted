@@ -1,5 +1,6 @@
 extends SceneTree
-## The game's frame (port stage 4): the list of paintings, opening one with the pad, the saved best,
+## The game's frame (port stage 4): the title menu (A on Play opens the list, Menu goes back to it, the
+## options and the progress reset), the list of paintings, opening one with the pad, the saved best,
 ## Menu back to the list, extras opening after their parent, the chapter-done line, settings and
 ## language kept across a restart, and the demo holding only its chapters.
 ##   godot --headless --path godot --script res://tests/frame_test.gd
@@ -69,8 +70,15 @@ func _run() -> void:
 	play.reveal_seconds = 0.0 # the result card right after the win
 	play.view.pace = 0.15 # strikes play fast in tests
 
-	# the list first; the pad's A opens the focused painting (the first one)
-	_check(game.select.visible and not play.visible, "the game does not start on the list")
+	# the menu first; A on Play opens the list, Menu on the list goes back, A again
+	_check(game.menu.visible and not game.select.visible and not play.visible, "the game does not start on the menu")
+	await _button(JOY_BUTTON_A)
+	_check(game.select.visible and not game.menu.visible, "A on Play did not open the list")
+	await _button(JOY_BUTTON_START)
+	_check(game.menu.visible and not game.select.visible, "Menu on the list did not go back to the menu")
+	await _button(JOY_BUTTON_A)
+	await _frames()
+	# the pad's A on the list opens the focused painting (the first one)
 	await _button(JOY_BUTTON_A)
 	_check(play.visible and play.index == 0, "A on the list did not open the first painting")
 
@@ -116,20 +124,33 @@ func _run() -> void:
 	await _solve(play)
 	_check(not play._ov_chapter.visible, "the chapter-done line again on a second clear")
 
-	# settings: language and sight preview, kept across a restart
-	game.show_list()
+	# settings (in the menu's options): language and sight preview, kept across a restart
+	game.show_menu()
+	game.menu.open_options()
 	var was: String = Strings.lang
-	game.select._lang.pressed.emit()
+	game.menu._lang.pressed.emit()
 	_check(Strings.lang != was, "the language button did not switch")
 	_check(play._undo.text == Strings.t("undo"), "the play screen kept the old language")
 	_check(not game.save.sight and not play.view.show_sight, "sight preview is on by default")
-	game.select._sight.toggled.emit(true)
+	game.menu._sight.toggled.emit(true)
 	await _start_game()
 	_check(Strings.lang != was, "the language was not kept across a restart")
 	_check(game.save.sight, "sight preview on was not kept")
 	game.open_level(0)
 	_check(game.play.view.show_sight, "the board does not preview lines of sight")
 	_check(game.save.cleared(data.levels[0].id), "the records were not kept across a restart")
+
+	# reset progress: the first press only arms it, the second erases
+	game.show_menu()
+	game.menu.open_options()
+	game.menu._reset.pressed.emit()
+	_check(not game.save.best.is_empty(), "one press of reset erased the progress")
+	game.menu._reset.pressed.emit()
+	_check(game.save.best.is_empty(), "the second press of reset did not erase the progress")
+	var reset_disk = JSON.parse_string(FileAccess.get_file_as_string(SaveData.path_override))
+	_check(reset_disk != null and reset_disk.best.is_empty(), "the reset was not written to the save file")
+	_check(game.save.sight, "the reset touched the settings")
+	game.menu.close_options()
 
 	# the demo: only its chapters
 	var demo := LevelData.new(true)
