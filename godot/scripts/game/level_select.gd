@@ -176,9 +176,11 @@ class BoardCard extends Button:
 			var r := Rect2(origin + Vector2(c % board.w, c / board.w) * cell, Vector2.ONE * cell)
 			if board.blocked[c]:
 				if cleared:
-					Tiles.draw_stone(self, r, false)
+					Tiles.draw_stone(self, r, false, 1.0, c)
 				else:
-					var pts := Tiles.rounded(r.grow(-cell * 0.14), cell * 0.25)
+					var pts := PackedVector2Array()
+					for i in 18:
+						pts.append(r.get_center() + Vector2(cos(TAU * i / 18.0) * cell * 0.34, sin(TAU * i / 18.0) * cell * 0.28))
 					pts.append(pts[0])
 					draw_polyline(pts, pencil, 1.0, true)
 				continue
@@ -197,6 +199,8 @@ class BoardCard extends Button:
 					var inner := Tiles.rounded(r.grow(-cell * 0.26), cell * 0.1)
 					inner.append(inner[0])
 					draw_polyline(inner, pencil, 1.0, true)
+				if Rules.is_original(board, t): # a cracked tile: its cracks sketched in
+					Tiles.draw_crack(self, r.grow(-cell * 0.1), cell, Color(0.75, 0.66, 0.58), c, 0.6)
 				continue
 			var h: int = board.init_hp[t]
 			var m: int = board.mix_color[t]
@@ -207,7 +211,7 @@ class BoardCard extends Button:
 					under = under.darkened(0.3)
 				lk = Tiles.look(top, under, null, 2)
 			else:
-				lk = Tiles.look(top, top, Tiles.PIGMENTS[m] if m >= 0 else null, 1, Rules.is_original(board, t))
+				lk = Tiles.look(top, top, Tiles.PIGMENTS[m] if m >= 0 else null, 1, Rules.is_original(board, t), c)
 			Tiles.draw_tile(self, r, lk)
 
 

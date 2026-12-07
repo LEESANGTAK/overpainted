@@ -67,9 +67,10 @@ static func blend(a: Color, b: Color) -> Color:
 	return a.lerp(b, 0.5)
 
 
-## The look of one tile: {top, under, mix (Color, alpha 0 if none), layers, orig}.
-static func look(top: Color, under: Color, mix: Variant, layers: int, orig := false) -> Dictionary:
-	return {"top": top, "under": under, "mix": mix, "layers": layers, "orig": orig}
+## The look of one tile: {top, under, mix (Color, alpha 0 if none), layers, orig, seed}. `seed` (the cell)
+## gives a cracked tile its own cracks, the same every time.
+static func look(top: Color, under: Color, mix: Variant, layers: int, orig := false, seed := 0) -> Dictionary:
+	return {"top": top, "under": under, "mix": mix, "layers": layers, "orig": orig, "seed": seed}
 
 
 ## Draw a tile in the cell `r`. `lift` 0..1 raises it (its shadow drops away), `gloss` 0..1 is its glaze
@@ -87,25 +88,59 @@ static func draw_tile(ci: CanvasItem, r: Rect2, lk: Dictionary, lift := 0.0, glo
 		_glazed(ci, Rect2(body.position + Vector2(0, -s * 0.05), body.size), lk.top, null, s, gloss, a, false)
 	else:
 		_glazed(ci, r.grow(-s * 0.08), lk.top, lk.mix, s, gloss, a, lk.orig)
+		if lk.orig:
+			draw_crack(ci, r.grow(-s * 0.08), s, blend(lk.top, lk.mix) if lk.mix != null else lk.top, int(lk.get("seed", 0)), a)
+
+
+## A cracked tile (designer, 2026-12-07; it was matte with a carved line): it must stay, for when the
+## light takes it, it does not come off whole like the others, it shatters. Two or three hairline cracks
+## run in from one corner and branch. The glaze and its colour stay as they are.
+static func draw_crack(ci: CanvasItem, r: Rect2, s: float, col: Color, seed: int, a := 1.0) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(seed * 7919 + 17)
+	var corner := rng.randi() % 4
+	var start := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)][corner] as Vector2
+	var inward := (r.get_center() - start).normalized()
+	start += inward * s * 0.12 # inside the rounded corner
+	var lo := r.position + Vector2.ONE * s * 0.06 # the cracks stay on the face
+	var hi := r.end - Vector2.ONE * s * 0.06
+	var groove := Color(col.darkened(0.62), 0.85 * a)
+	var lip := Color(1, 1, 1, 0.38 * a)
+	var w := maxf(1.0, s * 0.02)
+	var lines: Array[PackedVector2Array] = []
+	for k in 2 + rng.randi() % 2:
+		var p := start + inward.orthogonal() * (rng.randf() - 0.5) * s * 0.1
+		var dir := inward.rotated((k - 1) * 0.55 + (rng.randf() - 0.5) * 0.35)
+		var pts := PackedVector2Array([p])
+		var reach := s * (0.42 + rng.randf() * 0.3)
+		var steps := 3 + rng.randi() % 2
+		for i in steps:
+			dir = dir.rotated((rng.randf() - 0.5) * 0.9)
+			p = (p + dir * reach / steps).clamp(lo, hi)
+			pts.append(p)
+		lines.append(pts)
+		if rng.randf() < 0.6: # a short branch
+			var at := pts[1 + rng.randi() % (pts.size() - 1)]
+			var bd := dir.rotated(0.9 * (1.0 if rng.randf() < 0.5 else -1.0))
+			lines.append(PackedVector2Array([at, (at + bd * s * 0.1).clamp(lo, hi), (at + bd.rotated(0.4) * s * 0.18).clamp(lo, hi)]))
+	for ln in lines: # the lit lower lip of each crack, then the crack
+		var low := PackedVector2Array()
+		for q in ln:
+			low.append(q + Vector2(0.0, w * 0.9))
+		ci.draw_polyline(low, lip, w, true)
+	for ln in lines:
+		ci.draw_polyline(ln, groove, w, true)
 
 
 ## `edge_dark`: how much darker the tile's edge (its thickness) is than its face.
-static func _glazed(ci: CanvasItem, r: Rect2, col: Color, mix: Variant, s: float, gloss: float, a: float, orig: bool, edge_dark := 0.38) -> void:
+static func _glazed(ci: CanvasItem, r: Rect2, col: Color, mix: Variant, s: float, gloss: float, a: float, _orig: bool, edge_dark := 0.38) -> void:
 	var rad := s * 0.14
 	if mix != null:
 		col = blend(col, mix)
 	var edge := Rect2(r.position + Vector2(0, s * 0.06), r.size)
 	fill(ci, rounded(edge, rad), Color(col.darkened(edge_dark), a))
 	var body := rounded(r, rad)
-	if orig:
-		col = col.lerp(Color(col.get_luminance(), col.get_luminance(), col.get_luminance()), 0.25)
 	fill(ci, body, Color(col, a))
-	if orig:
-		# original: unglazed and matte, with a carved line inside (it is not to be broken)
-		var inner := rounded(r.grow(-s * 0.1), rad * 0.6)
-		inner.append(inner[0])
-		ci.draw_polyline(inner, Color(0, 0, 0, 0.28 * a), maxf(1.0, s * 0.025), true)
-		return
 	# the glaze: a sheen from the top-left, and a highlight
 	var cols := PackedColorArray()
 	for p in body:
@@ -118,19 +153,39 @@ static func _glazed(ci: CanvasItem, r: Rect2, col: Color, mix: Variant, s: float
 		ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
-## Old tape in the level ('#'): a slate stone set in the floor. A block the player laid: paler stone.
-static func draw_stone(ci: CanvasItem, r: Rect2, fresh: bool, alpha := 1.0) -> void:
+## A stone on the floor: it stops the light. Drawn as a real stone, rounded and a little irregular, lying
+## in the cell (designer, 2026-12-07: the square slate with a crack read as a broken tile). One in the level
+## ('#') is dark slate; one the player sets down (the stones chapter) is pale. `seed` (the cell) gives each
+## stone its own shape, the same every time.
+static func draw_stone(ci: CanvasItem, r: Rect2, fresh: bool, alpha := 1.0, seed := 0) -> void:
 	var s := r.size.x
-	var col := STONE if fresh else SLATE
-	var body := r.grow(-s * 0.07)
-	fill(ci, rounded(Rect2(body.position + Vector2(0, s * 0.05), body.size), s * 0.1), Color(col.darkened(0.35), alpha))
-	fill(ci, rounded(body, s * 0.1), Color(col, alpha))
-	var ln := Color(0, 0, 0, 0.22 * alpha)
-	if fresh: # two chiselled grooves, crossed
-		ci.draw_line(body.position + body.size * 0.25, body.position + body.size * 0.75, ln, maxf(1.0, s * 0.03), true)
-		ci.draw_line(body.position + body.size * Vector2(0.75, 0.25), body.position + body.size * Vector2(0.25, 0.75), ln, maxf(1.0, s * 0.03), true)
-	else: # a crack
-		ci.draw_polyline(PackedVector2Array([body.position + body.size * Vector2(0.22, 0.28), body.position + body.size * Vector2(0.52, 0.48), body.position + body.size * Vector2(0.68, 0.8)]), ln, maxf(1.0, s * 0.03), true)
+	var col := Color("#c9bfae") if fresh else Color("#6f6860")
+	var c := r.get_center() + Vector2(0, s * 0.04)
+	var rad := Vector2(s * 0.36, s * 0.3)
+	var ph := [fposmod(seed * 1.618, TAU), fposmod(seed * 2.414 + 1.0, TAU), fposmod(seed * 0.73 + 2.0, TAU)]
+	var tilt := (fposmod(seed * 0.37, 1.0) - 0.5) * 0.5
+	var pts := PackedVector2Array()
+	for i in 28:
+		var a := TAU * i / 28.0
+		var k := 1.0 + 0.06 * sin(a * 2.0 + ph[0]) + 0.04 * sin(a * 3.0 + ph[1]) + 0.025 * sin(a * 5.0 + ph[2])
+		pts.append(c + Vector2(cos(a) * rad.x, sin(a) * rad.y).rotated(tilt) * k)
+	var shadow := PackedVector2Array()
+	var side := PackedVector2Array()
+	for p in pts:
+		shadow.append(p + Vector2(s * 0.03, s * 0.07))
+		side.append(p + Vector2(0, s * 0.06))
+	fill(ci, shadow, Color(SHADOW, 0.2 * alpha))
+	fill(ci, side, Color(col.darkened(0.32), alpha))
+	fill(ci, pts, Color(col, alpha))
+	# the rounded top catches the light from the upper left; no glaze, so no sharp glint
+	var top := PackedVector2Array()
+	var cols := PackedColorArray()
+	var hi := c + Vector2(-rad.x * 0.35, -rad.y * 0.45)
+	for p in pts:
+		top.append(p)
+		var d := clampf((p - hi).length() / (rad.x * 1.5), 0.0, 1.0)
+		cols.append(Color(1, 1, 1, 0.22 * (1.0 - d) * alpha) if d < 0.6 else Color(0, 0, 0, 0.12 * (d - 0.6) * alpha))
+	ci.draw_polygon(top, cols)
 
 
 ## An empty cell of the floor.
