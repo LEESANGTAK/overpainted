@@ -91,6 +91,7 @@ func _run() -> void:
 	await _start_game()
 	var play: Control = game.play
 	play.reveal_seconds = 0.0 # the result card right after the win
+	play.auto_advance = false # (the card stands in for the truck driving off)
 	play.view.pace = 0.15 # strikes play fast in tests
 
 	# the menu first; A on Play opens the list, Menu on the list goes back, A again
@@ -206,6 +207,19 @@ func _run() -> void:
 	game.open_level(data.index_of(mains[-1].id))
 	await _solve(play)
 	_check(not play._ov_chapter.visible, "the chapter-done line again on a second clear")
+
+	# the truck (designer, 2026-12-08): a clear loads the tiles, the truck drives off and the next board opens
+	play.auto_advance = true
+	game.open_level(0)
+	var first_next: int = data.next_main(0)
+	await _solve(play)
+	var waited := 0
+	while play.index == 0 and waited < 600:
+		await process_frame
+		waited += 1
+	_check(play.index == first_next and not play.won, "the truck did not take the next board in (at %d)" % play.index)
+	_check(not play._overlay.visible, "the result card showed with the truck")
+	play.auto_advance = false
 
 	# settings (in the menu's options): language and sight preview, kept across a restart
 	game.show_menu()

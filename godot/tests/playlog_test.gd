@@ -48,6 +48,7 @@ func _run() -> void:
 	await _frames(3)
 	var play: Control = game.play
 	play.reveal_seconds = 0.0 # the result card right after the win
+	play.auto_advance = false # (the card stands in for the truck driving off)
 	play.view.pace = 0.15 # strikes play fast in tests
 	var log: Node = game.playlog
 	_check(log.enabled, "the log is not recording with a url")

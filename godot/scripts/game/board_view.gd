@@ -13,6 +13,7 @@ signal cue(sound: String, pitch: float)  ## a sound for what the tiles are doing
 signal tool_toggled(kind: String)
 signal tool_dropped(kind: String, cell: int)
 signal tool_cancelled
+signal laid_out           ## the board was laid out anew (its floor moved or changed size)
 
 const Rules := preload("res://scripts/core/rules.gd")
 const Tiles := preload("res://scripts/game/tile_art.gd")
@@ -31,7 +32,10 @@ const SPEED := 13.0      ## cells per second the light runs along the grout
 const RIPPLE := 0.35     ## how long a cell glows after the light has passed
 const HOP_V := 4.2       ## a matched tile's hop, cells per second upward...
 const GRAVITY := 22.0    ## ...and its fall, cells per second squared
-const PIECE_LIFE := 1.7
+const PIECE_LIFE := 1.7     ## a tile that falls away (not collected: taken by the palette) fades by then
+const LOAD_LIFE := 3.0      ## a tile on its way to the truck gives up after this long (it never should)
+const SHRINK := 0.45        ## seconds over which a collected tile shrinks to its size in the truck
+const SHARD_LIFE := 0.9     ## a cracked tile's shards fall and fade this long
 const SHAKE := 0.18      ## a reached tile that does not match shakes this long
 const CHAIN_WINDOW := 0.9  ## seconds since the last strike to count as a rapid chain
 const CHAIN_DECAY := 0.80  ## multiplicative speed-up per chained move
@@ -73,7 +77,10 @@ var _shake := {}          ## tile -> when the light reached it without a match
 var _jolt_t0 := -10.0     ## when the whole board last shook (stuck)
 var _appear := {}         ## cell -> when a palette tile is set down
 var _sweeps := []         ## {cell, t0, speed, rays: [{d (Vector2), len, stop}]}
-var _pieces := []         ## {look, p (cells), v, rot, vr, t0}
+var _pieces := []         ## {look, p (cells), v, rot, vr, t0, move, keep}
+var _shards := []         ## a cracked tile, shattered: {pts (px, around c), c (px), v (px/s), rot, vr, col, t0}
+var truck                 ## truck.gd under the board (set by play.gd); collected tiles drop into its bed
+var _move := 0            ## the move the strike now playing belongs to (history length after it)
 var _cues := []           ## {at, sound, pitch}
 var _restore_t0 := -1.0
 var _last_strike_t := -10.0
@@ -136,6 +143,9 @@ func _new_board() -> void:
 	_appear.clear()
 	_sweeps.clear()
 	_pieces.clear()
+	_shards.clear()
+	if truck:
+		truck.clear()
 	_cues.clear()
 	_restore_t0 = -1.0
 	_last_strike_t = -10.0
@@ -230,6 +240,21 @@ func _layout() -> void:
 			_tray.size = ts
 	_floor_rect = Rect2(_origin - Vector2.ONE * PAD * _cell, (Vector2(board.w, board.h) + Vector2.ONE * 2.0 * PAD) * _cell)
 	_redraw()
+	laid_out.emit()
+
+
+## The board's floor, in global coordinates (the truck parks under its middle).
+func floor_global() -> Rect2:
+	return get_global_transform() * _floor_rect
+
+
+func cell_px() -> float:
+	return _cell
+
+
+## Tiles are still coming off, falling or breaking.
+func is_busy() -> bool:
+	return not (_pieces.is_empty() and _shards.is_empty() and _lift.is_empty())
 
 
 func _redraw() -> void:
@@ -397,7 +422,7 @@ func _look_of(t: int) -> Dictionary:
 			under = under.darkened(0.3)
 		return Tiles.look(PIGMENTS[board.tile_color[t]], under, null, 2)
 	var m: int = board.mix_color[t]
-	return Tiles.look(PIGMENTS[board.under_color[t]], PIGMENTS[board.under_color[t]], PIGMENTS[m] if m >= 0 else null, 1, Rules.is_original(board, t))
+	return Tiles.look(PIGMENTS[board.under_color[t]], PIGMENTS[board.under_color[t]], PIGMENTS[m] if m >= 0 else null, 1, Rules.is_original(board, t), board.tile_cell[t])
 
 
 func _cell_of_tile(t: int) -> int:
@@ -409,7 +434,8 @@ func _cell_of_tile(t: int) -> int:
 ## once the light has reached the farthest of them, and `sounds` ([name, pitch] pairs) play once, then
 ## (designer, 2026-12-07: a clack for every tile, one after another, sounded messy). Returns the seconds
 ## until they have hopped off.
-func play_lift(cell: int, hits: Array, sounds: Array = []) -> float:
+func play_lift(cell: int, hits: Array, sounds: Array = [], move := 0) -> float:
+	_move = move
 	return _strike(cell, _now(), hits, sounds)
 
 
@@ -432,13 +458,20 @@ func play_palette(cell: int, sources: Array, sounds: Array = []) -> float:
 	for i in sources.size():
 		var t: int = sources[i]
 		var at := t0 + 0.06 * i * p
-		_lift[t] = {"at": at, "look": _look_of(t), "cell": _cell_of_tile(t)}
+		_lift[t] = {"at": at, "look": _look_of(t), "cell": _cell_of_tile(t), "keep": false} # used up by the palette
 		end = maxf(end, at - t0)
 	_appear[cell] = t0 + end + 0.08 * p
 	for s in sounds:
 		_cues.append({"at": t0, "sound": s[0], "pitch": s[1]})
 	_redraw()
 	return end + 0.08 * p + APPEAR * p
+
+
+## Undo back to `moves` moves: tiles of the undone moves leave the truck, and any still falling vanish.
+func trim(moves: int) -> void:
+	_pieces = _pieces.filter(func(pc): return not pc.keep or pc.move <= moves)
+	if truck:
+		truck.trim(moves)
 
 
 ## Stop what a strike is still playing (undo, restart): tiles are simply there or gone as the state says.
@@ -507,7 +540,7 @@ func _strike(cell: int, t0: float, hits: Array, sounds: Array) -> float:
 		_cues.append({"at": first_shake, "sound": "miss", "pitch": 1.0})
 	if not lifting.is_empty():
 		for t in lifting:
-			_lift[t] = {"at": last, "look": _look_of(t), "cell": _cell_of_tile(t)}
+			_lift[t] = {"at": last, "look": _look_of(t), "cell": _cell_of_tile(t), "keep": true, "move": _move}
 		for s in sounds:
 			_cues.append({"at": last, "sound": s[0], "pitch": s[1]})
 		end = last - t0 + 0.3 * p
@@ -526,11 +559,75 @@ func _spawn_due(now: float) -> void:
 			continue
 		_lift.erase(t)
 		var lk: Dictionary = l.look
+		var c: int = l.cell
+		if lk.orig:
+			_shatter(c, lk, now) # a cracked tile does not come off whole
+			continue
 		var piece := Tiles.look(lk.top, lk.top, null, 1) if lk.layers >= 2 else lk.duplicate()
 		piece.layers = 1
-		var c: int = l.cell
 		_pieces.append({"look": piece, "p": Vector2(c % board.w, c / board.w), "v": Vector2((randf() - 0.5) * 0.8, -HOP_V),
-			"rot": 0.0, "vr": (randf() - 0.5) * 5.0, "t0": now})
+			"rot": 0.0, "vr": (randf() - 0.5) * 5.0, "t0": now, "keep": l.get("keep", false), "move": l.get("move", 0)})
+
+
+## A cracked tile reached by a match breaks where it lies: its face splits along lines from a point near
+## the middle into shards that burst out, fall and fade.
+func _shatter(c: int, lk: Dictionary, now: float) -> void:
+	var r := _cell_rect(c).grow(-_cell * 0.08)
+	var col: Color = Tiles.blend(lk.top, lk.mix) if lk.mix != null else lk.top
+	var mid := r.get_center() + Vector2(randf() - 0.5, randf() - 0.5) * _cell * 0.15
+	# points around the rim (a little uneven), and a ring halfway in: inner and outer shards
+	var n := 7
+	var rim := PackedVector2Array()
+	var ring := PackedVector2Array()
+	for i in n:
+		var ang := TAU * (i + randf() * 0.6) / n
+		var d := Vector2(cos(ang), sin(ang))
+		var edge := d / maxf(absf(d.x), absf(d.y)) * r.size.x * 0.5 # out to the square's edge
+		rim.append(r.get_center() + edge)
+		ring.append(mid + edge * (0.35 + randf() * 0.2))
+	for i in n:
+		var j := (i + 1) % n
+		for tri in [[mid, ring[i], ring[j]], [ring[i], rim[i], rim[j]], [ring[i], rim[j], ring[j]]]:
+			var cen: Vector2 = (tri[0] + tri[1] + tri[2]) / 3.0
+			var out := (cen - mid).normalized()
+			var far := (cen - mid).length() / (r.size.x * 0.5)
+			_shards.append({"pts": PackedVector2Array([tri[0] - cen, tri[1] - cen, tri[2] - cen]), "c": cen,
+				"v": (out * (0.6 + far * 1.6 + randf() * 0.6) + Vector2(0, -1.2 - randf() * 0.8)) * _cell,
+				"rot": 0.0, "vr": (randf() - 0.5) * 10.0, "col": col.lightened(randf() * 0.1), "t0": now})
+
+
+## How big a falling tile is drawn: a collected one shrinks on its way to its size in the truck.
+func _piece_scale(pc: Dictionary, now: float) -> float:
+	if not pc.keep or truck == null:
+		return 1.0
+	var target: float = truck.tile_side / (_cell * 0.84)
+	return lerpf(1.0, target, clampf((now - pc.t0) / SHRINK, 0.0, 1.0))
+
+
+## Collected tiles steer toward the truck's bed as they fall; once down at its mouth they drop in as bodies.
+func _hand_to_truck(delta: float) -> void:
+	if truck == null or not truck.is_visible_in_tree():
+		return
+	var mouth: float = truck.mouth_global_y()
+	var bed: Rect2 = truck.bed_global()
+	var margin: float = truck.tile_side * 0.7
+	var keep := []
+	for pc in _pieces:
+		if pc.keep:
+			# drift over the bed: the tile lands inside it whatever column it came from
+			var gx := (get_global_transform() * _px(pc.p + Vector2(0.5, 0.5))).x
+			var want := clampf(gx, bed.position.x + margin, bed.end.x - margin)
+			pc.p.x += (want - gx) / _cell * minf(1.0, delta * 3.5)
+		if pc.keep and pc.v.y > 0.0:
+			var at := get_global_transform() * _px(pc.p + Vector2(0.5, 0.5))
+			if at.y >= mouth:
+				var vel := get_global_transform().basis_xform(Vector2(pc.v.x * 0.35, pc.v.y) * _cell)
+				truck.add(at, vel, pc.rot, pc.vr, pc.look, pc.move)
+				continue
+		keep.append(pc)
+	if keep.size() != _pieces.size():
+		_pieces = keep
+		_redraw()
 
 
 ## The board is cleared: a band of light crosses the empty floor.
@@ -552,7 +649,13 @@ func _process(delta: float) -> void:
 		pc.v.y += GRAVITY * delta
 		pc.p += Vector2(pc.v.x * 0.35, pc.v.y) * delta
 		pc.rot += pc.vr * delta
-	_pieces = _pieces.filter(func(pc): return now - pc.t0 < PIECE_LIFE)
+	_hand_to_truck(delta)
+	_pieces = _pieces.filter(func(pc): return now - pc.t0 < (LOAD_LIFE if pc.keep else PIECE_LIFE))
+	for sh in _shards:
+		sh.v.y += GRAVITY * _cell * delta
+		sh.c += sh.v * delta
+		sh.rot += sh.vr * delta
+	_shards = _shards.filter(func(sh): return now - sh.t0 < SHARD_LIFE)
 	_sweeps = _sweeps.filter(func(sw): return now - sw.t0 < 2.0)
 	for t in _shake.keys():
 		if now - _shake[t] > SHAKE:
@@ -560,7 +663,7 @@ func _process(delta: float) -> void:
 	for c in _appear.keys():
 		if now - _appear[c] > APPEAR:
 			_appear.erase(c)
-	var busy := not (_pieces.is_empty() and _sweeps.is_empty() and _lift.is_empty() and _shake.is_empty() and _appear.is_empty())
+	var busy := not (_pieces.is_empty() and _shards.is_empty() and _sweeps.is_empty() and _lift.is_empty() and _shake.is_empty() and _appear.is_empty())
 	if _restore_t0 >= 0.0 and now - _restore_t0 < RESTORE + 0.2:
 		busy = true
 	if now - _jolt_t0 < JOLT + 0.05:
@@ -637,10 +740,10 @@ func _draw_tiles(ci: CanvasItem) -> void:
 	for c in board.w * board.h:
 		var r := _cell_rect(c)
 		if board.blocked[c]:
-			Tiles.draw_stone(ci, r, false)
+			Tiles.draw_stone(ci, r, false, 1.0, c)
 			continue
 		if Rules.is_taped(board, hp, c):
-			Tiles.draw_stone(ci, r, true)
+			Tiles.draw_stone(ci, r, true, 1.0, c)
 			continue
 		var t := Rules.tile_on(board, hp, c)
 		var lk: Dictionary
@@ -682,8 +785,17 @@ func _draw_over(ci: CanvasItem) -> void:
 	for pc in _pieces:
 		var a: float = now - pc.t0
 		var center := _px(pc.p + Vector2(0.5, 0.5))
-		ci.draw_set_transform(center, pc.rot, Vector2.ONE)
-		Tiles.draw_tile(ci, Rect2(-Vector2.ONE * _cell * 0.5, Vector2.ONE * _cell), pc.look, minf(1.0, a * 6.0), gloss, clampf((PIECE_LIFE - a) / 0.5, 0.0, 1.0))
+		ci.draw_set_transform(center, pc.rot, Vector2.ONE * _piece_scale(pc, now))
+		var fade := 1.0 if pc.keep else clampf((PIECE_LIFE - a) / 0.5, 0.0, 1.0)
+		Tiles.draw_tile(ci, Rect2(-Vector2.ONE * _cell * 0.5, Vector2.ONE * _cell), pc.look, minf(1.0, a * 6.0), gloss, fade)
+		ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+	for sh in _shards:
+		var k: float = (now - sh.t0) / SHARD_LIFE
+		ci.draw_set_transform(sh.c, sh.rot, Vector2.ONE)
+		ci.draw_colored_polygon(sh.pts, Color(sh.col, 1.0 - k * k))
+		var edge: PackedVector2Array = sh.pts.duplicate()
+		edge.append(edge[0])
+		ci.draw_polyline(edge, Color(sh.col.darkened(0.4), (1.0 - k * k) * 0.8), 1.0, true)
 		ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 	if _hint >= 0:
 		var pulse := 0.5 + 0.5 * sin(now * TAU / 1.2)
@@ -703,7 +815,7 @@ func _draw_tool_under(ci: CanvasItem, active_tool: String) -> void:
 			if Rules.can_tape(board, hp, c):
 				ci.draw_circle(center_of(c), _cell * 0.04, Color(Tiles.STONE.darkened(0.3), 0.5))
 		if target_c >= 0 and Rules.can_tape(board, hp, target_c):
-			Tiles.draw_stone(ci, _cell_rect(target_c), true, 0.55)
+			Tiles.draw_stone(ci, _cell_rect(target_c), true, 0.55, target_c)
 	elif active_tool == "palette":
 		for c in board.w * board.h:
 			var m := Rules.palette_mask(board, hp, c)

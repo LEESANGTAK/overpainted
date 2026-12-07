@@ -27,6 +27,7 @@ const Controls := preload("res://scripts/input/controls.gd")
 const Solver := preload("res://scripts/core/solver.gd")
 const UiTheme := preload("res://scripts/ui/theme.gd")
 const AtelierBg := preload("res://scripts/ui/atelier_bg.gd")
+const Truck := preload("res://scripts/game/truck.gd")
 
 const TURN_MOVES := 2        ## the room turns this many moves after the blunder...
 ## ...or this long after it, or at a dead end (a variable so tests can shorten it)
@@ -67,6 +68,8 @@ var _clock := 0.0
 var _cursor_w := 0          ## board width the cursor index was made for
 
 var view: BoardView
+var truck: Truck            ## under the board: the tiles taken off are loaded on it, and it drives off at the clear
+var auto_advance := true    ## a clear sends the truck off and opens the next board (tests turn it off for the card)
 var _bg: AtelierBg
 var _chapter_label: Label
 var _name_label: Label
@@ -115,6 +118,13 @@ func apply_language() -> void:
 		_picker.select(index)
 		_label_level()
 		_refresh()
+
+
+## The truck parks under the middle of the board, its load sized to the board's cells.
+func _fit_truck() -> void:
+	if truck == null or view == null or view.board == null:
+		return
+	truck.fit(view.floor_global().get_center().x, view.cell_px())
 
 
 # ---------- levels ----------
@@ -202,6 +212,7 @@ func undo() -> void:
 	hp = history.pop_back()
 	armed_tool = ""
 	view.settle()
+	view.trim(history.size())
 	won = false
 	_win_seq += 1
 	_clear_hint()
@@ -335,7 +346,7 @@ func _on_cell_pressed(c: int) -> void:
 	var sounds := [[_lift_sound(r.hits), 1.0 + 0.04 * (r.hits.size() - 2)]] # more paint at once, a little higher
 	if Rules.is_ruined(board, after) and not Rules.is_ruined(board, hp):
 		sounds.append(["ruin", 1.0])
-	var lifted := view.play_lift(c, r.hits, sounds)
+	var lifted := view.play_lift(c, r.hits, sounds, history.size() + 1)
 	history.append(hp)
 	hp = after
 	_clear_hint()
@@ -472,8 +483,11 @@ func _win() -> void:
 	if _next_index >= 0:
 		var next_ch := data.chapter_of(data.levels[_next_index])
 		_ov_next.text = Strings.t("next_chapter", {"name": Strings.field(next_ch, "name")}) if next_ch != ch else Strings.t("next")
-	# a band of light crosses the cleared floor for a moment, then the card
+	# a band of light crosses the cleared floor for a moment, then the truck takes the load away
 	view.play_restore()
+	if auto_advance and _next_index >= 0:
+		_drive_off(chapter_just_done)
+		return
 	if reveal_seconds > 0.0:
 		var seq := _win_seq
 		await get_tree().create_timer(reveal_seconds).timeout
@@ -481,6 +495,35 @@ func _win() -> void:
 			return
 	_overlay.show()
 	(_ov_next if _ov_next.visible else _ov_list).grab_focus()
+
+
+## The clear's reward (designer, 2026-12-08, in place of the result card): the last tiles drop into the
+## truck, its engine turns over and it drives off with the load; an empty truck drives in under the next
+## board. A chapter just finished says so on the status line meanwhile.
+func _drive_off(chapter_just_done: bool) -> void:
+	var seq := _win_seq
+	if chapter_just_done:
+		_note = _ov_chapter.text
+		_refresh()
+	while view.is_busy() and is_inside_tree(): # the last tiles are still on their way down
+		await get_tree().process_frame
+	var settle_until := Time.get_ticks_msec() + 1500
+	while not truck.is_settled() and Time.get_ticks_msec() < settle_until and is_inside_tree():
+		await get_tree().process_frame # the load comes to rest (never more than a moment and a half)
+	await get_tree().create_timer(0.25).timeout
+	if seq != _win_seq or not won or not is_inside_tree():
+		return # undone or left meanwhile
+	busy = true
+	_refresh()
+	sound.emit("truck", 1.0)
+	await get_tree().create_timer(truck.depart()).timeout
+	if seq != _win_seq or not is_visible_in_tree():
+		busy = false
+		truck.clear() # left for the list meanwhile: the truck is simply back, empty
+		return
+	_note = ""
+	load_level(_next_index)
+	truck.arrive()
 
 
 func _refresh() -> void:
@@ -713,6 +756,13 @@ func _build() -> void:
 	view.tool_dropped.connect(_on_tool_dropped)
 	view.tool_cancelled.connect(disarm_tool)
 	col.add_child(view)
+	truck = Truck.new()
+	truck.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_child(truck)
+	view.truck = truck
+	truck.landed.connect(func(p: float): sound.emit("load", p))
+	view.laid_out.connect(_fit_truck)
+	truck.resized.connect(_fit_truck)
 
 	var footer := HBoxContainer.new()
 	footer.add_theme_constant_override("separation", 14)
