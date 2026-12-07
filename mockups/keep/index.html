@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>딸깍 · 남길 타일 시안</title>
+<style>
+  html, body { margin: 0; background: #e6ddd0; color: #3b3330; font: 14px/1.45 system-ui, sans-serif; }
+  h1 { font-size: 18px; text-align: center; margin: 18px 12px 4px; }
+  p.lead { text-align: center; color: #7c7066; margin: 0 12px 10px; }
+  .grid { display: flex; flex-wrap: wrap; gap: 18px; justify-content: center; padding: 10px 16px 30px; }
+  figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; width: 300px; }
+  canvas { border-radius: 8px; box-shadow: 0 6px 18px #0002; }
+  figcaption { text-align: center; } figcaption b { display: block; font-size: 15px; } figcaption span { color: #7c7066; font-size: 13px; }
+</style>
+</head>
+<body>
+<h1>"남길 것" 타일 — 깨면 판이 망가지는 타일</h1>
+<p class="lead">각 판의 가운데 줄 왼쪽이 남길 타일, 나머지는 보통 타일입니다. 색(같은 색끼리 맞는 규칙)은 그대로 읽혀야 합니다.</p>
+<div class="grid" id="grid"></div>
+<script>
+const PIG = ['#c4572f', '#2f5fa7', '#d9a441'];
+const OPTS = [
+  ['now', '지금', '흐린 색 + 안쪽에 새긴 선. "무슨 뜻인지" 알기 어렵다'],
+  ['motif', 'A. 무늬를 그려 넣은 옛 타일', '흰 유약으로 꽃무늬를 손으로 그린 타일. 하나뿐인 귀한 것 → 깨지 말자'],
+  ['gold', 'B. 금테 두른 타일', '가장자리에 금선. 장식장에 둘 만한 것 → 남겨 두자'],
+  ['hand', 'D. "만지지 마" 손 아이콘을 새김', '손바닥 + 금지 사선. 뜻은 바로 읽히지만, 플레이어는 원래 타일을 직접 누르지 않음(빈칸을 침) → "이 타일은 못 누른다"로 오해할 수 있음'],
+  ['fragile', 'E. "깨지기 쉬움" 잔 아이콘을 새김', '택배 상자의 취급주의 표시(금 간 잔). "깨면 안 된다"는 규칙과 그대로 맞음'],
+  ['pins', 'C. 바닥에 고정된 타일', '네 귀퉁이에 놋쇠 못. 원래 박혀 있던 것 → 떼어내지 말자 (단, 실제로는 맞으면 떨어져서 판이 망가짐)'],
+];
+function darken(hex, k) { const n = parseInt(hex.slice(1), 16); return `rgb(${(n >> 16 & 255) * (1 - k)},${(n >> 8 & 255) * (1 - k)},${(n & 255) * (1 - k)})`; }
+function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+function tile(ctx, x, y, s, col, kind) {
+  const w = s * .84, bx = x + s * .08, by = y + s * .08, rad = s * .14;
+  ctx.fillStyle = 'rgba(61,41,31,.2)'; rr(ctx, bx + s * .03, by + s * .07, w, w, rad); ctx.fill();
+  ctx.fillStyle = darken(col, .38); rr(ctx, bx, by + s * .06, w, w, rad); ctx.fill();
+  ctx.fillStyle = col; rr(ctx, bx, by, w, w, rad); ctx.fill();
+  if (kind === 'now') {
+    ctx.fillStyle = 'rgba(128,128,128,.18)'; rr(ctx, bx, by, w, w, rad); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,.28)'; ctx.lineWidth = s * .025; rr(ctx, bx + s * .1, by + s * .1, w - s * .2, w - s * .2, rad * .6); ctx.stroke();
+    return;
+  }
+  if (kind === 'motif') { // a four-petal flower and corner dots, painted in white slip under the glaze
+    const cx = bx + w / 2, cy = by + w / 2;
+    ctx.fillStyle = 'rgba(250,246,236,.92)';
+    for (let i = 0; i < 4; i++) { ctx.save(); ctx.translate(cx, cy); ctx.rotate(i * Math.PI / 2); ctx.beginPath(); ctx.ellipse(0, -w * .17, w * .085, w * .16, 0, 0, 7); ctx.fill(); ctx.restore(); }
+    ctx.fillStyle = col; ctx.beginPath(); ctx.arc(cx, cy, w * .06, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(250,246,236,.92)';
+    for (const [dx, dy] of [[.13, .13], [.87, .13], [.13, .87], [.87, .87]]) { ctx.beginPath(); ctx.arc(bx + w * dx, by + w * dy, w * .045, 0, 7); ctx.fill(); }
+  }
+  if (kind === 'gold') {
+    const g = ctx.createLinearGradient(bx, by, bx + w, by + w); g.addColorStop(0, '#f6e3a1'); g.addColorStop(.5, '#c99a3e'); g.addColorStop(1, '#f2d98a');
+    ctx.strokeStyle = g; ctx.lineWidth = s * .05; rr(ctx, bx + s * .07, by + s * .07, w - s * .14, w - s * .14, rad * .55); ctx.stroke();
+  }
+  if (kind === 'hand' || kind === 'fragile') { // engraved: cut into the glaze, a darker groove with a light lower lip
+    const cx = bx + w / 2, cy = by + w / 2, u = w / 100;
+    const glyph = (dx, dy, style) => {
+      ctx.save(); ctx.translate(cx + dx, cy + dy); ctx.strokeStyle = style; ctx.lineWidth = 5.5 * u; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      if (kind === 'hand') {
+        ctx.beginPath(); // a palm with four fingers and a thumb
+        for (const [fx, top] of [[-14, -30], [-4, -36], [6, -34], [15, -26]]) { ctx.moveTo(fx * u, -2 * u); ctx.lineTo(fx * u, top * u); }
+        ctx.moveTo(-19 * u, -2 * u); ctx.quadraticCurveTo(-21 * u, 22 * u, 0, 24 * u); ctx.quadraticCurveTo(20 * u, 22 * u, 20 * u, -2 * u);
+        ctx.moveTo(-19 * u, 4 * u); ctx.lineTo(-29 * u, -8 * u);
+        ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 0, 36 * u, 0, 7); ctx.moveTo(-25 * u, -25 * u); ctx.lineTo(25 * u, 25 * u); ctx.stroke();
+      } else {
+        ctx.beginPath(); // a wine glass with a crack
+        ctx.moveTo(-17 * u, -32 * u); ctx.lineTo(17 * u, -32 * u); ctx.quadraticCurveTo(19 * u, 2 * u, 0, 6 * u); ctx.quadraticCurveTo(-19 * u, 2 * u, -17 * u, -32 * u);
+        ctx.moveTo(0, 6 * u); ctx.lineTo(0, 28 * u); ctx.moveTo(-14 * u, 30 * u); ctx.lineTo(14 * u, 30 * u);
+        ctx.moveTo(-6 * u, -32 * u); ctx.lineTo(-1 * u, -22 * u); ctx.lineTo(-7 * u, -14 * u); ctx.lineTo(-2 * u, -6 * u);
+        ctx.stroke();
+      }
+      ctx.restore();
+    };
+    glyph(0, 1.2 * u, 'rgba(255,255,255,.35)'); // the lit lower lip of the cut
+    glyph(0, 0, darken(col, .45));               // the groove
+  }
+  if (kind === 'pins') {
+    for (const [dx, dy] of [[.14, .14], [.86, .14], [.14, .86], [.86, .86]]) {
+      const px = bx + w * dx, py = by + w * dy, pr = w * .06;
+      ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.arc(px + 1, py + 1.5, pr, 0, 7); ctx.fill();
+      const g = ctx.createRadialGradient(px - pr * .4, py - pr * .4, 0, px, py, pr); g.addColorStop(0, '#fbeab0'); g.addColorStop(1, '#a87b2e');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, pr, 0, 7); ctx.fill();
+    }
+  }
+  // the glaze sheen, as every tile
+  const gr = ctx.createLinearGradient(bx, by, bx + w, by + w); gr.addColorStop(0, 'rgba(255,255,255,.42)'); gr.addColorStop(.55, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(0,0,0,.1)');
+  ctx.fillStyle = gr; rr(ctx, bx, by, w, w, rad); ctx.fill();
+  ctx.save(); ctx.translate(bx + w * .27, by + w * .22); ctx.rotate(-.6); ctx.scale(1, .42); ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.beginPath(); ctx.arc(0, 0, w * .13, 0, 7); ctx.fill(); ctx.restore();
+}
+for (const [kind, title, sub] of OPTS) {
+  const fig = document.createElement('figure'), cv = document.createElement('canvas');
+  const px = 300, dpr = devicePixelRatio || 1; cv.width = px * dpr; cv.height = px * dpr; cv.style.width = px + 'px';
+  fig.append(cv); fig.insertAdjacentHTML('beforeend', `<figcaption><b>${title}</b><span>${sub}</span></figcaption>`);
+  document.getElementById('grid').append(fig);
+  const ctx = cv.getContext('2d'); ctx.scale(dpr, dpr);
+  ctx.fillStyle = '#efe8dd'; ctx.fillRect(0, 0, px, px);
+  const s = 76, ox = (px - s * 3) / 2 - 8, oy = (px - s * 3) / 2 - 8;
+  ctx.fillStyle = '#bdb2a2'; rr(ctx, ox, oy, s * 3 + 16, s * 3 + 16, 16); ctx.fill();
+  const board = [[0, -1, 1], [1, 0, 1], [-1, 2, 0]], keep = [1, 0];
+  for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) {
+    const cx = ox + 8 + x * s, cy = oy + 8 + y * s;
+    ctx.fillStyle = '#ece4d7'; rr(ctx, cx + s * .03, cy + s * .03, s * .94, s * .94, s * .06); ctx.fill();
+    const k = board[y][x]; if (k < 0) continue;
+    tile(ctx, cx, cy, s, PIG[k], y === keep[0] && x === keep[1] ? kind : 'plain');
+  }
+}
+</script>
+</body>
+</html>

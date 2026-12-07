@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>딸깍 · 타일 손맛 시안</title>
+<style>
+  html, body { margin: 0; min-height: 100%; background: #e6ddd0; color: #3b3330; font: 14px/1.45 system-ui, sans-serif; }
+  .bar { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; align-items: center; padding: 14px 12px 6px; }
+  button, select { font: inherit; color: #3b3330; background: #f6f1e8; border: 1px solid #c4b8a8; border-radius: 999px; padding: 7px 14px; cursor: pointer; }
+  button.on { background: #3b3330; color: #f6f1e8; }
+  .grid { display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; padding: 10px 16px 24px; }
+  figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 100%; }
+  canvas { display: block; max-width: 100%; height: auto; border-radius: 8px; box-shadow: 0 6px 18px #0002; cursor: zoom-in; }
+  .single canvas { cursor: zoom-out; }
+  figcaption { text-align: center; max-width: 420px; }
+  figcaption b { display: block; font-size: 16px; }
+  figcaption span { color: #7c7066; font-size: 13px; }
+  .note { text-align: center; color: #7c7066; font-size: 13px; padding: 0 16px 18px; max-width: 900px; margin: 0 auto; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <select id="level"></select>
+  <button id="reseed">타일 다시 굽기 (무작위 바꾸기)</button>
+  <button id="layout">하나씩 크게</button>
+</div>
+<div class="grid" id="grid"></div>
+<p class="note">같은 판을 세 가지로 그렸습니다. ②③의 차이는 칸마다 고정된 값이라 게임에서는 판을 다시 열어도 그대로입니다("다시 굽기"는 비교용). 색 차이는 밝기·질감 위주로 작게 두어, 색 구분을 해치지 않게 했습니다. 그림을 누르면 크게 봅니다.</p>
+<script type="module">
+import { parseLevel } from '../../core/rules.js';
+
+const PIG = ['#c4572f', '#2f5fa7', '#d9a441', '#5e9c84', '#7d4e7a', '#4a5560'];
+const BLEND = { '0+1': '#7a4a93', '0+2': '#ee7a1c', '1+2': '#86ad38' };
+const VARIANTS = [
+  { key: 'now', title: '① 지금', sub: '모든 타일이 같은 광택, 같은 하이라이트 타원, 매끈한 모서리' },
+  { key: 'hand', title: '② 손으로 만든 타일', sub: '타일마다 조금씩 다른 유약 두께·모양·바늘구멍, 가장자리에 고인 유약, 창문 반사, 유약 아래 드러난 초벌 밑동' },
+  { key: 'worn', title: '③ ② + 가벼운 웨더링', sub: '줄눈의 때, 오래된 바닥의 얼룩과 이 빠진 모서리, 일부 타일의 빙렬(잔금)' },
+];
+let data, levelId = 'p-guard', salt = 7, single = -1;
+
+// ---------- small helpers ----------
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const R = (c, k) => rng(c * 7919 + k * 104729 + salt * 15485863);
+function hex2rgb(h) { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+function rgb2hsl([r, g, b]) { r /= 255; g /= 255; b /= 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b); let h = 0, s = 0; const l = (mx + mn) / 2; if (mx !== mn) { const d = mx - mn; s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn); h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h /= 6; } return [h * 360, s * 100, l * 100]; }
+const hsl = (h, s, l, a = 1) => `hsla(${h},${Math.max(0, Math.min(100, s))}%,${Math.max(0, Math.min(100, l))}%,${a})`;
+function shade(hex, dl, ds = 0, a = 1) { const [h, s, l] = rgb2hsl(hex2rgb(hex)); return hsl(h, s + ds, l + dl, a); }
+function darken(hex, k) { const [r, g, b] = hex2rgb(hex); return `rgb(${r * (1 - k)},${g * (1 - k)},${b * (1 - k)})`; }
+function blendOf(a, b) { const k = [a, b].sort().join('+'); return BLEND[k] || PIG[a]; }
+
+// a rounded rectangle as points; `wob` bends it a little, smoothly, by `seed`
+function shapePts(x, y, w, h, r, wob = 0, seed = 1) {
+  const pts = [], rnd = rng(seed), ph = [rnd() * 6.28, rnd() * 6.28, rnd() * 6.28];
+  const rs = [0, 1, 2, 3].map(() => r * (wob ? 0.8 + rnd() * 0.5 : 1));
+  const cs = [[x + w - rs[0], y + rs[0], -Math.PI / 2, rs[0]], [x + w - rs[1], y + h - rs[1], 0, rs[1]], [x + rs[2], y + h - rs[2], Math.PI / 2, rs[2]], [x + rs[3], y + rs[3], Math.PI, rs[3]]];
+  for (const [cx, cy, a0, rr] of cs) for (let i = 0; i <= 6; i++) { const a = a0 + Math.PI / 2 * i / 6; pts.push([cx + Math.cos(a) * rr, cy + Math.sin(a) * rr]); }
+  if (!wob) return pts;
+  const mx = x + w / 2, my = y + h / 2;
+  return pts.map(([px, py]) => { const a = Math.atan2(py - my, px - mx); const d = wob * w * (Math.sin(a * 2 + ph[0]) * .6 + Math.sin(a * 3 + ph[1]) * .4 + Math.sin(a * 5 + ph[2]) * .25); return [px + Math.cos(a) * d, py + Math.sin(a) * d]; });
+}
+function path(ctx, pts, dx = 0, dy = 0) { ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x + dx, y + dy) : ctx.moveTo(x + dx, y + dy)); ctx.closePath(); }
+
+// ---------- the board ----------
+function cellsOf(def) {
+  const b = parseLevel(def), out = [];
+  for (let c = 0; c < b.w * b.h; c++) {
+    const t = b.tileAt[c];
+    if (b.blocked[c]) { out.push({ c, stone: true }); continue; }
+    if (t < 0) { out.push({ c }); continue; }
+    const hp = b.initHp[t], top = b.tileColor[t], under = b.underColor[t], mix = b.mixColor[t];
+    const orig = def.orig && (def.orig[Math.floor(c / b.w)] || '')[c % b.w] === 'o';
+    let col = PIG[hp >= 2 ? top : under];
+    if (hp < 2 && mix >= 0) col = blendOf(under, mix);
+    out.push({ c, tile: true, col, stack: hp >= 2, under: PIG[under], sameUnder: under === top, orig });
+  }
+  return { w: b.w, h: b.h, cells: out };
+}
+
+function draw(canvas, def, kind, px) {
+  const { w, h, cells } = cellsOf(def);
+  const dpr = devicePixelRatio || 1;
+  canvas.width = px * dpr; canvas.height = px * dpr; canvas.style.width = px + 'px';
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const hand = kind !== 'now', worn = kind === 'worn';
+  // the page
+  const pg = ctx.createLinearGradient(0, 0, 0, px);
+  pg.addColorStop(0, worn ? '#ebe3d6' : '#efe8dd'); pg.addColorStop(1, worn ? '#d3c8b7' : '#d9cfc0');
+  ctx.fillStyle = pg; ctx.fillRect(0, 0, px, px);
+  const s = Math.floor((px * 0.84) / Math.max(w, h)), pad = s * 0.22;
+  const bw = w * s + pad * 2, bh = h * s + pad * 2, bx = (px - bw) / 2, by = (px - bh) / 2;
+  // the grout bed
+  ctx.fillStyle = '#0000001a'; path(ctx, shapePts(bx, by + 6, bw, bh, s * 0.22, hand ? 0.004 : 0, 3)); ctx.fill();
+  ctx.fillStyle = worn ? '#b3a590' : hand ? '#bbad99' : '#bdb2a2'; path(ctx, shapePts(bx, by, bw, bh, s * 0.22, hand ? 0.004 : 0, 3)); ctx.fill();
+  if (hand) speckle(ctx, bx, by, bw, bh, 900, 99, worn ? 0.16 : 0.1);
+  const ox = bx + pad, oy = by + pad;
+  // floor cells
+  for (const k of cells) {
+    const x = ox + (k.c % w) * s, y = oy + Math.floor(k.c / w) * s, r = R(k.c, 1);
+    const jx = hand ? (r() - .5) * s * 0.025 : 0, jy = hand ? (r() - .5) * s * 0.025 : 0;
+    const pts = shapePts(x + s * 0.03 + jx, y + s * 0.03 + jy, s * 0.94, s * 0.94, s * 0.06, hand ? 0.006 : 0, k.c + 11 + salt);
+    ctx.fillStyle = hand ? shade('#ece4d7', (r() - .5) * 3) : '#ece4d7'; path(ctx, pts); ctx.fill();
+    ctx.strokeStyle = '#ffffff73'; ctx.lineWidth = 1; ctx.stroke();
+    if (hand) { ctx.save(); path(ctx, pts); ctx.clip(); speckle(ctx, x, y, s, s, 40, k.c + 5, 0.12); if (worn) stain(ctx, x, y, s, k.c); ctx.restore(); }
+    if (worn && R(k.c, 9)() < 0.3) chip(ctx, x + s * 0.03 + jx, y + s * 0.03 + jy, s * 0.94, k.c, '#b3a590');
+  }
+  if (worn) grime(ctx, ox, oy, w, h, s);
+  // tiles
+  for (const k of cells) {
+    const x = ox + (k.c % w) * s, y = oy + Math.floor(k.c / w) * s;
+    if (k.stone) { stone(ctx, x, y, s, hand, k.c); continue; }
+    if (!k.tile) continue;
+    if (hand) handTile(ctx, x, y, s, k, worn); else nowTile(ctx, x, y, s, k);
+  }
+}
+
+// ---------- ① the tile as it is now (tile_art.gd) ----------
+function nowTile(ctx, x, y, s, k) {
+  const body = [x + s * 0.08, y + s * 0.08, s * 0.84, s * 0.84];
+  ctx.fillStyle = 'rgba(61,41,31,.2)'; path(ctx, shapePts(body[0] + s * 0.03, body[1] + s * 0.07, body[2], body[3], s * 0.14)); ctx.fill();
+  if (k.stack) {
+    glazedNow(ctx, body[0], body[1] + s * 0.03, body[2], s, k.sameUnder ? darken(k.under, .3) : k.under, 0.12, 0.6);
+    glazedNow(ctx, body[0], body[1] - s * 0.05, body[2], s, k.col, 0.38, 1);
+  } else glazedNow(ctx, body[0], body[1], body[2], s, k.col, 0.38, 1, k.orig);
+}
+function glazedNow(ctx, x, y, w, s, col, edgeDark, gloss, orig) {
+  const rad = s * 0.14;
+  ctx.fillStyle = darken(col, edgeDark); path(ctx, shapePts(x, y + s * 0.06, w, w, rad)); ctx.fill();
+  const pts = shapePts(x, y, w, w, rad);
+  ctx.fillStyle = col; path(ctx, pts); ctx.fill();
+  if (orig) { ctx.strokeStyle = 'rgba(0,0,0,.28)'; ctx.lineWidth = Math.max(1, s * .025); path(ctx, shapePts(x + s * .1, y + s * .1, w - s * .2, w - s * .2, rad * .6)); ctx.stroke(); return; }
+  const g = ctx.createLinearGradient(x, y, x + w, y + w);
+  g.addColorStop(0, `rgba(255,255,255,${.42 * gloss})`); g.addColorStop(.55, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(0,0,0,.1)');
+  ctx.fillStyle = g; path(ctx, pts); ctx.fill();
+  ctx.save(); ctx.translate(x + w * .27, y + w * .22); ctx.rotate(-.6); ctx.scale(1, .42);
+  ctx.fillStyle = `rgba(255,255,255,${.75 * gloss})`; ctx.beginPath(); ctx.arc(0, 0, w * .13, 0, 7); ctx.fill(); ctx.restore();
+}
+
+// ---------- ② / ③ handmade ----------
+function handTile(ctx, x, y, s, k, worn) {
+  const r = R(k.c, 2);
+  const w = s * (0.82 + r() * 0.03), bx = x + (s - w) / 2 + (r() - .5) * s * .02, by = y + (s - w) / 2 + (r() - .5) * s * .02;
+  const seed = k.c * 31 + salt;
+  // one light, from the top left: a firm, short shadow down and right
+  ctx.save(); ctx.filter = `blur(${s * 0.02}px)`; ctx.fillStyle = 'rgba(52,34,24,.26)';
+  path(ctx, shapePts(bx + s * 0.035, by + s * 0.075, w, w, s * .13, .012, seed)); ctx.fill(); ctx.restore();
+  if (k.stack) {
+    handGlaze(ctx, bx, by + s * 0.03, w, s, k.sameUnder ? darken(k.under, .25) : k.under, seed + 7, worn, true);
+    handGlaze(ctx, bx, by - s * 0.05, w, s, k.col, seed, worn, false, k);
+  } else handGlaze(ctx, bx, by, w, s, k.col, seed, worn, false, k);
+}
+
+function handGlaze(ctx, x, y, w, s, col, seed, worn, beneath, k = {}) {
+  const r = rng(seed * 13 + 1);
+  // a little life in every tile: brightness and saturation drift, hue barely moves (colour stays readable)
+  const [H, S, L] = rgb2hsl(hex2rgb(col.startsWith('#') ? col : '#' + col.match(/\d+(\.\d+)?/g).slice(0, 3).map(v => Math.round(+v).toString(16).padStart(2, '0')).join('')));
+  const h = H + (r() - .5) * 4, sa = S + (r() - .5) * 10, l = L + (r() - .5) * 7;
+  const pts = shapePts(x, y, w, w, s * (.11 + r() * .05), .012, seed);
+  // the thickness: glaze runs down the side, then stops above a bare clay foot
+  path(ctx, pts, 0, s * 0.065); ctx.fillStyle = '#d9cbb4'; ctx.fill();
+  path(ctx, pts, 0, s * 0.048); ctx.fillStyle = hsl(h, sa + 4, l - 18); ctx.fill();
+  // the face
+  path(ctx, pts); ctx.fillStyle = hsl(h, sa, l); ctx.fill();
+  ctx.save(); path(ctx, pts); ctx.clip();
+  if (k.orig) { // an unglazed tile: matte clay in the colour, a carved line
+    speckle(ctx, x, y, w, w, 60, seed, .18);
+    ctx.strokeStyle = 'rgba(0,0,0,.3)'; ctx.lineWidth = Math.max(1, s * .025);
+    path(ctx, shapePts(x + s * .1, y + s * .1, w - s * .2, w - s * .2, s * .07, .01, seed + 3)); ctx.stroke();
+    ctx.restore(); return;
+  }
+  // glaze pools thick and dark at the rim, thin and pale where it ran off the middle
+  ctx.filter = `blur(${s * 0.05}px)`;
+  ctx.lineWidth = s * (0.16 + r() * 0.06); ctx.strokeStyle = hsl(h, sa + 12, l - 14, .55); path(ctx, pts); ctx.stroke();
+  ctx.filter = 'none';
+  const cx = x + w * (.42 + r() * .16), cy = y + w * (.4 + r() * .16);
+  const rg = ctx.createRadialGradient(cx, cy, 0, cx, cy, w * .5);
+  rg.addColorStop(0, hsl(h, sa - 10, l + 9, .45)); rg.addColorStop(1, hsl(h, sa, l, 0));
+  ctx.fillStyle = rg; ctx.fillRect(x, y, w, w);
+  // where the glaze breaks over the top and left edges it goes thin: a pale line
+  const eg = ctx.createLinearGradient(x, y, x + w * .6, y + w * .6);
+  eg.addColorStop(0, 'rgba(255,248,235,.55)'); eg.addColorStop(1, 'rgba(255,248,235,0)');
+  ctx.lineWidth = s * .03; ctx.strokeStyle = eg; path(ctx, pts, s * .012, s * .012); ctx.stroke();
+  // pinholes
+  const nph = Math.floor(r() * 4);
+  for (let i = 0; i < nph; i++) {
+    const px = x + w * (.15 + r() * .7), py = y + w * (.15 + r() * .7), pr = s * (.008 + r() * .01);
+    ctx.fillStyle = hsl(h, sa, l - 22, .55); ctx.beginPath(); ctx.arc(px, py, pr, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.arc(px - pr * .4, py - pr * .4, pr * .45, 0, 7); ctx.fill();
+  }
+  if (worn && !beneath && r() < .45) crazing(ctx, x, y, w, seed);
+  // the light, caught in the glaze: a broad soft sheen on the upper left, shaped a little differently on
+  // every tile by its uneven surface, and one small sharp glint (the same light for all tiles)
+  {
+    const cx = x + w * (.32 + (r() - .5) * .06), cy = y + w * (.25 + (r() - .5) * .05);
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(-.35 + (r() - .5) * .4); ctx.scale(1, .38 + r() * .12);
+    const sg = ctx.createRadialGradient(0, 0, 0, 0, 0, w * .3);
+    sg.addColorStop(0, `rgba(255,252,244,${beneath ? .12 : .38})`); sg.addColorStop(1, 'rgba(255,252,244,0)');
+    ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(0, 0, w * .3, 0, 7); ctx.fill(); ctx.restore();
+    if (!beneath) {
+      ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.beginPath();
+      ctx.ellipse(x + w * (.2 + r() * .05), y + w * (.17 + r() * .04), w * .03, w * .018, -.5, 0, 7); ctx.fill();
+    }
+  }
+  ctx.restore();
+  if (worn && !beneath && rng(seed * 5)() < .18) chip(ctx, x, y, w, seed, '#e3d6c0');
+}
+
+function stone(ctx, x, y, s, hand, c) {
+  const pts = shapePts(x + s * .07, y + s * .07, s * .86, s * .86, s * .1, hand ? .02 : 0, c + 77);
+  path(ctx, pts, 0, s * .05); ctx.fillStyle = darken('#6e655c', .35); ctx.fill();
+  path(ctx, pts); ctx.fillStyle = '#6e655c'; ctx.fill();
+  if (hand) { ctx.save(); path(ctx, pts); ctx.clip(); speckle(ctx, x, y, s, s, 80, c, .25); ctx.restore(); }
+  ctx.strokeStyle = 'rgba(0,0,0,.22)'; ctx.lineWidth = Math.max(1, s * .03); ctx.beginPath();
+  ctx.moveTo(x + s * .29, y + s * .31); ctx.lineTo(x + s * .52, y + s * .48); ctx.lineTo(x + s * .65, y + s * .76); ctx.stroke();
+}
+
+// ---------- texture ----------
+function speckle(ctx, x, y, w, h, n, seed, a) {
+  const r = rng(seed * 97 + salt);
+  for (let i = 0; i < n; i++) {
+    const dark = r() < .7;
+    ctx.fillStyle = dark ? `rgba(90,70,50,${a * r()})` : `rgba(255,255,255,${a * r()})`;
+    ctx.fillRect(x + r() * w, y + r() * h, .6 + r() * 1.2, .6 + r() * 1.2);
+  }
+}
+function stain(ctx, x, y, s, c) {
+  const r = R(c, 4);
+  if (r() > .35) return;
+  const cx = x + s * (.2 + r() * .6), cy = y + s * (.2 + r() * .6), rad = s * (.15 + r() * .3);
+  const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, rad);
+  g.addColorStop(0, 'rgba(120,95,60,.10)'); g.addColorStop(.7, 'rgba(120,95,60,.06)'); g.addColorStop(1, 'rgba(120,95,60,0)');
+  ctx.fillStyle = g; ctx.fillRect(x, y, s, s);
+}
+function grime(ctx, ox, oy, w, h, s) {
+  for (let gy = 0; gy <= h; gy++) for (let gx = 0; gx <= w; gx++) {
+    const r = R(gx * 31 + gy, 6);
+    if (r() < .45) continue;
+    const cx = ox + gx * s + (r() - .5) * s * .1, cy = oy + gy * s + (r() - .5) * s * .1, rad = s * (.08 + r() * .14);
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, rad);
+    g.addColorStop(0, 'rgba(70,52,34,.32)'); g.addColorStop(1, 'rgba(70,52,34,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, rad, 0, 7); ctx.fill();
+  }
+}
+function crazing(ctx, x, y, w, seed) {
+  const r = rng(seed * 3 + 9);
+  ctx.strokeStyle = 'rgba(40,28,20,.22)'; ctx.lineWidth = .7;
+  for (let i = 0; i < 5 + r() * 5; i++) {
+    let px = x + r() * w, py = y + r() * w, a = r() * 6.28;
+    ctx.beginPath(); ctx.moveTo(px, py);
+    for (let j = 0; j < 4 + r() * 4; j++) { a += (r() - .5) * 1.6; px += Math.cos(a) * w * .07; py += Math.sin(a) * w * .07; ctx.lineTo(px, py); }
+    ctx.stroke();
+  }
+}
+// a small piece knocked off a corner, showing what lies under
+function chip(ctx, x, y, w, seed, under) {
+  const r = rng(seed * 17 + 3), corner = Math.floor(r() * 4), cs = w * (.08 + r() * .07);
+  const cx = corner % 2 ? x + w : x, cy = corner > 1 ? y + w : y, sx = corner % 2 ? -1 : 1, sy = corner > 1 ? -1 : 1;
+  ctx.fillStyle = under; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + sx * cs, cy); ctx.lineTo(cx + sx * cs * .45, cy + sy * cs * .55); ctx.lineTo(cx, cy + sy * cs * .9); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = 1; ctx.stroke();
+}
+
+// ---------- page ----------
+function render() {
+  const def = data.levels.find(l => l.id === levelId);
+  const grid = document.getElementById('grid');
+  grid.innerHTML = ''; grid.classList.toggle('single', single >= 0);
+  const size = single >= 0 ? Math.min(760, innerWidth - 32) : Math.min(420, Math.floor((innerWidth - 80) / 3) < 300 ? innerWidth - 32 : Math.floor((innerWidth - 80) / 3));
+  VARIANTS.forEach((v, i) => {
+    if (single >= 0 && i !== single) return;
+    const fig = document.createElement('figure'), cv = document.createElement('canvas');
+    fig.append(cv); fig.insertAdjacentHTML('beforeend', `<figcaption><b>${v.title}</b><span>${v.sub}</span></figcaption>`);
+    grid.append(fig); draw(cv, def, v.key, size);
+    cv.onclick = () => { single = single >= 0 ? -1 : i; document.getElementById('layout').textContent = single >= 0 ? '셋 나란히' : '하나씩 크게'; render(); };
+  });
+  if (single >= 0) {
+    const nav = document.createElement('div'); nav.className = 'bar';
+    VARIANTS.forEach((v, i) => { const b = document.createElement('button'); b.textContent = v.title; b.classList.toggle('on', i === single); b.onclick = () => { single = i; render(); }; nav.append(b); });
+    grid.prepend(nav); grid.style.flexDirection = 'column'; grid.style.alignItems = 'center';
+  } else { grid.style.flexDirection = ''; grid.style.alignItems = ''; }
+}
+document.getElementById('reseed').onclick = () => { salt = (salt * 31 + 17) % 9973; render(); };
+document.getElementById('layout').onclick = () => { single = single >= 0 ? -1 : 1; document.getElementById('layout').textContent = single >= 0 ? '셋 나란히' : '하나씩 크게'; render(); };
+addEventListener('resize', render);
+const PICK = ['p-guard', 'p-under', 'p-athand', 'p-mix5', 'p-twice', 'p-08', 'p-06', 'p-mask'];
+fetch('../../godot/data/levels.json').then(r => r.json()).then(d => {
+  data = d;
+  const sel = document.getElementById('level');
+  for (const id of PICK) { const l = d.levels.find(x => x.id === id); if (!l) continue; const o = document.createElement('option'); o.value = id; o.textContent = (l.ko?.name || l.name) + ` (${id})`; sel.append(o); }
+  sel.value = levelId; sel.onchange = () => { levelId = sel.value; render(); };
+  render();
+});
+</script>
+</body>
+</html>
