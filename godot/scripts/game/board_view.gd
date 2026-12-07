@@ -711,14 +711,15 @@ func _draw_tool_under(ci: CanvasItem, active_tool: String) -> void:
 			for k in 6:
 				if m & (1 << k):
 					ks.append(k)
-			if ks.size() < 2:
+			if ks.size() != 2:
 				continue
-			var at := center_of(c)
+			# a faint tile of the colour the two make together (designer, 2026-12-07; was a ring of the
+			# two colours): small where it could go, full size where it is about to be set down
 			var is_target := c == target_c
-			var rad := _cell * (0.31 if is_target else 0.24)
-			var alpha := 0.92 if is_target else 0.6
-			ci.draw_arc(at, rad, -PI * 0.5, PI * 0.5, 20, Color(PIGMENTS[ks[0]], alpha), 3.0, true)
-			ci.draw_arc(at, rad, PI * 0.5, PI * 1.5, 20, Color(PIGMENTS[ks[1]], alpha), 3.0, true)
+			var r := _cell_rect(c)
+			if not is_target:
+				r = r.grow(-_cell * 0.22)
+			Tiles.draw_tile(ci, r, Tiles.look(PIGMENTS[ks[0]], PIGMENTS[ks[0]], PIGMENTS[ks[1]], 1), 0.0, 1.0, 0.5 if is_target else 0.42)
 		if target_c >= 0 and Rules.can_palette(board, hp, target_c):
 			var from := center_of(target_c)
 			for t in Rules.palette_sources(board, hp, target_c):
@@ -731,7 +732,17 @@ func _draw_drag_ghost(ci: CanvasItem) -> void:
 	if _drag_kind == "tape":
 		Tiles.draw_stone(ci, r, true, alpha)
 	elif _drag_kind == "palette":
-		Tiles.draw_tile(ci, r.grow(-_cell * 0.1), Tiles.look(Color("#f4efe6"), Color("#f4efe6"), null, 1), 0.6, 1.0, alpha)
+		# a blank tile; over a cell where it can go, it already shows the colour it will be glazed in
+		var lk := Tiles.look(Color("#f4efe6"), Color("#f4efe6"), null, 1)
+		if _drag_cell >= 0 and Rules.can_palette(board, hp, _drag_cell):
+			var ks: Array[int] = []
+			var m := Rules.palette_mask(board, hp, _drag_cell)
+			for k in 6:
+				if m & (1 << k):
+					ks.append(k)
+			if ks.size() == 2:
+				lk = Tiles.look(PIGMENTS[ks[0]], PIGMENTS[ks[0]], PIGMENTS[ks[1]], 1)
+		Tiles.draw_tile(ci, r.grow(-_cell * 0.1), lk, 0.6, 1.0, alpha)
 
 
 ## Lines of sight from the cell under the pointer / cursor, or null.
