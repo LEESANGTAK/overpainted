@@ -16,6 +16,13 @@ const SLATE := Color("#6e655c")
 const STONE := Color("#b9ad98")
 const SHADOW := Color(0.24, 0.16, 0.12)
 
+## A two-colour tile is glazed in the colour the two make together (designer, 2026-12-07), by pigment
+## index pair: red + blue purple, red + yellow orange (brighter than the red), blue + yellow a yellow
+## green (apart from the sage green pigment). Other pairs: halfway between the two.
+const BLENDS := {
+	"0+1": Color("#7a4a93"), "0+2": Color("#ee7a1c"), "1+2": Color("#86ad38"),
+}
+
 
 ## A rounded rectangle as a polygon (draw_polygon has no corners of its own).
 static func rounded(r: Rect2, rad: float, seg := 5) -> PackedVector2Array:
@@ -49,6 +56,17 @@ static func gradient(ci: CanvasItem, pts: PackedVector2Array, r: Rect2, a: Color
 	ci.draw_polygon(pts, cols)
 
 
+## The colour a tile of pigments `a` and `b` is glazed in.
+static func blend(a: Color, b: Color) -> Color:
+	var i := PIGMENTS.find(a)
+	var j := PIGMENTS.find(b)
+	if i >= 0 and j >= 0:
+		var key := "%d+%d" % [mini(i, j), maxi(i, j)]
+		if BLENDS.has(key):
+			return BLENDS[key]
+	return a.lerp(b, 0.5)
+
+
 ## The look of one tile: {top, under, mix (Color, alpha 0 if none), layers, orig}.
 static func look(top: Color, under: Color, mix: Variant, layers: int, orig := false) -> Dictionary:
 	return {"top": top, "under": under, "mix": mix, "layers": layers, "orig": orig}
@@ -62,25 +80,26 @@ static func draw_tile(ci: CanvasItem, r: Rect2, lk: Dictionary, lift := 0.0, glo
 	var sh := Rect2(r.position + Vector2(s * (0.03 + lift * 0.06), s * (0.07 + lift * 0.12)), r.size).grow(-s * 0.08)
 	fill(ci, rounded(sh, s * 0.14), Color(SHADOW, (0.20 + lift * 0.08) * a))
 	if lk.layers >= 2:
-		# a double coat: the coat beneath shows as a wide rim, the top coat sits on it, smaller and raised
-		_glazed(ci, r.grow(-s * 0.06), lk.under, null, s, gloss * 0.6, a, false)
-		_glazed(ci, Rect2(r.position + Vector2(0, -s * 0.06), r.size).grow(-s * 0.19), lk.top, null, s * 0.8, gloss, a, false)
+		# a stack (designer, 2026-12-07): the top tile covers the one beneath exactly; the one beneath
+		# shows only as a band of its colour along the bottom, under the top tile's own edge
+		var body := r.grow(-s * 0.08)
+		_glazed(ci, Rect2(body.position + Vector2(0, s * 0.03), body.size), lk.under, null, s, gloss * 0.6, a, false, 0.12)
+		_glazed(ci, Rect2(body.position + Vector2(0, -s * 0.05), body.size), lk.top, null, s, gloss, a, false)
 	else:
 		_glazed(ci, r.grow(-s * 0.08), lk.top, lk.mix, s, gloss, a, lk.orig)
 
 
-static func _glazed(ci: CanvasItem, r: Rect2, col: Color, mix: Variant, s: float, gloss: float, a: float, orig: bool) -> void:
+## `edge_dark`: how much darker the tile's edge (its thickness) is than its face.
+static func _glazed(ci: CanvasItem, r: Rect2, col: Color, mix: Variant, s: float, gloss: float, a: float, orig: bool, edge_dark := 0.38) -> void:
 	var rad := s * 0.14
+	if mix != null:
+		col = blend(col, mix)
 	var edge := Rect2(r.position + Vector2(0, s * 0.06), r.size)
-	fill(ci, rounded(edge, rad), Color(col.darkened(0.38), a))
+	fill(ci, rounded(edge, rad), Color(col.darkened(edge_dark), a))
 	var body := rounded(r, rad)
 	if orig:
 		col = col.lerp(Color(col.get_luminance(), col.get_luminance(), col.get_luminance()), 0.25)
 	fill(ci, body, Color(col, a))
-	if mix != null:
-		var tri := PackedVector2Array([Vector2(r.end.x + 2, r.position.y - 2), Vector2(r.end.x + 2, r.end.y + 2), Vector2(r.position.x - 2, r.end.y + 2)])
-		for poly in Geometry2D.intersect_polygons(body, tri):
-			ci.draw_colored_polygon(poly, Color(mix, a))
 	if orig:
 		# original: unglazed and matte, with a carved line inside (it is not to be broken)
 		var inner := rounded(r.grow(-s * 0.1), rad * 0.6)

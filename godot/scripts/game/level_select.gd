@@ -175,6 +175,8 @@ class BoardCard extends Button:
 				continue
 			var top := Tiles.PIGMENTS[board.tile_color[t] if board.init_hp[t] >= 2 else board.under_color[t]]
 			if not cleared:
+				if board.init_hp[t] == 1 and board.mix_color[t] >= 0:
+					top = Tiles.blend(top, Tiles.PIGMENTS[board.mix_color[t]])
 				var pts := Tiles.rounded(r.grow(-cell * 0.1), cell * 0.16)
 				draw_colored_polygon(pts, Color(top, 0.16))
 				pts.append(pts[0])

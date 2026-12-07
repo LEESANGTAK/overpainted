@@ -168,7 +168,9 @@ func _run() -> void:
 		heard.clear()
 		for m in Solver.analyze(play.board).solution:
 			await _strike(m.cell)
-		var want := "peel" if level_id == "p-twice" else "lift_mix"
+		var want := "lift" if level_id == "p-twice" else "lift_mix" # a stack's top tile clacks like any tile
+		if level_id == "p-twice":
+			_check(not heard.has("peel"), "a stacked tile still made its own sound: %s" % [heard])
 		_check(heard.has(want), "%s made no %s sound: %s" % [level_id, want, heard])
 	game.open_level(0)
 	heard.clear()

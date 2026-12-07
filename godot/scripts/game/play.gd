@@ -355,16 +355,14 @@ func _on_cell_pressed(c: int) -> void:
 	_refresh()
 
 
-## The sound of a strike: a top coat taken with a coat left (it tells the player something stayed),
-## else a mixed tile lifted, else paint lifted.
+## The sound of a strike: a two-colour tile lifted, else the one clack. The top tile of a stack makes
+## the same clack as any tile (designer, 2026-12-07: the tile beneath shows itself, no sound needed).
 func _lift_sound(hits: Array) -> String:
 	var mixed := false
 	for t in hits:
 		if Rules.is_added(board, t):
 			continue
-		if hp[t] >= 2:
-			return "peel"
-		mixed = mixed or Rules.is_mixed(board, t)
+		mixed = mixed or (Rules.is_mixed(board, t) and hp[t] == 1)
 	return "lift_mix" if mixed else "lift"
 
 

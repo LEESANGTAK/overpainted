@@ -4,7 +4,6 @@ extends Node
 ## centre, so they sit under the music rather than on top of it.
 ##
 ##   lift      a matched tile clacks and hops off (ceramic, 2026-12-07)
-##   peel      a stacked tile loses its top tile (lighter, higher)
 ##   lift_mix  a two-colour tile hops off (a double click)
 ##   ruin      a tile that must stay was broken
 ##   miss      a strike with no match: the tiles the light reached rock in place
@@ -107,7 +106,6 @@ const D6 := 1174.66
 
 func _build_all() -> void:
 	_streams.lift = _wav(_sum([_scrape(0.30, 3200.0, 500.0, 1.0), _thock(0.12, D3 * 0.75, 0.6)]))
-	_streams.peel = _wav(_sum([_scrape(0.20, 5200.0, 1600.0, 0.7), _thock(0.08, A3, 0.35)]))
 	_streams.lift_mix = _wav(_sum([_scrape(0.30, 3200.0, 500.0, 1.0), _thock(0.12, D3 * 0.75, 0.4), _thock(0.12, A3 * 0.75, 0.35)]))
 	_streams.drop = _wav(_sum([_thock(0.06, D3 * 1.5, 0.35), _chirp(0.09, D6 * 0.8, D6 * 1.7, 0.22)]))
 	_streams.soak = _wav(_sum([_hush(1.6, 2600.0, 500.0, 0.11), _crackle(1.2, 0.05, 7000.0)]))
