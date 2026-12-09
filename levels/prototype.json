@@ -73,25 +73,49 @@
   ],
   "levels": [
     {
-      "id": "p-01",
+      "id": "t-row",
       "chapter": "solvent",
-      "name": "First Solvent",
+      "name": "Side by Side",
       "rows": [
-        "A...A",
-        ".....",
-        "B...B"
+        "...",
+        "B.B",
+        "..."
       ],
-      "par": 2,
+      "guide": true,
+      "ko": {
+        "name": "나란히"
+      },
+      "par": 1,
       "metrics": {
         "pRandom": 1,
         "trapBits": 0,
-        "startMoves": 2,
-        "startSafe": 2,
-        "optimalSolutions": 2,
-        "states": 4
-      },
+        "startMoves": 1,
+        "startSafe": 1,
+        "optimalSolutions": 1,
+        "states": 2
+      }
+    },
+    {
+      "id": "t-col",
+      "chapter": "solvent",
+      "name": "One Above",
+      "rows": [
+        ".A.",
+        "...",
+        ".A."
+      ],
+      "guide": true,
       "ko": {
-        "name": "첫 용제"
+        "name": "위아래"
+      },
+      "par": 1,
+      "metrics": {
+        "pRandom": 1,
+        "trapBits": 0,
+        "startMoves": 1,
+        "startSafe": 1,
+        "optimalSolutions": 1,
+        "states": 2
       }
     },
     {
@@ -116,7 +140,8 @@
       },
       "ko": {
         "name": "십자"
-      }
+      },
+      "guide": true
     },
     {
       "id": "p-alone",
@@ -138,6 +163,29 @@
         "startSafe": 3,
         "optimalSolutions": 3,
         "states": 7
+      }
+    },
+    {
+      "id": "t-six",
+      "chapter": "solvent",
+      "name": "Six",
+      "rows": [
+        "....",
+        "A..B",
+        "B...",
+        "AAA."
+      ],
+      "ko": {
+        "name": "여섯"
+      },
+      "par": 3,
+      "metrics": {
+        "pRandom": 0.4444,
+        "trapBits": 1.17,
+        "startMoves": 3,
+        "startSafe": 2,
+        "optimalSolutions": 3,
+        "states": 9
       }
     },
     {
@@ -184,6 +232,29 @@
         "startSafe": 3,
         "optimalSolutions": 5,
         "states": 21
+      }
+    },
+    {
+      "id": "t-third",
+      "chapter": "solvent",
+      "name": "A Third Colour",
+      "rows": [
+        "..B..",
+        "A....",
+        ".B.B.",
+        "CACB."
+      ],
+      "ko": {
+        "name": "세 번째 색"
+      },
+      "par": 4,
+      "metrics": {
+        "pRandom": 0.3333,
+        "trapBits": 1.58,
+        "startMoves": 3,
+        "startSafe": 1,
+        "optimalSolutions": 1,
+        "states": 11
       }
     },
     {
@@ -1074,7 +1145,7 @@
       },
       "par": 5,
       "metrics": {
-        "pRandom": 0.000798,
+        "pRandom": 0.0008,
         "trapBits": 10.29,
         "startMoves": 13,
         "startSafe": 1,
@@ -1528,7 +1599,7 @@
       },
       "par": 6,
       "metrics": {
-        "pRandom": 0.00000878,
+        "pRandom": 0,
         "trapBits": 16.8,
         "startMoves": 21,
         "startSafe": 1,
@@ -1617,7 +1688,7 @@
       },
       "par": 4,
       "metrics": {
-        "pRandom": 0.00154,
+        "pRandom": 0.0015,
         "trapBits": 9.34,
         "startMoves": 4,
         "startSafe": 1,
@@ -1647,13 +1718,13 @@
       },
       "par": 4,
       "metrics": {
-        "pRandom": 0.00667,
+        "pRandom": 0.0067,
         "trapBits": 7.23,
         "startMoves": 5,
         "startSafe": 1,
         "optimalSolutions": 1,
         "states": 34,
-        "pCareful": 0.00667
+        "pCareful": 0.0067
       }
     },
     {
@@ -1680,13 +1751,13 @@
       },
       "par": 6,
       "metrics": {
-        "pRandom": 0.000439,
+        "pRandom": 0.0004,
         "trapBits": 11.15,
         "startMoves": 19,
         "startSafe": 1,
         "optimalSolutions": 1,
         "states": 276,
-        "pCareful": 0.00154
+        "pCareful": 0.0015
       }
     },
     {
@@ -1716,13 +1787,13 @@
       },
       "par": 4,
       "metrics": {
-        "pRandom": 0.000625,
+        "pRandom": 0.0006,
         "trapBits": 10.64,
         "startMoves": 8,
         "startSafe": 1,
         "optimalSolutions": 1,
         "states": 79,
-        "pCareful": 0.00132
+        "pCareful": 0.0013
       }
     },
     {
@@ -1752,7 +1823,7 @@
       },
       "par": 4,
       "metrics": {
-        "pRandom": 0.00068,
+        "pRandom": 0.0007,
         "trapBits": 10.52,
         "startMoves": 7,
         "startSafe": 1,
@@ -1782,7 +1853,7 @@
       },
       "par": 4,
       "metrics": {
-        "pRandom": 0.000406,
+        "pRandom": 0.0004,
         "trapBits": 11.27,
         "startMoves": 11,
         "startSafe": 1,
@@ -1812,7 +1883,7 @@
       },
       "par": 5,
       "metrics": {
-        "pRandom": 0.000126,
+        "pRandom": 0.0001,
         "trapBits": 12.95,
         "startMoves": 10,
         "startSafe": 1,
@@ -1837,7 +1908,7 @@
       },
       "par": 6,
       "metrics": {
-        "pRandom": 0.0000601,
+        "pRandom": 0.0001,
         "trapBits": 14.02,
         "startMoves": 11,
         "startSafe": 1,

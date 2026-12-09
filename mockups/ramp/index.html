@@ -1,0 +1,71 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>1장 경사 후보</title><style>
+body{margin:0;padding:28px;font-family:"Noto Sans KR",system-ui,sans-serif;background:linear-gradient(#efe8dd,#d9cfc0);color:#4a3f36;min-height:100vh}
+h1{font-size:24px;margin:0 0 6px}h2{font-size:18px;margin:34px 0 4px}.lead{color:#7a6e62;margin:0 0 14px;font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+.card{background:#f6f1e9;border-radius:12px;padding:14px 16px;box-shadow:0 2px 8px #0001;width:210px}
+.card.ref{background:#e4dbcd;opacity:.85}.card h3{margin:0 0 10px;font-size:17px}
+.card p{margin:4px 0;font-size:13px}.card em{color:#b0402a;font-style:normal;font-weight:700}.card small{color:#8a7e72}.n{color:#8a6a3a}
+.board{display:grid;grid-template-columns:repeat(var(--w),32px);gap:4px;padding:6px;background:#bdb2a2;border-radius:8px;width:max-content;margin-bottom:8px}
+.board b,.board s{width:32px;height:32px;border-radius:5px;display:block;position:relative}
+.board s{background:#ece4d7}.board b{background:linear-gradient(135deg,color-mix(in srgb,var(--c),#fff 22%),var(--c));box-shadow:inset 0 -3px #0002}
+.board i{position:absolute;inset:9px;border-radius:50%;border:3px solid}.board i.ok{border-color:#5e9c84}.board i.bad{border-color:#b0402a}
+.slot{font-size:13px;color:#6e655c;background:#fff8;padding:4px 10px;border-radius:20px;display:inline-block;margin:6px 0}
+</style></head><body>
+<h1>1장 난이도 경사 · 중간 판 후보</h1>
+<p class="lead">동그라미 = 처음 보는 사람이 본능적으로 고를 첫수 (초록: 안전, 빨강: 그 수로 판이 막힘). 흐린 카드는 지금 있는 판.</p>
+<h2>A · 6장 2색 — 1-4 외톨이와 p-03 사이</h2>
+<div class="slot">지금: 외톨이 4장 → p-03 8장 (두 배)</div>
+<div class="row"><div class="card ref"><h3>지금 1-4 외톨이</h3><div class="board" style="--w:3"><b style="--c:#c4572f"></b><s></s><b style="--c:#c4572f"></b><s></s><b style="--c:#c4572f"></b><s><i class="ok"></i></s><b style="--c:#c4572f"></b><s></s><s></s></div>
+  <p>타일 4 · 1색 · 최소 2수</p>
+  <p>아무렇게나 둬도 클리어 <b>60%</b></p>
+  <p>본능 첫수: 안전 <small>(첫수로 질 확률 40%)</small></p><p class="n">앞</p></div><div class="card"><h3>A1</h3><div class="board" style="--w:4"><s></s><s></s><s></s><s></s><b style="--c:#c4572f"></b><s></s><b style="--c:#2f5fa7"></b><b style="--c:#c4572f"></b><b style="--c:#2f5fa7"></b><s></s><s><i class="ok"></i></s><s></s><b style="--c:#c4572f"></b><s></s><s></s><b style="--c:#c4572f"></b></div>
+  <p>타일 6 · 2색 · 최소 3수</p>
+  <p>아무렇게나 둬도 클리어 <b>100%</b></p>
+  <p>본능 첫수: 안전 <small>(첫수로 질 확률 0%)</small></p></div><div class="card"><h3>A2</h3><div class="board" style="--w:4"><s></s><s></s><b style="--c:#2f5fa7"></b><b style="--c:#2f5fa7"></b><s></s><b style="--c:#c4572f"></b><b style="--c:#2f5fa7"></b><s><i class="ok"></i></s><s></s><s></s><s></s><s></s><s></s><b style="--c:#2f5fa7"></b><b style="--c:#c4572f"></b><s></s></div>
+  <p>타일 6 · 2색 · 최소 3수</p>
+  <p>아무렇게나 둬도 클리어 <b>100%</b></p>
+  <p>본능 첫수: 안전 <small>(첫수로 질 확률 0%)</small></p></div><div class="card"><h3>A3</h3><div class="board" style="--w:4"><s></s><b style="--c:#2f5fa7"></b><b style="--c:#c4572f"></b><b style="--c:#2f5fa7"></b><s></s><b style="--c:#c4572f"></b><s><i class="ok"></i></s><s></s><s></s><s></s><s></s><s></s><s></s><b style="--c:#2f5fa7"></b><b style="--c:#2f5fa7"></b><s></s></div>
+  <p>타일 6 · 2색 · 최소 3수</p>
+  <p>아무렇게나 둬도 클리어 <b>83%</b></p>
+  <p>본능 첫수: 안전 <small>(첫수로 질 확률 0%)</small></p></div><div class="card"><h3>A4</h3><div class="board" style="--w:5"><s></s><s></s><s></s><s></s><s></s><s></s><b style="--c:#2f5fa7"></b><b style="--c:#c4572f"></b><s></s><s></s><s></s><s></s><s><i class="ok"></i></s><b style="--c:#2f5fa7"></b><s></s><b style="--c:#c4572f"></b><b style="--c:#2f5fa7"></b><b style="--c:#2f5fa7"></b><s></s><s></s></div>
+  <p>타일 6 · 2색 · 최소 3수</p>
+  <p>아무렇게나 둬도 클리어 <b>50%</b></p>
+  <p>본능 첫수: 안전 <small>(첫수로 질 확률 41%)</small></p></div><div class="card"><h3>A5</h3><div class="board" style="--w:4"><s></s><s></s><s></s><s></s><b style="--c:#c4572f"></b><s></s><s></s><b style="--c:#2f5fa7"></b><b style="--c:#2f5fa7"></b><s></s><s></s><s><i class="ok"></i></s><b style="--c:#c4572f"></b><b style="--c:#c4572f"></b><b style="--c:#c4572f"></b><s></s></div>
+  <p>타일 6 · 2색 · 최소 3수</p>
+  <p>아무렇게나 둬도 클리어 <b>44%</b></p>
+  <p>본능 첫수: 안전 <small>(첫수로 질 확률 2%)</small></p></div><div class="card"><h3>A6</h3><div class="board" style="--w:5"><b style="--c:#c4572f"></b><b style="--c:#2f5fa7"></b><s><i class="ok"></i></s><s></s><s></s><s></s><s></s><s></s><s></s><b style="--c:#c4572f"></b><s></s><s></s><b style="--c:#2f5fa7"></b><b style="--c:#c4572f"></b><b style="--c:#c4572f"></b><s></s><s></s><s></s><s></s><s></s></div>
+  <p>타일 6 · 2색 · 최소 3수</p>
+  <p>아무렇게나 둬도 클리어 <b>44%</b></p>
+  <p>본능 첫수: 안전 <small>(첫수로 질 확률 1%)</small></p></div><div class="card ref"><h3>지금 1-5 p-03</h3><div class="board" style="--w:5"><s><i class="ok"></i></s><b style="--c:#c4572f"></b><s></s><s></s><b style="--c:#c4572f"></b><b style="--c:#c4572f"></b><s></s><b style="--c:#c4572f"></b><s></s><b style="--c:#2f5fa7"></b><s></s><s></s><s></s><s></s><s></s><s></s><s></s><b style="--c:#2f5fa7"></b><b style="--c:#c4572f"></b><b style="--c:#c4572f"></b></div>
+  <p>타일 8 · 2색 · 최소 4수</p>
+  <p>아무렇게나 둬도 클리어 <b>26%</b></p>
+  <p>본능 첫수: 안전 <small>(첫수로 질 확률 53%)</small></p><p class="n">뒤</p></div></div>
+<h2>B · 8~9장 3색 — 1-6과 1-7 사이</h2>
+<div class="slot">지금: 8장 2색 → 12장 3색 (타일과 색이 한꺼번에)</div>
+<div class="row"><div class="card ref"><h3>지금 1-6</h3><div class="board" style="--w:5"><b style="--c:#2f5fa7"></b><b style="--c:#c4572f"></b><s></s><s></s><s></s><s><i class="bad"></i></s><b style="--c:#2f5fa7"></b><s></s><s></s><s></s><s></s><s></s><b style="--c:#2f5fa7"></b><b style="--c:#2f5fa7"></b><b style="--c:#c4572f"></b><s></s><s></s><s></s><b style="--c:#c4572f"></b><b style="--c:#c4572f"></b></div>
+  <p>타일 8 · 2색 · 최소 4수</p>
+  <p>아무렇게나 둬도 클리어 <b>12%</b></p>
+  <p>본능 첫수: <em>짐</em> <small>(첫수로 질 확률 36%)</small></p><p class="n">앞</p></div><div class="card"><h3>B1</h3><div class="board" style="--w:5"><b style="--c:#c4572f"></b><b style="--c:#c4572f"></b><b style="--c:#c4572f"></b><b style="--c:#2f5fa7"></b><s></s><b style="--c:#d9a441"></b><s></s><b style="--c:#c4572f"></b><s></s><s></s><s><i class="ok"></i></s><s></s><s></s><s></s><s></s><b style="--c:#d9a441"></b><b style="--c:#c4572f"></b><b style="--c:#2f5fa7"></b><s></s><s></s></div>
+  <p>타일 9 · 3색 · 최소 4수</p>
+  <p>아무렇게나 둬도 클리어 <b>39%</b></p>
+  <p>본능 첫수: 안전 <small>(첫수로 질 확률 1%)</small></p></div><div class="card"><h3>B2</h3><div class="board" style="--w:5"><s></s><b style="--c:#c4572f"></b><b style="--c:#d9a441"></b><s></s><b style="--c:#2f5fa7"></b><b style="--c:#d9a441"></b><s></s><s><i class="ok"></i></s><s></s><b style="--c:#d9a441"></b><s></s><b style="--c:#c4572f"></b><b style="--c:#c4572f"></b><s></s><s></s><b style="--c:#2f5fa7"></b><s></s><s></s><s></s><b style="--c:#c4572f"></b></div>
+  <p>타일 9 · 3색 · 최소 4수</p>
+  <p>아무렇게나 둬도 클리어 <b>36%</b></p>
+  <p>본능 첫수: 안전 <small>(첫수로 질 확률 12%)</small></p></div><div class="card"><h3>B3</h3><div class="board" style="--w:5"><s></s><s><i class="bad"></i></s><b style="--c:#2f5fa7"></b><s></s><s></s><b style="--c:#c4572f"></b><s></s><s></s><s></s><s></s><s></s><b style="--c:#2f5fa7"></b><s></s><b style="--c:#2f5fa7"></b><s></s><b style="--c:#d9a441"></b><b style="--c:#c4572f"></b><b style="--c:#d9a441"></b><b style="--c:#2f5fa7"></b><s></s></div>
+  <p>타일 8 · 3색 · 최소 4수</p>
+  <p>아무렇게나 둬도 클리어 <b>33%</b></p>
+  <p>본능 첫수: <em>짐</em> <small>(첫수로 질 확률 65%)</small></p></div><div class="card"><h3>B4</h3><div class="board" style="--w:5"><b style="--c:#2f5fa7"></b><b style="--c:#c4572f"></b><b style="--c:#d9a441"></b><b style="--c:#d9a441"></b><s></s><b style="--c:#c4572f"></b><s><i class="bad"></i></s><b style="--c:#d9a441"></b><s></s><s></s><s></s><s></s><s></s><s></s><s></s><s></s><b style="--c:#d9a441"></b><s></s><s></s><b style="--c:#2f5fa7"></b></div>
+  <p>타일 8 · 3색 · 최소 4수</p>
+  <p>아무렇게나 둬도 클리어 <b>25%</b></p>
+  <p>본능 첫수: <em>짐</em> <small>(첫수로 질 확률 95%)</small></p></div><div class="card"><h3>B5</h3><div class="board" style="--w:5"><s></s><s></s><s></s><s></s><s></s><b style="--c:#d9a441"></b><b style="--c:#d9a441"></b><b style="--c:#d9a441"></b><s></s><s></s><b style="--c:#d9a441"></b><s></s><b style="--c:#2f5fa7"></b><s></s><b style="--c:#c4572f"></b><b style="--c:#2f5fa7"></b><s></s><s></s><b style="--c:#2f5fa7"></b><s></s><s></s><b style="--c:#c4572f"></b><s></s><s></s><s><i class="ok"></i></s></div>
+  <p>타일 9 · 3색 · 최소 3수</p>
+  <p>아무렇게나 둬도 클리어 <b>19%</b></p>
+  <p>본능 첫수: 안전 <small>(첫수로 질 확률 7%)</small></p></div><div class="card"><h3>B6</h3><div class="board" style="--w:5"><s></s><b style="--c:#c4572f"></b><s></s><b style="--c:#d9a441"></b><s></s><b style="--c:#d9a441"></b><b style="--c:#2f5fa7"></b><s></s><b style="--c:#c4572f"></b><b style="--c:#2f5fa7"></b><s></s><s></s><s></s><s></s><s></s><s></s><s></s><b style="--c:#2f5fa7"></b><s></s><b style="--c:#2f5fa7"></b><s></s><b style="--c:#2f5fa7"></b><s><i class="bad"></i></s><s></s><s></s></div>
+  <p>타일 9 · 3색 · 최소 4수</p>
+  <p>아무렇게나 둬도 클리어 <b>18%</b></p>
+  <p>본능 첫수: <em>짐</em> <small>(첫수로 질 확률 71%)</small></p></div><div class="card ref"><h3>지금 1-7</h3><div class="board" style="--w:5"><s></s><s></s><b style="--c:#d9a441"></b><s></s><b style="--c:#d9a441"></b><s></s><s></s><s></s><b style="--c:#d9a441"></b><b style="--c:#d9a441"></b><s></s><s></s><b style="--c:#d9a441"></b><b style="--c:#2f5fa7"></b><s></s><b style="--c:#d9a441"></b><b style="--c:#2f5fa7"></b><b style="--c:#2f5fa7"></b><s></s><b style="--c:#c4572f"></b><s></s><b style="--c:#2f5fa7"></b><b style="--c:#c4572f"></b><s></s><s><i class="ok"></i></s></div>
+  <p>타일 12 · 3색 · 최소 6수</p>
+  <p>아무렇게나 둬도 클리어 <b>4%</b></p>
+  <p>본능 첫수: 안전 <small>(첫수로 질 확률 13%)</small></p><p class="n">뒤</p></div></div>
+</body></html>

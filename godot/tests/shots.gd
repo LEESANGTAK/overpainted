@@ -1,6 +1,7 @@
 extends SceneTree
 ## Screenshots of levels (or the gallery list) for visual inspection.
-##   godot --path godot --script res://tests/shots.gd -- out=<folder> [menu] [options] [list] <level id> ...
+##   godot --path godot --script res://tests/shots.gd -- out=<folder> [menu] [options] [list] <level id> [strike:<level id>] ...
+## strike:<id> opens the level, strikes its first good cell, and shoots the beam a quarter second in.
 
 const SaveData := preload("res://scripts/game/save_data.gd")
 
@@ -34,12 +35,24 @@ func _run() -> void:
 			game.menu.close_options()
 			continue
 		if item == "list":
-			game.save.record("p-01", 2)
+			game.save.record("t-row", 1)
 			game.save.record("p-02", 4)
 			game.show_list()
 			await process_frame
 			await process_frame
 			root.get_texture().get_image().save_png(out.path_join("list.png"))
+			continue
+		if item.begins_with("strike:"):
+			var id: String = item.substr(7)
+			for i in play.data.levels.size():
+				if play.data.levels[i].id == id:
+					game.open_level(i)
+					await process_frame
+					var first: Dictionary = preload("res://scripts/core/solver.gd").analyze(play.board, play.hp).solution[0]
+					play._on_cell_pressed(int(first.cell))
+					await create_timer(0.25).timeout
+					root.get_texture().get_image().save_png(out.path_join("strike-" + id + ".png"))
+					break
 			continue
 		for i in play.data.levels.size():
 			if play.data.levels[i].id == item:

@@ -184,6 +184,7 @@ func _run() -> void:
 	play.load_level(0)
 	await _frames()
 	play.cursor_active = true
+	play.cursor = 0 # the left edge: room to move right (1-1 is only three cells wide)
 	var from: int = play.cursor
 	var tap := InputEventKey.new()
 	tap.physical_keycode = KEY_RIGHT

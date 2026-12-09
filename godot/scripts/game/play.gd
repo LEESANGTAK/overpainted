@@ -57,6 +57,8 @@ var turned := false         ## the room has turned
 var hints := 0              ## hints asked for in this attempt
 var _attempt := 0           ## bumped whenever the blunder is forgotten (stale timers check it)
 var _note := ""             ## a line under the board (a hint's message) until the next move
+var _guide_hp := PackedByteArray()   ## the state the tap guide's cell was worked out for
+var _guide_cell := -1
 
 ## Keyboard / gamepad cursor. Shown once a key or pad button is used, hidden again by the mouse or a touch.
 var cursor_active := false
@@ -75,7 +77,6 @@ var _chapter_label: Label
 var _name_label: Label
 var _back: Button
 var _picker: OptionButton   ## developer picker (editor runs only)
-var _hud: Label
 var _status: Label
 var _undo: Button
 var _restart: Button
@@ -143,6 +144,7 @@ func load_level(i: int, restarting := false) -> void:
 		_status.text = "%s: %s" % [def.id, Rules.last_error]
 		return
 	hp = board.init_hp
+	_guide_hp = PackedByteArray([255]) # another board's state may have the same bytes: work the guide out anew
 	history.clear()
 	won = false
 	_win_seq += 1
@@ -531,11 +533,9 @@ func _refresh() -> void:
 	view.interactive = not won and not busy and not Rules.is_ruined(board, hp)
 	view.set_armed_tool(armed_tool)
 	view.set_cursor(cursor if cursor_active and not won else -1)
+	view.set_guide(_guide())
 	var has_tools := board.tape > 0 or board.palette > 0
 	_keys.text = Strings.t(("keys_pad_tool" if pad_last else "keys_tool") if has_tools else ("keys_pad" if pad_last else "keys"))
-	_hud.text = "%s %d   ·   %s %d" % [
-		Strings.t("strikes"), history.size(),
-		Strings.t("layers_left"), Rules.layers_left(board, hp)]
 	_status.text = _note
 	if won:
 		return
@@ -552,6 +552,18 @@ func _refresh() -> void:
 		if lost_at == 0:
 			lost_at = maxi(1, history.size())
 		_turn_room()
+
+
+## Boards marked `guide` (1-1 to 1-3, playtest 2026-12-10) show a finger tapping the next good empty cell,
+## until the board is cleared. Nothing on a board gone wrong: undo is the way on there.
+func _guide() -> int:
+	if not def.get("guide", false) or won or turned or armed_tool != "" or Rules.is_ruined(board, hp):
+		return -1
+	if hp != _guide_hp:
+		_guide_hp = hp.duplicate()
+		var a := Solver.analyze(board, hp, SOLVER_LIMIT)
+		_guide_cell = int(a.solution[0].cell) if a.solvable and not a.too_big and not a.solution.is_empty() else -1
+	return _guide_cell
 
 
 ## A palette dab can open a strike; tape never does (the prototype's dead-end rule).
@@ -767,8 +779,7 @@ func _build() -> void:
 	var footer := HBoxContainer.new()
 	footer.add_theme_constant_override("separation", 14)
 	col.add_child(footer)
-	_hud = _label(13, Color(MUTED.r, MUTED.g, MUTED.b, 0.75))
-	footer.add_child(_hud)
+	# no strike / layer count (playtest 2026-12-10: small dim text nobody could read or use)
 	_status = _label(15, BAD)
 	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

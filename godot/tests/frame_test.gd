@@ -94,17 +94,11 @@ func _run() -> void:
 	play.auto_advance = false # (the card stands in for the truck driving off)
 	play.view.pace = 0.15 # strikes play fast in tests
 
-	# the menu first; A on Play opens the list, Menu on the list goes back, A again
+	# the menu first; A on Play opens the first board not yet cleared (with a fresh save: the first one)
 	_check(game.menu.visible and not game.select.visible and not play.visible, "the game does not start on the menu")
 	await _button(JOY_BUTTON_A)
-	_check(game.select.visible and not game.menu.visible, "A on Play did not open the list")
-	await _button(JOY_BUTTON_START)
-	_check(game.menu.visible and not game.select.visible, "Menu on the list did not go back to the menu")
-	await _button(JOY_BUTTON_A)
 	await _frames()
-	# the pad's A on the list opens the focused painting (the first one)
-	await _button(JOY_BUTTON_A)
-	_check(play.visible and play.index == 0, "A on the list did not open the first painting")
+	_check(play.visible and play.index == 0 and not game.select.visible, "A on Play did not open the first board")
 
 	# restore it: the best is saved, Menu goes back to the list, which marks it restored
 	await _solve(play)

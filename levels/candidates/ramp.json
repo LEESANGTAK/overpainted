@@ -1,0 +1,159 @@
+{
+  "chapters": [
+    {
+      "id": "ramp-cand",
+      "name": "Chapter 1 ramp candidates",
+      "ko": {
+        "name": "1장 경사 후보"
+      }
+    }
+  ],
+  "levels": [
+    {
+      "id": "ramp-A1",
+      "chapter": "ramp-cand",
+      "name": "A1",
+      "rows": [
+        "....",
+        "A.BA",
+        "B...",
+        "A..A"
+      ],
+      "par": 3
+    },
+    {
+      "id": "ramp-A2",
+      "chapter": "ramp-cand",
+      "name": "A2",
+      "rows": [
+        "..BB",
+        ".AB.",
+        "....",
+        ".BA."
+      ],
+      "par": 3
+    },
+    {
+      "id": "ramp-A3",
+      "chapter": "ramp-cand",
+      "name": "A3",
+      "rows": [
+        ".BAB",
+        ".A..",
+        "....",
+        ".BB."
+      ],
+      "par": 3
+    },
+    {
+      "id": "ramp-A4",
+      "chapter": "ramp-cand",
+      "name": "A4",
+      "rows": [
+        ".....",
+        ".BA..",
+        "...B.",
+        "ABB.."
+      ],
+      "par": 3
+    },
+    {
+      "id": "ramp-A5",
+      "chapter": "ramp-cand",
+      "name": "A5",
+      "rows": [
+        "....",
+        "A..B",
+        "B...",
+        "AAA."
+      ],
+      "par": 3
+    },
+    {
+      "id": "ramp-A6",
+      "chapter": "ramp-cand",
+      "name": "A6",
+      "rows": [
+        "AB...",
+        "....A",
+        "..BAA",
+        "....."
+      ],
+      "par": 3
+    },
+    {
+      "id": "ramp-B1",
+      "chapter": "ramp-cand",
+      "name": "B1",
+      "rows": [
+        "AAAB.",
+        "C.A..",
+        ".....",
+        "CAB.."
+      ],
+      "par": 4
+    },
+    {
+      "id": "ramp-B2",
+      "chapter": "ramp-cand",
+      "name": "B2",
+      "rows": [
+        ".AC.B",
+        "C...C",
+        ".AA..",
+        "B...A"
+      ],
+      "par": 4
+    },
+    {
+      "id": "ramp-B3",
+      "chapter": "ramp-cand",
+      "name": "B3",
+      "rows": [
+        "..B..",
+        "A....",
+        ".B.B.",
+        "CACB."
+      ],
+      "par": 4
+    },
+    {
+      "id": "ramp-B4",
+      "chapter": "ramp-cand",
+      "name": "B4",
+      "rows": [
+        "BACC.",
+        "A.C..",
+        ".....",
+        ".C..B"
+      ],
+      "par": 4
+    },
+    {
+      "id": "ramp-B5",
+      "chapter": "ramp-cand",
+      "name": "B5",
+      "rows": [
+        ".....",
+        "CCC..",
+        "C.B.A",
+        "B..B.",
+        ".A..."
+      ],
+      "par": 3
+    },
+    {
+      "id": "ramp-B6",
+      "chapter": "ramp-cand",
+      "name": "B6",
+      "rows": [
+        ".A.C.",
+        "CB.AB",
+        ".....",
+        "..B.B",
+        ".B..."
+      ],
+      "par": 4
+    }
+  ]
+}

@@ -16,7 +16,7 @@ export const DEMO_CHAPTERS = ['solvent', 'shield', 'coat', 'under', 'mix'];
 export const GODOT_DATA = join(root, 'godot/data/levels.json');
 
 // Fields the game reads. Anything else (metrics, design notes) stays in the prototype file.
-const LEVEL_FIELDS = ['id', 'chapter', 'name', 'note', 'rows', 'under', 'mix', 'orig', 'tape', 'palette', 'par', 'extra', 'parent', 'ko'];
+const LEVEL_FIELDS = ['id', 'chapter', 'name', 'note', 'rows', 'under', 'mix', 'orig', 'tape', 'palette', 'par', 'extra', 'parent', 'guide', 'ko'];
 const CHAPTER_FIELDS = ['id', 'name', 'note', 'ko'];
 const pick = (o, keys) => Object.fromEntries(keys.filter(k => o[k] != null).map(k => [k, o[k]]));
 

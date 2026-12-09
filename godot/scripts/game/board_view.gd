@@ -30,6 +30,9 @@ const JOLT := 0.32       ## every tile on a stuck board gives one shake this lon
 ## who has the order in mind is not held back (playtest, 2026-12-05).
 const SPEED := 13.0      ## cells per second the light runs along the grout
 const RIPPLE := 0.35     ## how long a cell glows after the light has passed
+const BEAM_HOLD := 0.35  ## a strike's beam stays this long once it has run its length, then fades...
+const BEAM_FADE := 0.45  ## ...over this long
+const GUIDE_BEAT := 1.5  ## seconds between two taps of the guide's finger
 const HOP_V := 4.2       ## a matched tile's hop, cells per second upward...
 const GRAVITY := 22.0    ## ...and its fall, cells per second squared
 const PIECE_LIFE := 1.7     ## a tile that falls away (not collected: taken by the palette) fades by then
@@ -60,6 +63,7 @@ var _touch_index := -1    ## which finger
 var _mouse_down := false  ## the left button went down on the board and is still down
 var _held := -1           ## cell pressed in while the button / finger is held, or -1
 var _hint := -1           ## cell the hint points at
+var _guide := -1          ## cell the first boards' tap guide points at (play.gd), -1 for none
 var _dry := 0.0
 var _dry_tween: Tween
 
@@ -187,6 +191,15 @@ func dry_amount() -> float:
 
 func set_hint(c: int) -> void:
 	_hint = c
+	_over.queue_redraw()
+
+
+## The first boards (playtest 2026-12-10: a new player tapped and dragged the tiles, never the empty cells):
+## a finger taps on cell c, over and over, until the player strikes. -1 hides it.
+func set_guide(c: int) -> void:
+	if c == _guide:
+		return
+	_guide = c
 	_over.queue_redraw()
 
 
@@ -524,7 +537,9 @@ func _strike(cell: int, t0: float, hits: Array, sounds: Array) -> float:
 			n = absi(ray.end % board.w - x0) + absi(ray.end / board.w - y0)
 		else:
 			n = (board.w - x0 if d.x > 0 else (x0 + 1 if d.x < 0 else (board.h - y0 if d.y > 0 else y0 + 1)))
-		rays.append({"d": d, "len": n, "stop": stop})
+		# the beam takes the colour of the tiles it lifts; a ray that lifts nothing stays a grey line
+		var hit: bool = ray.tile >= 0 and hits.has(ray.tile)
+		rays.append({"d": d, "len": n, "stop": stop, "hit": hit, "col": _look_of(ray.tile).top if hit else Tiles.SLATE})
 		if ray.tile < 0:
 			continue
 		var arrive := t0 + (n - 0.4) / speed
@@ -668,7 +683,7 @@ func _process(delta: float) -> void:
 		busy = true
 	if now - _jolt_t0 < JOLT + 0.05:
 		busy = true
-	if busy or _hint >= 0:
+	if busy or _hint >= 0 or _guide >= 0:
 		_redraw()
 
 
@@ -704,7 +719,10 @@ func _target_cell() -> int:
 	return cursor if cursor >= 0 else _hover
 
 
-## Light running out along the grout: each cell's outline glows as the front passes and fades behind it.
+## A strike runs out from the struck cell, up, right, down and left, as a beam along the row and the column
+## (playtest 2026-12-10: the old cream light along the grout was almost the floor's own colour). A beam that
+## reaches a matching tile takes that tile's colour, and the tile is ringed in it; a beam that lifts nothing
+## is a thin grey line. Each cell's outline still glows as the front passes.
 func _draw_sweeps(ci: CanvasItem, now: float) -> void:
 	for sw in _sweeps:
 		var x0: int = sw.cell % board.w
@@ -712,12 +730,34 @@ func _draw_sweeps(ci: CanvasItem, now: float) -> void:
 		var t0: float = sw.t0
 		var speed: float = sw.speed
 		var run: float = (now - t0) * speed
+		var from := _px(Vector2(x0, y0) + Vector2(0.5, 0.5))
+		var any_hit := false
 		for r in sw.rays:
-			var last: int = r.len - (1 if r.stop else 0)
 			var d: Vector2 = r.d
+			var col: Color = r.col
+			var hit: bool = r.hit
+			any_hit = any_hit or hit
+			# the beam: from the struck cell's centre to the tile it stops at (or the floor's edge)
+			var reach: float = float(r.len) if r.stop else float(r.len) - 0.5
+			var front := minf(run, reach)
+			var done_at: float = t0 + reach / speed
+			var fade := 1.0 - clampf((now - done_at - BEAM_HOLD) / BEAM_FADE, 0.0, 1.0)
+			if fade > 0.0 and front > 0.0:
+				var to := from + d * front * _cell
+				var w := _cell * (0.2 if hit else 0.07)
+				var a := (0.8 if hit else 0.45) * fade
+				ci.draw_line(from, to, Color(col, a), w, true)
+				ci.draw_circle(to, w * 0.5, Color(col, a))
+				if hit and run >= reach:
+					# the tile it reached is ringed in its own colour as it hops off
+					var tc: Vector2 = Vector2(x0, y0) + d * r.len
+					var ring := Tiles.rounded(Rect2(_px(tc), Vector2.ONE * _cell).grow(_cell * 0.04), _cell * 0.14)
+					ring.append(ring[0])
+					ci.draw_polyline(ring, Color(col, 0.9 * fade), maxf(2.5, _cell * 0.07), true)
+			var last: int = r.len - (1 if r.stop else 0)
 			for k in range(1, mini(int(run) + 1, last + 1)):
-				var a: float = 1.0 - (now - t0 - k / speed) / RIPPLE
-				if a <= 0.0:
+				var a2: float = 1.0 - (now - t0 - k / speed) / (RIPPLE + BEAM_HOLD)
+				if a2 <= 0.0:
 					continue
 				var c: Vector2 = Vector2(x0, y0) + d * k
 				if c.x < 0 or c.y < 0 or c.x >= board.w or c.y >= board.h:
@@ -725,11 +765,13 @@ func _draw_sweeps(ci: CanvasItem, now: float) -> void:
 				var rect := Rect2(_px(c), Vector2.ONE * _cell).grow(-_cell * 0.02)
 				var pts := Tiles.rounded(rect, _cell * 0.08)
 				pts.append(pts[0])
-				ci.draw_polyline(pts, Color(1, 0.99, 0.92, 0.85 * a), maxf(1.5, _cell * 0.06), true)
+				ci.draw_polyline(pts, Color(col, (0.55 if hit else 0.3) * a2), maxf(1.5, _cell * 0.05), true)
 		# the struck cell itself flashes once
-		var a0: float = 1.0 - (now - t0) / RIPPLE
+		var a0: float = 1.0 - (now - t0) / (RIPPLE + BEAM_HOLD)
 		if a0 > 0.0:
-			Tiles.fill(ci, Tiles.rounded(Rect2(_px(Vector2(x0, y0)), Vector2.ONE * _cell).grow(-_cell * 0.05), _cell * 0.08), Color(1, 1, 0.95, 0.5 * a0))
+			var cell_r := Rect2(_px(Vector2(x0, y0)), Vector2.ONE * _cell).grow(-_cell * 0.05)
+			Tiles.fill(ci, Tiles.rounded(cell_r, _cell * 0.08), Color(Tiles.SLATE, (0.22 if any_hit else 0.12) * a0))
+			ci.draw_circle(from, _cell * 0.13, Color(Tiles.SLATE, 0.55 * a0))
 
 
 func _draw_tiles(ci: CanvasItem) -> void:
@@ -802,10 +844,28 @@ func _draw_over(ci: CanvasItem) -> void:
 		var pts := Tiles.rounded(_cell_rect(_hint).grow(-_cell * (0.06 + 0.04 * pulse)), _cell * 0.1)
 		pts.append(pts[0])
 		ci.draw_polyline(pts, Color(0.35, 0.22, 0.12, 0.45 + 0.4 * pulse), 3.0, true)
+	if _guide >= 0 and interactive:
+		_draw_guide(ci, now)
 	if _drag_kind != "":
 		_draw_drag_ghost(ci)
 	if _restore_t0 >= 0.0:
 		_draw_restore(ci, clampf((now - _restore_t0) / RESTORE, 0.0, 1.0))
+
+
+## A fingertip that taps the guide's cell: it presses in, a ring spreads out from it, and it rests.
+func _draw_guide(ci: CanvasItem, now: float) -> void:
+	var c := center_of(_guide)
+	var k := fmod(now, GUIDE_BEAT) / GUIDE_BEAT
+	var ink := Tiles.SLATE
+	# the ring the tap sends out
+	if k < 0.6:
+		var e := k / 0.6
+		ci.draw_arc(c, _cell * (0.2 + 0.3 * e), 0.0, TAU, 40, Color(ink, 0.8 * (1.0 - e)), maxf(2.5, _cell * 0.06), true)
+	# the fingertip: presses in at the start of each beat
+	var press := 1.0 - 0.18 * sin(clampf(k / 0.18, 0.0, 1.0) * PI)
+	ci.draw_circle(c + Vector2(_cell * 0.02, _cell * 0.04), _cell * 0.19 * press, Color(Tiles.SHADOW, 0.18))
+	ci.draw_circle(c, _cell * 0.19 * press, Color(ink, 0.85))
+	ci.draw_circle(c - Vector2(_cell * 0.04, _cell * 0.05) * press, _cell * 0.055 * press, Color(1, 1, 1, 0.35))
 
 
 func _draw_tool_under(ci: CanvasItem, active_tool: String) -> void:
@@ -883,7 +943,11 @@ func _draw_preview(ci: CanvasItem, r: Dictionary) -> void:
 			var e := Vector2(r.from % board.w, r.from / board.w) + Vector2(0.5, 0.5)
 			b = _px(Vector2(board.w if d.x > 0 else (0.0 if d.x < 0 else e.x), board.h if d.y > 0 else (0.0 if d.y < 0 else e.y)))
 		var hit: bool = ray.tile >= 0 and r.hits.has(ray.tile)
-		ci.draw_line(a, b, Color(1, 0.99, 0.92, (0.9 if hit else 0.5) if lit else 0.45), maxf(2.0, _cell * 0.05), true)
+		# in the colour of the tiles it would lift, else grey (the cream line vanished on the floor)
+		if lit and hit:
+			ci.draw_line(a, b, Color(_look_of(ray.tile).top, 0.75), maxf(3.0, _cell * 0.1), true)
+		else:
+			ci.draw_line(a, b, Color(Tiles.SLATE, 0.35), maxf(2.0, _cell * 0.04), true)
 
 
 ## A band of warm light crossing the floor once it is clear.

@@ -81,17 +81,33 @@
   ],
   "levels": [
     {
-      "id": "p-01",
+      "id": "t-row",
       "chapter": "solvent",
-      "name": "First Solvent",
+      "name": "Side by Side",
       "rows": [
-        "A...A",
-        ".....",
-        "B...B"
+        "...",
+        "B.B",
+        "..."
       ],
-      "par": 2,
+      "par": 1,
+      "guide": true,
       "ko": {
-        "name": "첫 용제"
+        "name": "나란히"
+      }
+    },
+    {
+      "id": "t-col",
+      "chapter": "solvent",
+      "name": "One Above",
+      "rows": [
+        ".A.",
+        "...",
+        ".A."
+      ],
+      "par": 1,
+      "guide": true,
+      "ko": {
+        "name": "위아래"
       }
     },
     {
@@ -106,6 +122,7 @@
         "..A.."
       ],
       "par": 1,
+      "guide": true,
       "ko": {
         "name": "십자"
       }
@@ -122,6 +139,21 @@
       "par": 2,
       "ko": {
         "name": "외톨이"
+      }
+    },
+    {
+      "id": "t-six",
+      "chapter": "solvent",
+      "name": "Six",
+      "rows": [
+        "....",
+        "A..B",
+        "B...",
+        "AAA."
+      ],
+      "par": 3,
+      "ko": {
+        "name": "여섯"
       }
     },
     {
@@ -152,6 +184,21 @@
       "par": 4,
       "ko": {
         "name": "조각 4"
+      }
+    },
+    {
+      "id": "t-third",
+      "chapter": "solvent",
+      "name": "A Third Colour",
+      "rows": [
+        "..B..",
+        "A....",
+        ".B.B.",
+        "CACB."
+      ],
+      "par": 4,
+      "ko": {
+        "name": "세 번째 색"
       }
     },
     {

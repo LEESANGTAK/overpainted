@@ -78,9 +78,7 @@ func _ready() -> void:
 	play.level_opened.connect(_show_play)
 	select.level_chosen.connect(open_level)
 	select.back_requested.connect(show_menu)
-	menu.play_requested.connect(func():
-		sfx.play("tick")
-		show_list())
+	menu.play_requested.connect(_play_from_menu)
 	menu.settings_changed.connect(_on_settings_changed)
 	menu.sound.connect(sfx.play)
 	play.sound.connect(sfx.play)
@@ -147,6 +145,18 @@ func _fit_small_screen() -> void:
 func _on_logged(type: String, event: Dictionary) -> void:
 	playlog.level_id = play.def.get("id") if play.index >= 0 else null
 	playlog.add(type, event)
+
+
+## Play on the title goes straight to the first board not yet cleared (playtest 2026-12-10: a wall of every
+## board was a choice a new player could not make). Once every board is cleared, the list.
+func _play_from_menu() -> void:
+	for i in data.levels.size():
+		var d: Dictionary = data.levels[i]
+		if not d.get("extra", false) and not save.cleared(String(d.id)):
+			open_level(i)
+			return
+	sfx.play("tick")
+	show_list()
 
 
 func open_level(i: int) -> void:

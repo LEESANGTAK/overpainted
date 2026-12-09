@@ -1,6 +1,8 @@
 extends Control
 ## The title screen (designer, 2026-12-07): Play, Options, Quit. No save slots (designer's choice the same
-## day: one progress, like most puzzle games); Play goes straight to the list of boards. The settings that
+## day: one progress, like most puzzle games); Play goes straight to the next board not yet cleared
+## (game.gd). No title or tagline over it (playtest 2026-12-10: "딸깍" and the one-line description set the
+## wrong idea before the first board, and the line was too small to read): the tiles say it. The settings that
 ## sat on the list's header live in Options now, with a reset of the progress.
 ## Over the title a row of glazed tiles: a toy, each one hops and clacks back when struck.
 
@@ -15,8 +17,6 @@ const Tiles := preload("res://scripts/game/tile_art.gd")
 
 var save
 
-var _title: Label
-var _sub: Label
 var _play: Button
 var _options: Button
 var _quit: Button
@@ -83,7 +83,7 @@ class TileRow extends Control:
 					lift = 4.0 * k * (1.0 - k) # up and back down
 			r.position.y -= lift * CELL * 0.55
 			var c: Color = Tiles.PIGMENTS[colors[i]]
-			Tiles.draw_tile(self, r, Tiles.look(c, c, null, 1, true), lift)
+			Tiles.draw_tile(self, r, Tiles.look(c, c, null, 1), lift)
 
 
 func setup(save_data) -> void:
@@ -93,8 +93,6 @@ func setup(save_data) -> void:
 
 
 func refresh() -> void:
-	_title.text = Strings.t("title")
-	_sub.text = Strings.t("title_sub")
 	_play.text = Strings.t("menu_play")
 	_options.text = Strings.t("menu_options")
 	_quit.text = Strings.t("menu_quit")
@@ -190,11 +188,6 @@ func _build() -> void:
 	row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	row.struck.connect(func(i: int): sound.emit("lift", 0.92 + 0.05 * i))
 	col.add_child(row)
-	_title = _label(72, UiTheme.INK)
-	_title.add_theme_font_override("font", UiTheme.FONT_BOLD)
-	col.add_child(_title)
-	_sub = _label(17, UiTheme.GOLD)
-	col.add_child(_sub)
 	_rec = _label(14, UiTheme.BAD)
 	_rec.visible = false
 	col.add_child(_rec)

@@ -41,7 +41,7 @@ try {
   else {
     const file = join(root, 'playtests', session + '.jsonl');
     const a = spawnSync(process.execPath, [join(root, 'tools/playtest.mjs'), file], { cwd: root, encoding: 'utf8' });
-    const ok = a.status === 0 && /First Solvent/.test(a.stdout) && /Playtest sessions: 1/.test(a.stdout);
+    const ok = a.status === 0 && /Side by Side/.test(a.stdout) && /Playtest sessions: 1/.test(a.stdout);
     console.log(ok ? 'playtest.mjs reads the Godot session' : 'FAIL playtest.mjs could not read the Godot session\n' + a.stdout + a.stderr);
     if (!ok) failed = true;
     rmSync(file, { force: true });
