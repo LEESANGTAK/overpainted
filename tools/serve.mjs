@@ -60,7 +60,7 @@ async function sfxList(res) {
     }
     // which candidates the saved files came from, and the slider then (written by sfxPick)
     const from = JSON.parse(await readFile(join(CANDIDATES, name, 'picked.json'), 'utf8').catch(() => '{}'));
-    sounds[name] = { ko: s.ko, text: s.text, candidates, pickedFrom: from.files ?? [], pickedGain: from.gainDb ?? 0,
+    sounds[name] = { set: s.set ?? 'ceramic', ko: s.ko, text: s.text, candidates, pickedFrom: from.files ?? [], pickedGain: from.gainDb ?? 0,
       picked: picked.filter(f => f.startsWith(name + '_') && /^\d\.wav$/.test(f.slice(name.length + 1))).sort().map(f => `/godot/audio/sfx/${f}`) };
   }
   res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });

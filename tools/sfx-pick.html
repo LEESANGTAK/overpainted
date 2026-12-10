@@ -130,7 +130,9 @@ async function load() {
   const list = document.getElementById('list');
   list.replaceChildren();
   let total = 0;
+  const set = new URLSearchParams(location.search).get('set') ?? 'ceramic'; // ?set=soul: the soulstone sounds only
   for (const [name, s] of Object.entries(sounds)) {
+    if (s.set !== set) continue;
     total += s.candidates.length;
     const st = state[name] ??= { checked: new Set(s.pickedFrom), gain: s.pickedGain, msg: '', ok: true };
     const gain = el('input', { type: 'range', min: -12, max: 6, step: 1, value: st.gain });

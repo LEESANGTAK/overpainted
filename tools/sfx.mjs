@@ -99,6 +99,69 @@ export const SOUNDS = {
       `A toy-sized truck motor goes "brrrum", a quick playful rev with a soft rumble, then drives off and fades away. Light, cute, for a cozy puzzle game. No horn, no music, no voice.`,
     ],
   },
+
+  // Soulstones (2026-12-11, mockups/soulstone3): a shaman's lightning in a stormy barrow at night; the stones are
+  // clear crystals with a coloured spirit inside. Serious, weighty fantasy, not cute. Names start with s_ so the
+  // ceramic picks stay as they are; the pick page shows only these at sfx-pick.html?set=soul.
+  s_bolt: {
+    set: 'soul', seconds: 1.2, ko: '빈칸에 번개가 내리꽂힘',
+    text: [
+      `A single lightning bolt strikes stone ground right next to you: a sharp electric crack, a heavy close thunder clap with a short low boom, sparks crackling as it fades. Epic fantasy game spell impact, punchy and clean, no rain, no music, no voice.`,
+      `A shaman's lightning spell slams into a stone slab: an instant bright crack and sizzle, a deep impact thud under it, a brief rumble tail. Weighty and powerful, stylized fantasy game sound. No music, no voice.`,
+      `Close lightning strike on rock: a whip-like snap of electricity, a punchy concussive thump, crackling embers settling. Dark fantasy, cinematic but short. No rain, no music, no voice.`,
+    ],
+  },
+  s_fork: {
+    set: 'soul', seconds: 0.8, ko: '번개가 땅을 타고 사방으로 퍼져나감',
+    text: [
+      `Electricity racing fast along stone ground in several directions: a quick rising buzzing crackle and sizzling arcs that zip away and fade. Magical, energetic, fantasy game. No thunder boom, no music, no voice.`,
+      `Arcs of lightning skittering across a stone floor: rapid crackling zaps, a short electric hiss sweeping outward. Clean and crisp, fantasy spell. No music, no voice.`,
+    ],
+  },
+  s_shatter: {
+    set: 'soul', seconds: 1.0, ko: '같은 색 영혼석(투명 수정)이 산산이 깨짐',
+    text: [
+      `A clear magical crystal shard explodes into pieces: a bright crystalline shatter with a glassy chime, small shards tinkling onto stone, a soft magical shimmer as it releases its energy. Satisfying fantasy game impact. No music, no voice.`,
+      `A thick quartz crystal cracks and bursts: a sharp crack, a ringing glass break, fragments scattering on stone, a faint sparkling ring after. Weighty, rewarding, stylized fantasy. No music, no voice.`,
+      `A glowing gemstone smashed by lightning: a crisp crystalline burst, glittering debris, a short resonant tone fading out. Fantasy game, satisfying and clean. No music, no voice.`,
+    ],
+  },
+  s_spirit: {
+    set: 'soul', seconds: 1.5, ko: '갇혀 있던 영혼이 연기처럼 빠져나가 하늘로 오름',
+    text: [
+      `A freed spirit rising out of a broken crystal: a soft airy whoosh like a long relieved breath of wind, an ethereal shimmering tone drifting upward and fading. Mysterious and gentle, not scary. No voice, no words, no music.`,
+      `A wisp of magical smoke released and floating up into the night sky: a breathy rising swirl of air with faint glassy harmonics, fading away. Haunting but peaceful, fantasy game. No voice, no music.`,
+      `An ethereal soul escaping: a whispering gust that rises in pitch, a soft magical shimmer, gone. Calm, otherworldly. No speech, no singing, no music.`,
+    ],
+  },
+  s_fizzle: {
+    set: 'soul', seconds: 0.6, ko: '색이 안 맞음: 번개가 돌 밑동에서 힘없이 꺼짐',
+    text: [
+      `A small lightning spark fizzles out against a stone: a weak crackle and a short dull electric sputter that dies, a little deflated. Fantasy game "nothing happened" sound, soft, not harsh. No music, no voice.`,
+      `An electric arc touches a crystal and fails: a brief buzzing zap and a soft thud, the energy dissipating with a tiny hiss. Muted, gentle. No music, no voice.`,
+    ],
+  },
+  s_curse: {
+    set: 'soul', seconds: 1.5, ko: '깨면 안 되는 봉인석이 깨짐 (저주)',
+    text: [
+      `An ancient sealed rune stone cracks: a heavy stone crack, chains rattling, then a low ominous magical boom and a dark whispering drone that swells and fades. Dark fantasy, foreboding, a mistake was made. No voice, no words, no music.`,
+      `A cursed seal breaks: a deep rumbling crack of stone, a sinister reversed whoosh, an eerie low hum. Ominous but short, fantasy game failure. No speech, no music.`,
+    ],
+  },
+  s_clear: {
+    set: 'soul', seconds: 2.5, ko: '모든 영혼을 풀어줌 (판 클리어)',
+    text: [
+      `A short triumphant fantasy success sting: a deep warm drum hit, a rising shimmering chime swell, and a final bright magical chord that rings out. Epic but brief, a puzzle solved in a mystical place. No voice.`,
+      `Victory sound for a fantasy puzzle: a resonant gong-like hit with sparkling magical shimmer rising, a warm choir-like pad without words, fading. Serious, rewarding, not cartoonish.`,
+    ],
+  },
+  s_wind: {
+    set: 'soul', seconds: 12, ko: '배경: 폭풍 치는 밤의 고분 (바람, 먼 천둥, 횃불)',
+    text: [
+      `Ambience of an ancient stone barrow in a forest at night under a storm: steady wind through trees, distant rolling thunder now and then, braziers crackling with fire nearby. Dark, atmospheric, continuous, no music, no voice.`,
+      `Night ambience at a mystical ruin: soft howling wind, far-off thunder rumbles, crackling torches, a faint eerie air. Calm enough to loop under a puzzle game. No music, no voice, no rain.`,
+    ],
+  },
 };
 
 const CREDITS_PER_SECOND = 40;
