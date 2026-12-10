@@ -444,7 +444,7 @@ async function strike(c) {
   const laneCells = [[c, 0]];
   for (const ray of pr.rays) {
     const [dx, dy] = [[0, -1], [1, 0], [0, 1], [-1, 0]][ray.dir]; let px = c % 5 + dx, py = ((c / 5) | 0) + dy, n = 1;
-    while (px >= 0 && py >= 0 && px < 5 && py < 5) { const cc = py * 5 + px; if (board.blocked[cc]) break; laneCells.push([cc, 0.07 + n * 0.035]); if (cc === ray.end) break; px += dx; py += dy; n++; }
+    while (px >= 0 && py >= 0 && px < 5 && py < 5) { const cc = py * 5 + px; if (board.blocked[cc]) break; laneCells.push([cc, 0.035 + n * 0.0175]); if (cc === ray.end) break; px += dx; py += dy; n++; }
   }
   lanes.push({ cells: laneCells, t0: now(), life: hit ? 0.9 : 0.5, rgb: hit ? [140, 190, 255] : [120, 130, 160] });
   await wait(0.07);
@@ -457,7 +457,7 @@ async function strike(c) {
         [ex, ey] = [b.x - (ray.dir === 1 ? b.cw * 0.2 : ray.dir === 3 ? -b.cw * 0.2 : 0), b.y + toward * b.cw * 0.06]; climb = b; } else [ex, ey] = grid(ray.end % 5 + 0.5, ((ray.end / 5) | 0) + 0.5); }
     else { const [dx, dy] = [[0, -1], [1, 0], [0, 1], [-1, 0]][ray.dir]; [ex, ey] = grid(dx ? (dx > 0 ? 5 : 0) : u, dy ? (dy > 0 ? 5 : 0) : v); }
     const isHit = pr.hits.includes(ray.tile), L = Math.hypot(ex - x, ey - y);
-    const arrive = Math.min(0.24, 0.07 + L / 2200);
+    const arrive = Math.min(0.12, 0.035 + L / 4400); // twice as fast as before (designer, 2026-12-10)
     forks.push({ x1: x, y1: y, x2: ex, y2: ey, t0: now(), grow: arrive, life: isHit ? 0.55 : ray.tile >= 0 ? 0.32 : 0.22, width: isHit ? 2.6 : 1.8,
       rgb: hit || ray.tile >= 0 ? [150, 200, 255] : [110, 120, 150], strong: isHit, cw, jagAt: -1 });
     setTimeout(() => {
