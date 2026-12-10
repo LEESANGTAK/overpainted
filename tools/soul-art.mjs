@@ -136,6 +136,34 @@ Object.assign(V, {
   barrowStylScene: { style: STYLIZED, prompt: `An ancient burial ground in a misty pine forest at night: carved standing stones, braziers with fire, a ruined arch on a hill, a stormy sky. Seen from a high three-quarter angle, a 5 by 5 board of large carved stone slabs fills the middle. On it 7 soulstones: each a clear, glassy, oversized crystal in a chunky carved stone-and-bronze cradle, with a glowing coloured gas swirling inside it (ember red, cold blue, pale gold, spectral green); one crystal holds two colours tangling together. One sealed black block bound in chains with violet light leaking out; one mossy standing stone stump. A lightning bolt strikes an empty slab and forks along its row and column.` },
 });
 
+// 2026-12-10, round 7: the designer picked barrowStylScene #2. Sent with it as ref=. The crystal comes EMPTY and
+// apart from its cradle: the spirit inside is drawn in code (drifting coloured gas, two tangling for a mixed stone).
+const LIT_S = 'Lit as in the attached image: cool teal-violet moonlight from the upper left, warm orange torchlight from the lower right, same high three-quarter camera angle, same stylized hand-painted rendering.';
+Object.assign(V, {
+  stylBoard: { style: STYLIZED, prompt: [
+    'Repaint the attached image as the same place in the same stylized hand-painted style and light, with these changes:',
+    'the board in the middle is exactly 5 columns by 5 rows of large, thick, square carved stone slabs in a clean regular grid with straight, even gaps, seen from the same high angle, its top and bottom edges horizontal, centred and filling about the middle 55% of the image width, with a carved stone frame around it;',
+    'all 25 slabs are EMPTY: no crystals, no cradles, no chained block, no stump, no lightning; the slab surfaces are calm and only faintly engraved so objects on them read clearly.',
+    'Keep the braziers with fire, the carved standing stones with spirals, the ruined arch on the hill, the pines, the fog and the stormy violet sky.',
+  ].join(' ') },
+  stylPieces: { style: STYLIZED, size: '1024x1024', bg: 'transparent', prompt: [
+    'Paint a 2 by 2 sprite sheet in exactly the style of the objects in the attached image:',
+    'top-left: one soulstone crystal on its own, WITHOUT its cradle: a tall, chunky, faceted crystal, completely EMPTY and clear like thick glass, colourless with only faint pale blue-grey tints, bright painted highlights on its facets and edges, nothing inside it;',
+    'top-right: the cradle on its own, without a crystal: the chunky carved stone-and-bronze holder from the image, its empty socket open at the top;',
+    'bottom-left: the sealed black stone block bound with heavy rusty chains, violet light leaking from its cracks;',
+    'bottom-right: the mossy standing stone stump with a carved spiral.',
+    LIT_S, 'Each centred in its quarter with generous empty space, nothing touching the edges. Fully transparent background, no ground, no cast shadow, no frame, no grid lines.',
+  ].join(' ') },
+  stylBits: { style: STYLIZED, size: '1024x1024', bg: 'transparent', prompt: [
+    'Paint a 2 by 2 sprite sheet in exactly the style of the attached image:',
+    'top-left: a small low scatter of broken clear crystal shards and bronze bits lying flat on the ground;',
+    'top-right: a flat dark scorch mark burned into stone with a few glowing embers, seen from the same high angle;',
+    'bottom-left: the empty cradle broken in two, tipped over;',
+    'bottom-right: a single large broken crystal shard lying on its side.',
+    LIT_S, 'Each centred in its quarter with empty space, nothing touching the edges. Fully transparent background, no cast shadow, no frame, no grid lines.',
+  ].join(' ') },
+});
+
 const args = Object.fromEntries(process.argv.slice(3).map(a => a.split('=')));
 const which = process.argv[2] === 'all' ? ['grove', 'meadow', 'ruins', 'shaman'] : [process.argv[2]];
 if (!which.every(v => V[v])) { console.error(`variants: ${Object.keys(V).join(', ')}, all`); process.exit(1); }
