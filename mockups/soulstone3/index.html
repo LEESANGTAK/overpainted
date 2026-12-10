@@ -88,7 +88,7 @@ await Promise.all(['backdrop.jpg', 'crystal.png', 'sealed.png', 'stump.png', 'ru
 A.scorch = (() => { const img = A.scorch, c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d');
   x.drawImage(img, 0, 0); x.globalCompositeOperation = 'destination-in';
   x.save(); x.translate(c.width / 2, c.height / 2); x.scale(c.width / 2, c.height / 2);
-  const gr = x.createRadialGradient(0, 0, 0, 0, 0, 1); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.35, 'rgba(0,0,0,.95)'); gr.addColorStop(0.7, 'rgba(0,0,0,.45)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  const gr = x.createRadialGradient(0, 0, 0, 0, 0, 1); [[0, 1], [0.18, 0.92], [0.4, 0.6], [0.6, 0.28], [0.78, 0.08], [0.9, 0]].forEach(([k, al]) => gr.addColorStop(k, `rgba(0,0,0,${al})`)); // gone well before the image's edge
   x.fillStyle = gr; x.fillRect(-1, -1, 2, 2); x.restore(); return c; })();
 const crystalGlass = (() => { const c = document.createElement('canvas'); c.width = A.crystal.width; c.height = A.crystal.height; const x = c.getContext('2d');
   x.filter = 'saturate(0.15) brightness(1.1)'; x.drawImage(A.crystal, 0, 0); return c; })();
