@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Soulstone mockup</title>
+<!-- 2026-12-10 soulstone theme mockup: art from tools/soul-art.mjs (grove2 #2 as the style reference),
+     cut by tools/soul-slice.py. Rules are core/rules.js; lightning, sparks and spirits are drawn in code.
+     Serve with `node tools/serve.mjs` and open /mockups/soulstone/ directly (the root URL writes play logs). -->
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #3d4a22; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+  body { background: url(assets/backdrop.jpg) center / cover no-repeat; font-family: system-ui, sans-serif; }
+  #stage { position: fixed; inset: 0; transition: filter .6s; }
+  #stage.shake { animation: shake .45s; }
+  @keyframes shake { 20% { transform: translate(-6px, 3px); } 40% { transform: translate(5px, -4px); } 60% { transform: translate(-4px, 2px); } 80% { transform: translate(3px, -1px); } }
+  #board { position: absolute; left: 50%; top: 54%; transform: translate(-50%, -50%); }
+  .cell { position: absolute; background: url(assets/cell.png) center / 100% 100% no-repeat; cursor: pointer; }
+  .cell.full { cursor: default; }
+  .cell::after { content: ''; position: absolute; inset: 14%; border-radius: 50%; background: radial-gradient(rgba(200, 235, 255, .55), rgba(160, 210, 255, 0) 70%); opacity: 0; transition: opacity .15s; }
+  @media (hover: hover) { .cell:not(.full):hover::after { opacity: 1; } }
+  .cell.scorch { background-image: radial-gradient(rgba(40, 30, 50, .35), rgba(40, 30, 50, 0) 45%), url(assets/cell.png); background-size: 100% 100%; }
+  .sprite { position: absolute; pointer-events: none; transform-origin: 50% 85%; }
+  .sprite.jolt { animation: jolt .3s; }
+  @keyframes jolt { 30% { transform: translateY(-6%) rotate(-4deg); } 60% { transform: translateY(0) rotate(3deg); } }
+  .stone.breathe { animation: breathe 3.2s ease-in-out infinite; }
+  @keyframes breathe { 50% { filter: brightness(1.12) drop-shadow(0 0 6px rgba(255, 255, 220, .35)); } }
+  .shell { transition: opacity .8s .6s, transform .8s .6s; }
+  .shell.gone { opacity: 0; transform: scale(.85); }
+  .spirit { transition: none; }
+  svg#fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+  #flash { position: fixed; inset: 0; background: #eaf6ff; opacity: 0; pointer-events: none; }
+  #ui { position: fixed; left: 0; right: 0; bottom: max(14px, env(safe-area-inset-bottom)); display: flex; justify-content: center; gap: 18px; }
+  #ui button { width: 58px; height: 58px; border-radius: 50%; border: 3px solid #6b4a2b; background: radial-gradient(circle at 40% 35%, #f3d9a4, #c99a5b); box-shadow: 0 4px 0 #6b4a2b, 0 6px 12px rgba(0, 0, 0, .35); cursor: pointer; display: grid; place-items: center; padding: 0; }
+  #ui button:active { transform: translateY(3px); box-shadow: 0 1px 0 #6b4a2b; }
+  #ui button svg { width: 28px; height: 28px; fill: none; stroke: #4a2f18; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  #ui button.pulse { animation: pulse 1s ease-in-out infinite; }
+  @keyframes pulse { 50% { transform: scale(1.12); box-shadow: 0 4px 0 #6b4a2b, 0 0 18px #ffd27a; } }
+  #dots { position: fixed; top: max(14px, env(safe-area-inset-top)); left: 0; right: 0; display: flex; justify-content: center; gap: 10px; }
+  #dots i { width: 14px; height: 14px; border-radius: 50%; background: rgba(60, 40, 20, .35); border: 2px solid rgba(255, 240, 200, .6); cursor: pointer; }
+  #dots i.on { background: #ffe08a; box-shadow: 0 0 10px #ffe08a; }
+  #dots i.done { background: #9fd46b; }
+  #stage.lost #board { filter: saturate(.35) brightness(.75); transition: filter .5s; }
+</style>
+</head>
+<body>
+<div id="stage"><div id="board"></div></div>
+<svg id="fx"><defs>
+  <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <filter id="smoke" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>
+</defs></svg>
+<div id="flash"></div>
+<div id="dots"></div>
+<div id="ui">
+  <button id="undo" aria-label="undo"><svg viewBox="0 0 32 32"><path d="M11 9 5 15l6 6"/><path d="M5 15h14a7 7 0 0 1 0 14h-4"/></svg></button>
+  <button id="restart" aria-label="restart"><svg viewBox="0 0 32 32"><path d="M25 16a9 9 0 1 1-3-6.7"/><path d="M23 3v7h-7"/></svg></button>
+</div>
+<script type="module">
+import { parseLevel, probe, applyHits, isWon, isRuined, tileOn, colorOf, isOriginal } from '../../core/rules.js';
+
+// Five boards of the current game, untouched: first lesson, the cross, a third colour, a boulder, sealed stones.
+const LEVELS = [
+  { id: 't-row', rows: ['...', 'B.B', '...'] },
+  { id: 'p-02', rows: ['..A..', '.....', 'B...B', '.....', '..A..'] },
+  { id: 't-third', rows: ['..B..', 'A....', '.B.B.', 'CACB.'] },
+  { id: 'p-apart', rows: ['B.C..', '..B.A', '.A.BA', '#...A', 'B.C..'] },
+  { id: 'p-orig2', rows: ['BBB.', 'A...', 'BA.A', 'B.AB'], orig: ['o...', '....', '....', '...o'] },
+];
+const SPIRIT_RGB = ['255,140,80', '120,200,255', '255,215,90', '140,230,110'];
+const $ = s => document.querySelector(s);
+const boardEl = $('#board'), fx = $('#fx'), stage = $('#stage');
+const NS = 'http://www.w3.org/2000/svg';
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+let li = 0, board, hp, history, cw, ch, busy = false, sprites = [], cells = [];
+const done = new Set();
+
+function layout() {
+  const { w, h } = board;
+  cw = Math.min(150, innerWidth * 0.84 / w, (innerHeight * 0.68) / (h * 0.78));
+  ch = cw * 0.78;
+  boardEl.style.width = `${cw * w}px`; boardEl.style.height = `${ch * h}px`;
+  cells.forEach((el, c) => Object.assign(el.style, { left: `${(c % w) * cw}px`, top: `${((c / w) | 0) * ch}px`, width: `${cw}px`, height: `${ch}px` }));
+  sprites.forEach(s => s && place(s.el, s.cell, s.scale));
+}
+function place(el, c, scale = 0.92) {
+  const { w } = board, size = cw * scale;
+  Object.assign(el.style, { width: `${size}px`, height: `${size}px`, left: `${(c % w) * cw + (cw - size) / 2}px`, top: `${((c / w) | 0) * ch + ch * 0.62 - size * 0.66}px`, zIndex: 10 + ((c / w) | 0) });
+}
+function img(src, cls) { const e = new Image(); e.src = `assets/${src}.png`; e.className = `sprite ${cls}`; e.draggable = false; return e; }
+
+function load(i) {
+  li = i; board = parseLevel(LEVELS[i]); hp = board.initHp.slice(); history = [];
+  stage.classList.remove('lost'); $('#restart').classList.remove('pulse');
+  render(); dots();
+}
+function render() {
+  boardEl.innerHTML = ''; cells = []; sprites = [];
+  for (let c = 0; c < board.w * board.h; c++) {
+    const el = document.createElement('div'); el.className = 'cell';
+    el.addEventListener('pointerdown', () => strike(c));
+    boardEl.append(el); cells.push(el);
+    if (board.blocked[c]) { el.classList.add('full'); const s = img('boulder', 'wall'); boardEl.append(s); sprites[c] = { el: s, cell: c, scale: 0.9 }; continue; }
+    const t = tileOn(board, hp, c);
+    if (t < 0) continue;
+    el.classList.add('full');
+    const s = isOriginal(board, t) ? img('sealed', 'sealed') : img(`stone-${'abcd'[colorOf(board, hp, t)]}`, 'stone breathe');
+    s.style.animationDelay = `${-Math.random() * 3}s`;
+    boardEl.append(s); sprites[c] = { el: s, cell: c, t, scale: isOriginal(board, t) ? 0.88 : 0.92 };
+  }
+  layout();
+}
+function dots() {
+  $('#dots').innerHTML = LEVELS.map((_, i) => `<i class="${i === li ? 'on' : done.has(i) ? 'done' : ''}"></i>`).join('');
+  [...$('#dots').children].forEach((d, i) => d.onclick = () => !busy && load(i));
+}
+
+const center = c => { const r = cells[c].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height * 0.5]; };
+const stoneCenter = c => { const r = cells[c].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height * 0.22]; };
+// jagged line by midpoint displacement; `rough` = how far a midpoint may stray (fraction of length)
+function jag(x1, y1, x2, y2, rough = 0.12, depth = 6) {
+  let pts = [[x1, y1], [x2, y2]];
+  for (let d = 0; d < depth; d++) {
+    const next = [pts[0]];
+    for (let i = 1; i < pts.length; i++) {
+      const [ax, ay] = pts[i - 1], [bx, by] = pts[i], len = Math.hypot(bx - ax, by - ay);
+      const off = (Math.random() - 0.5) * len * rough * 2, nx = -(by - ay) / (len || 1), ny = (bx - ax) / (len || 1);
+      next.push([(ax + bx) / 2 + nx * off, (ay + by) / 2 + ny * off], pts[i]);
+    }
+    pts = next;
+  }
+  return 'M' + pts.map(p => p.map(v => v.toFixed(1)).join(',')).join('L');
+}
+function bolt(d, { width = 3, color = '#bfe6ff', life = 260, grow = 0, dim = false } = {}) {
+  const g = document.createElementNS(NS, 'g');
+  for (const [w, c, f] of [[width * 4, dim ? '#7a8aa0' : '#5fb7ff', 'url(#glow)'], [width, dim ? '#c9d2dc' : '#ffffff', '']]) {
+    const p = document.createElementNS(NS, 'path');
+    Object.entries({ d, fill: 'none', stroke: w === width ? c : color === '#bfe6ff' ? c : color, 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', opacity: w === width ? 1 : 0.55, pathLength: 1 }).forEach(([k, v]) => p.setAttribute(k, v));
+    if (f) p.setAttribute('filter', f);
+    if (grow) { p.style.strokeDasharray = '1 1'; p.style.strokeDashoffset = '1'; p.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: grow, fill: 'forwards', easing: 'ease-out' }); }
+    g.append(p);
+  }
+  fx.append(g);
+  g.animate([{ opacity: 1 }, { opacity: 0.4 }, { opacity: 1 }, { opacity: 0 }], { duration: life + grow, easing: 'ease-in', fill: 'forwards' }).onfinish = () => g.remove();
+}
+function sparks(x, y, rgb = '220,240,255', n = 14, speed = 70) {
+  for (let i = 0; i < n; i++) {
+    const c = document.createElementNS(NS, 'circle'), a = Math.random() * Math.PI * 2, v = speed * (0.4 + Math.random());
+    Object.entries({ cx: x, cy: y, r: 1.5 + Math.random() * 2.5, fill: `rgb(${rgb})`, filter: 'url(#glow)' }).forEach(([k, val]) => c.setAttribute(k, val));
+    fx.append(c);
+    c.animate([{ transform: 'translate(0,0)', opacity: 1 }, { transform: `translate(${Math.cos(a) * v}px,${Math.sin(a) * v - 20}px)`, opacity: 0 }], { duration: 500 + Math.random() * 400, easing: 'cubic-bezier(.2,.7,.4,1)', fill: 'forwards' }).onfinish = () => c.remove();
+  }
+}
+function flash(o = 0.5) { $('#flash').animate([{ opacity: o }, { opacity: 0 }], { duration: 260, easing: 'ease-out' }); }
+
+function release(c, color) {
+  const s = sprites[c]; if (!s) return;
+  const shell = img('shell', 'shell'); place(shell, c, 0.95); boardEl.append(shell);
+  s.el.animate([{ transform: 'scale(1)', filter: 'brightness(1)' }, { transform: 'scale(1.15)', filter: 'brightness(2.2)' }, { transform: 'scale(.6)', opacity: 0 }], { duration: 260, fill: 'forwards' });
+  requestAnimationFrame(() => shell.classList.add('gone'));
+  setTimeout(() => shell.remove(), 1600);
+  const [x, y] = stoneCenter(c);
+  sparks(x, y, SPIRIT_RGB[color], 18, 90);
+  // the spirit: rises with a sway, turns once to look back, then thins into the sky
+  const sp = img(`spirit-${'abcd'[color]}`, 'spirit');
+  const size = cw * 0.9;
+  Object.assign(sp.style, { position: 'fixed', width: `${size}px`, height: `${size}px`, left: `${x - size / 2}px`, top: `${y - size * 0.6}px`, zIndex: 50, filter: `drop-shadow(0 0 10px rgba(${SPIRIT_RGB[color]},.9))` });
+  document.body.append(sp);
+  const sway = (Math.random() < 0.5 ? -1 : 1) * cw * 0.35, rise = y + size;
+  sp.animate([
+    { transform: 'translate(0,20%) scale(.3)', opacity: 0 },
+    { transform: 'translate(0,0) scale(1.05)', opacity: 1, offset: 0.15 },
+    { transform: `translate(${sway}px,${-rise * 0.35}px) scale(1) rotate(${sway > 0 ? 8 : -8}deg)`, opacity: 1, offset: 0.5 },
+    { transform: `translate(${-sway * 0.4}px,${-rise * 0.7}px) scale(.85) rotate(${sway > 0 ? -6 : 6}deg)`, opacity: 0.8, offset: 0.8 },
+    { transform: `translate(${sway * 0.2}px,${-rise}px) scale(.6)`, opacity: 0 },
+  ], { duration: 2200, easing: 'cubic-bezier(.3,.1,.4,1)', fill: 'forwards' }).onfinish = () => sp.remove();
+}
+function curse(c) {
+  const [x, y] = stoneCenter(c);
+  for (let i = 0; i < 7; i++) {
+    const b = document.createElementNS(NS, 'circle');
+    Object.entries({ cx: x, cy: y, r: cw * (0.18 + Math.random() * 0.15), fill: i % 2 ? '#3a1d4f' : '#7c3bb0', filter: 'url(#smoke)', opacity: 0.85 }).forEach(([k, v]) => b.setAttribute(k, v));
+    fx.append(b);
+    const a = Math.random() * Math.PI * 2;
+    b.animate([{ transform: 'translate(0,0) scale(.4)', opacity: 0.9 }, { transform: `translate(${Math.cos(a) * cw * 0.5}px,${-cw * (0.6 + Math.random())}px) scale(2.2)`, opacity: 0 }], { duration: 1400 + i * 120, easing: 'ease-out', fill: 'forwards' }).onfinish = () => b.remove();
+  }
+  sprites[c].el.animate([{ filter: 'brightness(1)' }, { filter: 'brightness(2) hue-rotate(40deg)' }, { opacity: 0, transform: 'scale(1.3)' }], { duration: 500, fill: 'forwards' });
+  stage.classList.add('shake'); setTimeout(() => stage.classList.remove('shake'), 500);
+}
+
+async function strike(c) {
+  if (busy || stage.classList.contains('lost')) return;
+  const pr = probe(board, hp, c); if (!pr) return;
+  busy = true;
+  const [x, y] = center(c);
+  const hit = pr.hits.length > 0;
+  // the bolt from the sky into the ground
+  bolt(jag(x + (Math.random() - 0.5) * 120, -40, x, y, 0.1, 7), { width: hit ? 4 : 3, life: 220, dim: !hit });
+  flash(hit ? 0.45 : 0.2); sparks(x, y, '220,240,255', 16, 60);
+  cells[c].classList.add('scorch'); setTimeout(() => cells[c].classList.remove('scorch'), 900);
+  await wait(90);
+  // forks run along the row and the column to what they reach
+  const { w, h } = board, cx = c % w, cy = (c / w) | 0;
+  const r0 = cells[0].getBoundingClientRect(), bw = r0.width * w, bh = r0.height * h;
+  for (const ray of pr.rays) {
+    let ex, ey;
+    if (ray.end >= 0) [ex, ey] = ray.tile >= 0 ? stoneCenter(ray.end) : center(ray.end);
+    else {
+      const [dx, dy] = [[0, -1], [1, 0], [0, 1], [-1, 0]][ray.dir];
+      ex = dx ? (dx > 0 ? r0.left + bw : r0.left) : x; ey = dy ? (dy > 0 ? r0.top + bh : r0.top) : y;
+    }
+    const isHit = pr.hits.includes(ray.tile);
+    const len = Math.hypot(ex - x, ey - y);
+    bolt(jag(x, y, ex, ey, 0.05, 5), { width: isHit ? 3.5 : 2, grow: Math.min(220, 60 + len * 0.6), life: isHit ? 300 : 180, dim: !hit && ray.tile < 0 });
+    if (ray.wall) setTimeout(() => { sparks(ex, ey, '255,230,170', 10, 50); sprites[ray.end]?.el.classList.remove('jolt'); void sprites[ray.end]?.el.offsetWidth; sprites[ray.end]?.el.classList.add('jolt'); }, 160);
+    if (ray.tile >= 0 && !isHit) setTimeout(() => { const e = sprites[ray.end]?.el; if (e) { e.classList.remove('jolt'); void e.offsetWidth; e.classList.add('jolt'); } }, 180);
+  }
+  await wait(200);
+  if (!hit) { stage.classList.add('shake'); setTimeout(() => stage.classList.remove('shake'), 450); busy = false; return; }
+  const before = hp;
+  hp = applyHits(hp, pr.hits); history.push(before);
+  for (const t of pr.hits) {
+    const tc = board.tileCell[t];
+    if (isOriginal(board, t)) curse(tc); else release(tc, colorOf(board, before, t));
+    sprites[tc] = null; cells[tc].classList.remove('full');
+  }
+  if (isRuined(board, hp)) { await wait(500); stage.classList.add('lost'); $('#restart').classList.add('pulse'); busy = false; return; }
+  if (isWon(board, hp)) {
+    done.add(li); await wait(1300);
+    sprites.forEach(s => s?.el.classList.contains('sealed') && s.el.animate([{ filter: 'brightness(1)' }, { filter: 'brightness(1.6) drop-shadow(0 0 14px #ffd76a)' }, { filter: 'brightness(1)' }], { duration: 900 }));
+    await wait(1000); busy = false; load((li + 1) % LEVELS.length); return;
+  }
+  busy = false;
+}
+
+$('#undo').onclick = () => { if (busy || !history.length) return; hp = history.pop(); stage.classList.remove('lost'); $('#restart').classList.remove('pulse'); render(); };
+$('#restart').onclick = () => { if (!busy) load(li); };
+addEventListener('resize', () => board && layout());
+load(0);
+</script>
+</body>
