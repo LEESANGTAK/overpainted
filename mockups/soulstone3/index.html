@@ -135,8 +135,8 @@ function dots() {
 function spriteBox(c, kind) {
   const u = c % 5 + 0.5, v = ((c / 5) | 0) + 0.5, cw = cellW(v);
   const [x, y] = grid(u, v + 0.18);
-  const size = cw * (kind === 'stump' ? 1.15 : kind === 'sealed' ? 1.12 : 1.4);
-  return { x, y, size, cw, top: y - size * 0.99, mid: [x, y - size * 0.42] };
+  const size = cw * (kind === 'stump' ? 0.9 : kind === 'sealed' ? 0.88 : 0.92);
+  return { x, y, size, cw, top: y - size * 0.99, mid: [x, y - size * (kind === 'crystal' ? 0.55 : 0.42)] };
 }
 const imgOf = o => A[o.kind];
 const rgbOf = o => o.kind === 'sealed' ? SEAL : RGB[o.cols[0]];
@@ -145,8 +145,9 @@ const rgbOf = o => o.kind === 'sealed' ? SEAL : RGB[o.cols[0]];
 const gasCanvas = document.createElement('canvas'), gx = gasCanvas.getContext('2d');
 function drawObj(ctx, o, b, bx, by, t) {
   if (o.kind !== 'crystal') { ctx.drawImage(imgOf(o), bx - b.size / 2, by - b.size * 0.99, b.size, b.size); return; }
-  const k = b.cw * 0.92 / A.cradle.width, cw = A.crystal.width * k, ch = A.crystal.height * k, rh = A.cradle.height * k;
-  const cTop = by - rh - ch + rh * 0.42, s = dpr;
+  // smaller than before (the designer: the stones hid the board and the forks); the crystal's foot sits IN the socket
+  const k = b.cw * 0.56 / A.cradle.width, cw = A.crystal.width * k, ch = A.crystal.height * k, rh = A.cradle.height * k;
+  const rimTop = by - rh, cTop = rimTop + 122 * k - ch, s = dpr; // 122 px: the socket's floor on cradle.png
   gasCanvas.width = Math.ceil(cw * s); gasCanvas.height = Math.ceil(ch * s);
   gx.setTransform(s, 0, 0, s, 0, 0);
   const base = o.cols.length > 1 ? o.cols.map(c => RGB[c]).reduce((a, c) => a.map((v, i) => v + c[i] / 2), [0, 0, 0]) : RGB[o.cols[0]];
@@ -164,8 +165,12 @@ function drawObj(ctx, o, b, bx, by, t) {
   gx.globalCompositeOperation = 'overlay'; gx.globalAlpha = 0.55; gx.drawImage(crystalGlass, 0, 0, cw, ch);
   gx.globalCompositeOperation = 'lighter'; gx.globalAlpha = 0.1; gx.drawImage(crystalGlass, 0, 0, cw, ch);
   gx.globalAlpha = 1; gx.globalCompositeOperation = 'source-over';
+  // cradle, then the crystal in its socket, then the cradle's front wall again over the crystal's foot
+  const crX = bx - A.cradle.width * k / 2, crW = A.cradle.width * k;
+  ctx.drawImage(A.cradle, crX, rimTop, crW, rh);
   ctx.drawImage(gasCanvas, bx - cw / 2, cTop, cw, ch);
-  ctx.drawImage(A.cradle, bx - A.cradle.width * k / 2, by - rh, A.cradle.width * k, rh);
+  ctx.save(); ctx.beginPath(); ctx.rect(crX - 2, rimTop + 98 * k, crW + 4, rh); ctx.clip(); // 98 px: the front lip of the socket
+  ctx.drawImage(A.cradle, crX, rimTop, crW, rh); ctx.restore();
 }
 
 // ---- lightning: midpoint-displaced polyline with side branches
@@ -193,6 +198,20 @@ function addBolt(x1, y1, x2, y2, o = {}) {
 // electricity looks alive; two strands, side twigs that lick across the slabs, a glow on the ground
 // under the path, and sparks shed from the tip as it runs.
 let forks = [];
+let lanes = []; // { cells, t0, life, rgb }
+function drawLanes(t) {
+  lanes = lanes.filter(l => t < l.t0 + l.life);
+  g.globalCompositeOperation = 'lighter';
+  for (const l of lanes) {
+    const age = t - l.t0, a = age < 0.06 ? age / 0.06 : 1 - (age - 0.06) / (l.life - 0.06);
+    for (const [c, d] of l.cells) {
+      if (age < d) continue;
+      const u = c % 5, v = (c / 5) | 0, q = [[u + 0.06, v + 0.06], [u + 0.94, v + 0.06], [u + 0.94, v + 0.94], [u + 0.06, v + 0.94]].map(([a2, b2]) => grid(a2, b2));
+      g.fillStyle = `rgba(${l.rgb},${0.3 * a})`; g.beginPath(); q.forEach((p2, i) => i ? g.lineTo(...p2) : g.moveTo(...p2)); g.fill();
+    }
+  }
+  g.globalCompositeOperation = 'source-over';
+}
 function forkPaths(f) {
   const strands = [jagged(f.x1, f.y1, f.x2, f.y2, 0.06, 6), jagged(f.x1, f.y1, f.x2, f.y2, 0.10, 5)];
   const L = Math.hypot(f.x2 - f.x1, f.y2 - f.y1), n = Math.max(1, Math.round(L / f.cw * 1.6)), twigs = [];
@@ -372,6 +391,7 @@ function frame() {
     g.fillStyle = 'rgba(120,180,255,.10)'; g.beginPath(); [[u, v], [u + 1, v], [u + 1, v + 1], [u, v + 1]].forEach(([a, b], i) => i ? g.lineTo(...grid(a, b)) : g.moveTo(...grid(a, b))); g.fill();
     g.globalCompositeOperation = 'source-over';
   }
+  drawLanes(t);
   // objects back to front: contact shadow, coloured light on the slab, the sprite
   for (let c = 0; c < 25; c++) {
     const o = objs[c]; if (!o) continue;
@@ -420,6 +440,13 @@ async function strike(c) {
   sparks(x, y, [170, 210, 255], 26, 220);
   for (let i = 0; i < 6; i++) spawn({ x, y, vx: (Math.random() - 0.5) * 80, vy: -20 - Math.random() * 40, size: cw * 0.15, grow: cw * 0.5, life: 1 + Math.random(), a: 0.35, rgb: [40, 40, 50], kind: 'dark' });
   decals.push({ img: A.scorch, u, v, w: 0.95, ar: A.scorch.height / A.scorch.width * 0.7, t0: now(), life: 3.5 });
+  // the lanes the forks will run along, lit cell by cell as they pass
+  const laneCells = [[c, 0]];
+  for (const ray of pr.rays) {
+    const [dx, dy] = [[0, -1], [1, 0], [0, 1], [-1, 0]][ray.dir]; let px = c % 5 + dx, py = ((c / 5) | 0) + dy, n = 1;
+    while (px >= 0 && py >= 0 && px < 5 && py < 5) { const cc = py * 5 + px; if (board.blocked[cc]) break; laneCells.push([cc, 0.07 + n * 0.035]); if (cc === ray.end) break; px += dx; py += dy; n++; }
+  }
+  lanes.push({ cells: laneCells, t0: now(), life: hit ? 0.9 : 0.5, rgb: hit ? [140, 190, 255] : [120, 130, 160] });
   await wait(0.07);
   // forks along the row and the column, to what each one reaches
   for (const ray of pr.rays) {
