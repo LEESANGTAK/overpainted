@@ -149,6 +149,44 @@ function addBolt(x1, y1, x2, y2, o = {}) {
     bolts.push({ pts: jagged(bx, by, bx + Math.cos(ang) * len, by + Math.sin(ang) * len, 0.25, 4), t0: now() + (o.delay ?? 0), life: (o.life ?? 0.32) * 0.7, width: (o.width ?? 3) * 0.45, rgb: o.rgb ?? [150, 200, 255], grow: 0 });
   }
 }
+// Forks: arcs crawling along the slabs from the struck cell. Re-drawn with new kinks every ~45 ms so the
+// electricity looks alive; two strands, side twigs that lick across the slabs, a glow on the ground
+// under the path, and sparks shed from the tip as it runs.
+let forks = [];
+function forkPaths(f) {
+  const strands = [jagged(f.x1, f.y1, f.x2, f.y2, 0.06, 6), jagged(f.x1, f.y1, f.x2, f.y2, 0.10, 5)];
+  const L = Math.hypot(f.x2 - f.x1, f.y2 - f.y1), n = Math.max(1, Math.round(L / f.cw * 1.6)), twigs = [];
+  const dx = (f.x2 - f.x1) / (L || 1), dy = (f.y2 - f.y1) / (L || 1);
+  for (let i = 0; i < n; i++) {
+    const at = 0.1 + Math.random() * 0.85, px = f.x1 + (f.x2 - f.x1) * at, py = f.y1 + (f.y2 - f.y1) * at;
+    const side = Math.random() < 0.5 ? -1 : 1, len = f.cw * (0.18 + Math.random() * 0.3), a = Math.atan2(dy, dx) + side * (0.5 + Math.random() * 0.9);
+    twigs.push({ at, pts: jagged(px, py, px + Math.cos(a) * len, py + Math.sin(a) * len * 0.6, 0.3, 3) });
+  }
+  return { strands, twigs };
+}
+function strokePath(pts, n, w, rgba) { g.strokeStyle = rgba; g.lineWidth = w; g.beginPath(); for (let i = 0; i < n; i++) i ? g.lineTo(...pts[i]) : g.moveTo(...pts[i]); g.stroke(); }
+function drawForks(t) {
+  forks = forks.filter(f => t < f.t0 + f.grow + f.life);
+  g.globalCompositeOperation = 'lighter'; g.lineCap = g.lineJoin = 'round';
+  for (const f of forks) {
+    const age = t - f.t0, k = Math.min(1, age / f.grow), fadeT = Math.max(0, (age - f.grow) / f.life);
+    if (t - f.jagAt > 0.045) { Object.assign(f, forkPaths(f)); f.jagAt = t; }
+    const a = (1 - fadeT) ** 1.4 * (0.75 + 0.25 * Math.sin(age * 70));
+    const tipX = f.x1 + (f.x2 - f.x1) * k, tipY = f.y1 + (f.y2 - f.y1) * k;
+    // glow on the slabs under the path
+    for (let i = 0; i <= 6; i++) { const q = (i / 6) * k; glow(f.x1 + (f.x2 - f.x1) * q, f.y1 + (f.y2 - f.y1) * q + f.cw * 0.05, f.cw * 0.32, f.rgb, 0.045 * a * (f.strong ? 1.4 : 1)); }
+    f.strands.forEach((pts, si) => {
+      const n = Math.max(2, Math.ceil(pts.length * k)), w = f.width * (si ? 0.55 : 1);
+      strokePath(pts, n, w * 6, `rgba(${f.rgb},${0.06 * a})`);
+      strokePath(pts, n, w * 2.6, `rgba(${f.rgb},${0.38 * a})`);
+      strokePath(pts, n, w, `rgba(240,248,255,${a * (si ? 0.7 : 1)})`);
+    });
+    for (const tw of f.twigs) if (tw.at <= k) { strokePath(tw.pts, tw.pts.length, f.width * 1.6, `rgba(${f.rgb},${0.3 * a})`); strokePath(tw.pts, tw.pts.length, f.width * 0.5, `rgba(235,245,255,${0.8 * a})`); }
+    if (k < 1) { glow(tipX, tipY, f.cw * 0.25, [200, 230, 255], 0.35); if (Math.random() < 0.7) spawn({ x: tipX, y: tipY, vx: (Math.random() - 0.5) * 140, vy: -40 - Math.random() * 120, ay: 500, size: 1 + Math.random() * 1.5, life: 0.3 + Math.random() * 0.3, rgb: f.rgb, kind: 'spark' }); }
+    else if (fadeT < 0.6) glow(f.x2, f.y2, f.cw * (f.strong ? 0.55 : 0.3), f.rgb, 0.35 * a);
+  }
+  g.globalCompositeOperation = 'source-over';
+}
 function drawBolts(t) {
   g.globalCompositeOperation = 'lighter'; g.lineCap = g.lineJoin = 'round';
   bolts = bolts.filter(b => t < b.t0 + b.life + b.grow);
@@ -309,6 +347,7 @@ function frame() {
   drawShards(t, dt);
   g.filter = 'none';
   drawParts(t, dt, 'fx');
+  drawForks(t);
   drawBolts(t);
   drawParts(t, dt, 'fog');
   // vignette
@@ -344,8 +383,9 @@ async function strike(c) {
     if (ray.end >= 0) { const o = objs[ray.end]; if (o) { const b = spriteBox(ray.end, o.kind); [ex, ey] = o.kind === 'stump' ? [b.x, b.y - b.size * 0.25] : b.mid; } else [ex, ey] = grid(ray.end % 5 + 0.5, ((ray.end / 5) | 0) + 0.5); }
     else { const [dx, dy] = [[0, -1], [1, 0], [0, 1], [-1, 0]][ray.dir]; [ex, ey] = grid(dx ? (dx > 0 ? 5 : 0) : u, dy ? (dy > 0 ? 5 : 0) : v); }
     const isHit = pr.hits.includes(ray.tile), L = Math.hypot(ex - x, ey - y);
-    addBolt(x, y, ex, ey, { width: isHit ? 2.8 : 1.7, grow: Math.min(0.2, 0.05 + L / 2600), life: isHit ? 0.42 : 0.22, rough: 0.07, depth: 6, branches: isHit ? 2 : 0, rgb: hit || ray.tile >= 0 ? [150, 200, 255] : [120, 130, 160] });
-    const arrive = Math.min(0.2, 0.05 + L / 2600);
+    const arrive = Math.min(0.24, 0.07 + L / 2200);
+    forks.push({ x1: x, y1: y, x2: ex, y2: ey, t0: now(), grow: arrive, life: isHit ? 0.55 : ray.tile >= 0 ? 0.32 : 0.22, width: isHit ? 2.6 : 1.8,
+      rgb: hit || ray.tile >= 0 ? [150, 200, 255] : [110, 120, 150], strong: isHit, cw, jagAt: -1 });
     setTimeout(() => {
       if (ray.end >= 0 && objs[ray.end] && !isHit) { objs[ray.end].jolt = 0.5; sparks(ex, ey, [255, 220, 160], 10, 120); }
       if (ray.end < 0) sparks(ex, ey, [150, 190, 255], 6, 60);

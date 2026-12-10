@@ -118,6 +118,24 @@ Object.assign(V, {
   ].join(' ') },
 });
 
+// 2026-12-10, round 6: the designer: round 5 "is just photoreal, not stylized". Keep the serious tone and the barrow,
+// but push the rendering to stylized hand-painted 3D: big simple shapes, painted textures, no photographic detail.
+const STYLIZED = [
+  'Stylized hand-painted 3D fantasy game art with a serious, ancient, mystical tone (not cute, not childish).',
+  'NOT photorealistic: no photographic textures, no realistic micro-detail, no film grain, no HDR look.',
+  'Every surface is a hand-painted diffuse texture: big confident brush strokes, painted-in light and shadow, painted highlights on bevelled edges, low-frequency detail.',
+  'Big simple chunky shapes and exaggerated proportions: thick heavy slabs, rounded bevelled stone edges, oversized crystals, bold readable silhouettes, like a painted 3D miniature diorama.',
+  'Saturated colour with a strong colour-temperature contrast: cool teal-violet moonlight against warm orange torchlight, painted rim light.',
+  'Readable at phone size. No text, no letters, no UI, no logos, no characters, symbols or races from any existing game.',
+].join(' ');
+Object.assign(V, {
+  barrowStyl: { style: STYLIZED, prompt: [
+    'Repaint the attached image in the stylized hand-painted style described: the same place and the same composition (a 5 by 5 board of large carved stone slabs on an ancient burial ground in a pine forest at night, braziers with fire, standing stones, a ruined arch, fog, a stormy sky),',
+    'but simplify every surface into big painted shapes with fewer, larger engraved runes. The board is empty.',
+  ].join(' ') },
+  barrowStylScene: { style: STYLIZED, prompt: `An ancient burial ground in a misty pine forest at night: carved standing stones, braziers with fire, a ruined arch on a hill, a stormy sky. Seen from a high three-quarter angle, a 5 by 5 board of large carved stone slabs fills the middle. On it 7 soulstones: each a clear, glassy, oversized crystal in a chunky carved stone-and-bronze cradle, with a glowing coloured gas swirling inside it (ember red, cold blue, pale gold, spectral green); one crystal holds two colours tangling together. One sealed black block bound in chains with violet light leaking out; one mossy standing stone stump. A lightning bolt strikes an empty slab and forks along its row and column.` },
+});
+
 const args = Object.fromEntries(process.argv.slice(3).map(a => a.split('=')));
 const which = process.argv[2] === 'all' ? ['grove', 'meadow', 'ruins', 'shaman'] : [process.argv[2]];
 if (!which.every(v => V[v])) { console.error(`variants: ${Object.keys(V).join(', ')}, all`); process.exit(1); }
