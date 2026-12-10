@@ -81,7 +81,7 @@ function resize() {
 // ---- assets
 const load = n => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.src = `assets/${n}`; });
 const A = {};
-await Promise.all(['backdrop.jpg', 'crystal.png', 'cradle.png', 'sealed.png', 'stump.png', 'rubble.png', 'scorch.png']
+await Promise.all(['backdrop.jpg', 'crystal.png', 'sealed.png', 'stump.png', 'rubble.png', 'scorch.png']
   .map(async n => A[n.split('.')[0]] = await load(n)));
 // the clear crystal, its painted violet tint taken out, for the glass laid over the gas
 const crystalGlass = (() => { const c = document.createElement('canvas'); c.width = A.crystal.width; c.height = A.crystal.height; const x = c.getContext('2d');
@@ -135,8 +135,8 @@ function dots() {
 function spriteBox(c, kind) {
   const u = c % 5 + 0.5, v = ((c / 5) | 0) + 0.5, cw = cellW(v);
   const [x, y] = grid(u, v + 0.18);
-  const size = cw * (kind === 'stump' ? 0.9 : kind === 'sealed' ? 0.88 : 0.92);
-  return { x, y, size, cw, top: y - size * 0.99, mid: [x, y - size * (kind === 'crystal' ? 0.55 : 0.42)] };
+  const size = cw * (kind === 'stump' ? 0.9 : kind === 'sealed' ? 0.88 : 0.8);
+  return { x, y, size, cw, top: y - size * 0.99, mid: [x, y - size * (kind === 'crystal' ? 0.45 : 0.42)] };
 }
 const imgOf = o => A[o.kind];
 const rgbOf = o => o.kind === 'sealed' ? SEAL : RGB[o.cols[0]];
@@ -145,9 +145,9 @@ const rgbOf = o => o.kind === 'sealed' ? SEAL : RGB[o.cols[0]];
 const gasCanvas = document.createElement('canvas'), gx = gasCanvas.getContext('2d');
 function drawObj(ctx, o, b, bx, by, t) {
   if (o.kind !== 'crystal') { ctx.drawImage(imgOf(o), bx - b.size / 2, by - b.size * 0.99, b.size, b.size); return; }
-  // smaller than before (the designer: the stones hid the board and the forks); the crystal's foot sits IN the socket
-  const k = b.cw * 0.56 / A.cradle.width, cw = A.crystal.width * k, ch = A.crystal.height * k, rh = A.cradle.height * k;
-  const rimTop = by - rh, cTop = rimTop + 122 * k - ch, s = dpr; // 122 px: the socket's floor on cradle.png
+  // no cradle (designer, 2026-12-10): the crystal is driven into the slab, its foot sunk below the ground line
+  const k = b.cw * 0.44 / A.crystal.width, cw = A.crystal.width * k, ch = A.crystal.height * k;
+  const sink = ch * 0.16, cTop = by + sink - ch, s = dpr;
   gasCanvas.width = Math.ceil(cw * s); gasCanvas.height = Math.ceil(ch * s);
   gx.setTransform(s, 0, 0, s, 0, 0);
   const base = o.cols.length > 1 ? o.cols.map(c => RGB[c]).reduce((a, c) => a.map((v, i) => v + c[i] / 2), [0, 0, 0]) : RGB[o.cols[0]];
@@ -165,12 +165,12 @@ function drawObj(ctx, o, b, bx, by, t) {
   gx.globalCompositeOperation = 'overlay'; gx.globalAlpha = 0.55; gx.drawImage(crystalGlass, 0, 0, cw, ch);
   gx.globalCompositeOperation = 'lighter'; gx.globalAlpha = 0.1; gx.drawImage(crystalGlass, 0, 0, cw, ch);
   gx.globalAlpha = 1; gx.globalCompositeOperation = 'source-over';
-  // cradle, then the crystal in its socket, then the cradle's front wall again over the crystal's foot
-  const crX = bx - A.cradle.width * k / 2, crW = A.cradle.width * k;
-  ctx.drawImage(A.cradle, crX, rimTop, crW, rh);
-  ctx.drawImage(gasCanvas, bx - cw / 2, cTop, cw, ch);
-  ctx.save(); ctx.beginPath(); ctx.rect(crX - 2, rimTop + 98 * k, crW + 4, rh); ctx.clip(); // 98 px: the front lip of the socket
-  ctx.drawImage(A.cradle, crX, rimTop, crW, rh); ctx.restore();
+  // the hole it is driven into, then the crystal cut off at the ground line, then a lip of broken stone in front
+  ctx.fillStyle = 'rgba(12,8,20,.75)'; ctx.beginPath(); ctx.ellipse(bx, by, cw * 0.62, cw * 0.2, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.save(); ctx.beginPath(); ctx.rect(bx - cw, cTop - 4, cw * 2, by - cTop + 4 + cw * 0.04); ctx.clip();
+  ctx.drawImage(gasCanvas, bx - cw / 2, cTop, cw, ch); ctx.restore();
+  ctx.strokeStyle = 'rgba(30,20,40,.85)'; ctx.lineWidth = Math.max(1.5, cw * 0.06); ctx.beginPath(); ctx.ellipse(bx, by, cw * 0.6, cw * 0.19, 0, 0.15, Math.PI - 0.15); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,170,110,.35)'; ctx.lineWidth = Math.max(1, cw * 0.03); ctx.beginPath(); ctx.ellipse(bx, by + cw * 0.04, cw * 0.62, cw * 0.2, 0, 0.3, Math.PI - 0.3); ctx.stroke();
 }
 
 // ---- lightning: midpoint-displaced polyline with side branches
@@ -451,7 +451,10 @@ async function strike(c) {
   // forks along the row and the column, to what each one reaches
   for (const ray of pr.rays) {
     let ex, ey;
-    if (ray.end >= 0) { const o = objs[ray.end]; if (o) { const b = spriteBox(ray.end, o.kind); [ex, ey] = o.kind === 'stump' ? [b.x, b.y - b.size * 0.25] : b.mid; } else [ex, ey] = grid(ray.end % 5 + 0.5, ((ray.end / 5) | 0) + 0.5); }
+    // forks run on the ground to the foot of what they reach (not up into the air)
+    let climb = null;
+    if (ray.end >= 0) { const o = objs[ray.end]; if (o) { const b = spriteBox(ray.end, o.kind), toward = ray.dir === 0 ? 1 : ray.dir === 2 ? -1 : 0;
+        [ex, ey] = [b.x - (ray.dir === 1 ? b.cw * 0.2 : ray.dir === 3 ? -b.cw * 0.2 : 0), b.y + toward * b.cw * 0.06]; climb = b; } else [ex, ey] = grid(ray.end % 5 + 0.5, ((ray.end / 5) | 0) + 0.5); }
     else { const [dx, dy] = [[0, -1], [1, 0], [0, 1], [-1, 0]][ray.dir]; [ex, ey] = grid(dx ? (dx > 0 ? 5 : 0) : u, dy ? (dy > 0 ? 5 : 0) : v); }
     const isHit = pr.hits.includes(ray.tile), L = Math.hypot(ex - x, ey - y);
     const arrive = Math.min(0.24, 0.07 + L / 2200);
@@ -459,6 +462,7 @@ async function strike(c) {
       rgb: hit || ray.tile >= 0 ? [150, 200, 255] : [110, 120, 150], strong: isHit, cw, jagAt: -1 });
     setTimeout(() => {
       if (ray.end >= 0 && objs[ray.end] && !isHit) { objs[ray.end].jolt = 0.5; sparks(ex, ey, [255, 220, 160], 10, 120); }
+      if (isHit && climb) { addBolt(ex, ey, climb.x + (Math.random() - 0.5) * climb.cw * 0.1, climb.mid[1] - climb.cw * 0.12, { width: 2.2, life: 0.3, rough: 0.18, depth: 4, branches: 1 }); sparks(ex, ey, [180, 220, 255], 12, 120); }
       if (ray.end < 0) sparks(ex, ey, [150, 190, 255], 6, 60);
     }, arrive * 1000 * SLOW);
   }
