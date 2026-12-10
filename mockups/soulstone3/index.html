@@ -84,6 +84,12 @@ const A = {};
 await Promise.all(['backdrop.jpg', 'crystal.png', 'sealed.png', 'stump.png', 'rubble.png', 'scorch.png']
   .map(async n => A[n.split('.')[0]] = await load(n)));
 // the clear crystal, its painted violet tint taken out, for the glass laid over the gas
+// the scorch decal fades out toward its edges (its square cut read as a pasted tile): a radial mask, once at load
+A.scorch = (() => { const img = A.scorch, c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d');
+  x.drawImage(img, 0, 0); x.globalCompositeOperation = 'destination-in';
+  x.save(); x.translate(c.width / 2, c.height / 2); x.scale(c.width / 2, c.height / 2);
+  const gr = x.createRadialGradient(0, 0, 0, 0, 0, 1); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.35, 'rgba(0,0,0,.95)'); gr.addColorStop(0.7, 'rgba(0,0,0,.45)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  x.fillStyle = gr; x.fillRect(-1, -1, 2, 2); x.restore(); return c; })();
 const crystalGlass = (() => { const c = document.createElement('canvas'); c.width = A.crystal.width; c.height = A.crystal.height; const x = c.getContext('2d');
   x.filter = 'saturate(0.15) brightness(1.1)'; x.drawImage(A.crystal, 0, 0); return c; })();
 const puff = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
