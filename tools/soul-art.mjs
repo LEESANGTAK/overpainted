@@ -16,6 +16,23 @@ const STYLE = [
   'Everything reads clearly at phone size. No text, no letters, no UI numbers, no logos, no characters from any existing game.',
 ].join(' ');
 
+// 2026-12-10, round 4: the designer found grove2 too childish and asked for a serious, detailed look like
+// big fantasy MMO / dark action-RPG art. Same rules: name the qualities, never a studio, game or its characters.
+const SERIOUS = [
+  'Serious, mature fantasy game art in a stylized hand-painted 3D style: weighty, slightly exaggerated proportions, chunky but richly detailed forms,',
+  'hand-painted textures with baked light and shadow, clear material definition (weathered carved stone, tarnished bronze, rough crystal, moss, old wood), worn chipped edges, ornamental carved trim.',
+  'Moody, dramatic lighting with strong contrast and coloured rim light, atmospheric depth, a sense of an ancient, sacred and slightly dangerous place.',
+  'No cute faces, nothing childish or toy-like, no cartoon eyes. A finished in-game screenshot from a premium puzzle game, readable at phone size.',
+  'No text, no letters, no UI, no logos, no characters, symbols or races from any existing game.',
+].join(' ');
+const BOARD_SPARSE = [
+  'Seen from a high three-quarter angle: a square puzzle board of 8 columns by 6 rows, filling the middle of the image: an ancient ritual floor of carved, weathered stone slabs set into the ground, each slab one cell, with faint engraved runes and grout lines.',
+  'Only 10 soulstones on the board, most of a colour sharing a row or column with its partner; the other cells are empty slabs.',
+  'Each soulstone is a rough, heavy shard of raw crystal held in a small cradle of carved stone and tarnished bronze bands, and inside it an imprisoned spirit: a swirling, faintly humanoid wisp of light and mist, ghostly and solemn, no face drawn. Four colours: deep ember red, cold sky blue, pale gold, spectral green; each clearly distinct, all the same shape.',
+  'One cell holds a sealed stone: a black obsidian block wrapped in heavy iron chains and nailed with iron spikes, corrupted violet light leaking through cracks, menacing, clearly "never break this".',
+  'One cell holds a massive weathered standing stone stump that blocks the way.',
+].join(' ');
+
 const BOARD = [
   'Seen from a high three-quarter angle: a square puzzle board of 8 columns by 6 rows of flat ground cells, set into the ground of the scene and filling the middle of the image.',
   'About half the cells hold a soulstone: a chunky rounded crystal-like stone, each with a glowing spirit wisp trapped inside, in one of four colours: ember red, sky blue, sun yellow, leaf green. Each colour is clearly distinct and the stones are the same shape apart from colour.',
@@ -68,6 +85,39 @@ const V = {
   ].join(' ') },
 };
 
+Object.assign(V, {
+  barrow: { style: SERIOUS, prompt: `An ancient burial ground in a misty highland pine forest at dusk, old carved standing stones and leaning grave markers around the edge, low fog, cold blue twilight with warm torchlight. ${BOARD_SPARSE} A crackling lightning bolt from a dark storm sky strikes one empty slab and forks straight along its row and column; two blue soulstones crack open and their ghostly spirits rise, solemn and luminous.` },
+  temple: { style: SERIOUS, prompt: `The overgrown courtyard of a ruined mountain temple of an old forgotten people, huge carved stone pillars and broken braziers, roots cracking the floor, golden late light through storm clouds, drifting embers. ${BOARD_SPARSE} A lightning bolt strikes one empty slab and forks along its row and column; where it reaches two red soulstones they shatter and their spirits rise in a spiral of light.` },
+  crypt: { style: SERIOUS + ' Darker, grittier, more desaturated and gothic, closer to realism, heavy shadows.', prompt: `A torchlit underground crypt beneath a ruined cathedral, cracked flagstones, iron candelabra, cobwebs, a crumbling vaulted ceiling. ${BOARD_SPARSE} A bolt of pale lightning bursts down through a crack in the vault into one empty slab and forks along its row and column; two green soulstones break and their spirits rise.` },
+});
+
+// 2026-12-10, round 5: the designer picked barrow #1. Sent with it as ref=. The board is painted into the
+// backdrop (5 x 5 slabs) so the pieces share its light; objects come as sprites lit the same way.
+const LIT = 'Lit exactly as in the attached image: cold blue moonlight from the upper left, warm orange torch rim light from the lower right, same high three-quarter camera angle.';
+Object.assign(V, {
+  barrowBoard: { style: SERIOUS, prompt: [
+    'Repaint the attached image as the same place, same camera angle, same light and mood, with these changes:',
+    'the board in the middle is exactly 5 columns by 5 rows of large square carved stone slabs, a clean regular grid with straight grout lines, centred in the image and filling about the middle 55% of its width;',
+    'all 25 slabs are EMPTY: no crystals, no cradles, no standing stone, no chained block, no lightning, no spirits, nothing standing on the board;',
+    'the slab engravings are shallow and low in contrast so that objects placed on the slabs will read clearly; the board is evenly lit, a little brighter than its surroundings.',
+    'Keep the torches in braziers, the carved standing stones, the ruined arch, the pines, the fog and the stormy night sky around it.',
+  ].join(' ') },
+  barrowStones: { style: SERIOUS, size: '1024x1024', bg: 'transparent', prompt: [
+    'Paint a 2 by 2 sprite sheet of four soulstones in exactly the style of the soulstones in the attached image:',
+    'each a rough heavy shard of raw crystal held upright in a small cradle of carved dark stone and tarnished bronze bands. Inside each crystal, a swirl of glowing coloured smoke, NO figure and NO face.',
+    'Top-left deep ember red, top-right cold sky blue, bottom-left pale gold, bottom-right spectral green. All four the same shape and size.',
+    LIT, 'Each centred in its quarter with generous empty space, nothing touching the edges. Fully transparent background, no ground, no cast shadow, no frame, no grid lines.',
+  ].join(' ') },
+  barrowProps: { style: SERIOUS, size: '1024x1024', bg: 'transparent', prompt: [
+    'Paint a 2 by 2 sprite sheet in exactly the style of the attached image:',
+    'top-left the sealed stone: a black obsidian block wrapped in heavy iron chains and iron spikes, corrupted violet light leaking through its cracks;',
+    'top-right a massive weathered standing stone stump with a carved spiral, moss at its base, about as wide as one slab;',
+    'bottom-left a small low scatter of broken crystal shards and dust lying flat on the ground, neutral grey with faint glints;',
+    'bottom-right a flat, dark scorch mark burned into stone, seen from above at the same angle, with a few dying embers.',
+    LIT, 'Each centred in its quarter with empty space, nothing touching the edges. Fully transparent background, no cast shadow, no frame, no grid lines.',
+  ].join(' ') },
+});
+
 const args = Object.fromEntries(process.argv.slice(3).map(a => a.split('=')));
 const which = process.argv[2] === 'all' ? ['grove', 'meadow', 'ruins', 'shaman'] : [process.argv[2]];
 if (!which.every(v => V[v])) { console.error(`variants: ${Object.keys(V).join(', ')}, all`); process.exit(1); }
@@ -77,8 +127,8 @@ const model = args.model ?? (refs.length ? 'gpt-image-2.6-sunburst' : 'gpt-image
 const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 13);
 
 await Promise.all(which.map(async v => {
-  const spec = typeof V[v] === 'string' ? { prompt: V[v], size: '1536x1024', bg: 'opaque' } : V[v];
-  const prompt = `${STYLE} ${spec.prompt}`;
+  const spec = { size: '1536x1024', bg: 'opaque', ...(typeof V[v] === 'string' ? { prompt: V[v] } : V[v]) };
+  const prompt = `${spec.style ?? STYLE} ${spec.prompt}`;
   const t0 = Date.now();
   let res;
   if (refs.length) {
