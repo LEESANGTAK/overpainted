@@ -85,7 +85,7 @@ function layout() {
 
 // ---- sprites: a PNG from assets/ if there is one, else a stand-in drawn here
 const loadImg = n => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = `assets/${n}`; });
-const ASSET = { slab: await loadImg('slab.png'), crystal: await loadImg('crystal.png'), sealed: await loadImg('sealed.png'), rock: await loadImg('rock.png'), ground: await loadImg('ground.png') };
+const ASSET = { ice: await loadImg('ice.png'), slab: await loadImg('slab.png'), crystal: await loadImg('crystal.png'), sealed: await loadImg('sealed.png'), rock: await loadImg('rock.png'), ground: await loadImg('ground.png') };
 const mk = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); f(x, (a, b, col) => { x.fillStyle = col; x.fillRect(a, b, 1, 1); }); return c; };
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const inTop = (i, j, s = 1) => Math.abs(i - (HW - 0.5)) / HW + Math.abs(j - (HH - 0.5)) / HH <= s;
@@ -154,6 +154,8 @@ function standInLump(w, h, cols, cracks) {
 }
 const asCanvas = img => img.getContext ? img : mk(img.width, img.height, x => x.drawImage(img, 0, 0));
 const SEALED = ASSET.sealed ? asCanvas(ASSET.sealed) : standInLump(15, 13, ['#120a18', '#2a1d33', '#22172a', '#3d2c48'], true);
+const ICE = ASSET.ice ? asCanvas(ASSET.ice) : null;
+const ICE_SINK = 6; // the ice clump sits sunk in the slab, so it locks the crystal's lower half and its colour shows above
 const ROCK = ASSET.rock ? asCanvas(ASSET.rock) : standInLump(16, 15, ['#16171d', '#4c4f5c', '#3d404c', '#6a6e7e'], false);
 // the sealed stone's glowing violet cracks (magenta in the stand-in, which matches too): found once so they can pulse
 const sealedCracks = (() => { const d = SEALED.getContext ? SEALED.getContext('2d').getImageData(0, 0, SEALED.width, SEALED.height).data : null, out = [];
@@ -212,37 +214,49 @@ function crystalPixels(o, t, put) {
     const s = CRY[y][x]; if (s === -1) continue;
     if (s === -2) { put(x, y, '#140c1c'); continue; }
     if (s === -3) { put(x, y, '#ffffff'); continue; }
-    let col = o.cols[0];
-    if (two) { const q = Math.sin(x * 0.9 + o.dir * t * 1.7 + o.ph) + Math.sin(y * 0.55 - t * 1.2) + Math.sin((x - y) * 0.5 - o.dir * t * 1.1); col = o.cols[q > 0 ? 0 : 1]; }
+    let col = o.cols[0], seam = false;
+    if (two) {
+      // two spirits as two big bands (fine mixing was unreadable at this size): the line between them leans
+      // slowly side to side and ripples, and is drawn one shade darker so the two colours stay apart
+      const q = (y - VIS_MID) + (x - CW / 2) * 0.9 * Math.sin(t * 0.7 + o.ph) + 1.3 * Math.sin(x * 0.9 + o.dir * t * 2.4);
+      col = o.cols[q < 0 ? 0 : 1]; seam = Math.abs(q) < 0.7;
+    }
     const n = Math.sin(x * 1.1 + o.dir * t * 2.2 + o.ph) * Math.sin(y * 0.7 - t * 1.8 + o.ph * 1.7) + 0.5 * Math.sin((x + y) * 0.9 + t * 3);
-    const shade = Math.max(0, Math.min(3, s + (n > 0.55 ? 1 : n < -0.45 ? -1 : 0)));
+    const shade = seam ? 0 : Math.max(0, Math.min(3, s + (n > (two ? 0.8 : 0.55) ? 1 : n < (two ? -0.8 : -0.45) ? -1 : 0)));
     put(x, y, SPIRIT[col][shade]);
   }
   // the glass's gleam: a fixed streak on the left face
   if (!ASSET.crystal) for (let y = 5; y < 10; y++) put(3, y, '#ffffff');
 }
-const SINK = Math.round(CH * 0.35); // rows of the crystal under the ground line: half-buried, so it hides little of the slab behind
+const SINK = Math.round(CH * 0.4); // rows of the crystal under the ground line: half-buried, so it hides little of the slab behind
 const HR = CW / 2 + 2.5; // the hole's half-width
+const VIS_MID = (CH - SINK) / 2; // middle of the part above ground, in crystal rows
 function drawObj(o, c, t, collect) {
   const [cx, cy0] = centerOf(c), cy = cy0 + 1;
   let jx = 0; if (o.jolt > 0) { jx = Math.round(Math.sin(o.jolt * 50) * o.jolt * 3); }
   const put = collect ?? px;
   if (o.kind === 'crystal') {
     // the hole it is driven into
-    if (!collect) for (let y = -3; y <= 3; y++) for (let x = -8; x <= 8; x++) { const e = Math.abs(x) / HR + Math.abs(y) / (HR / 2.4); if (e <= 1) px(cx + x, cy + y, e > 0.72 ? STONE.lo : '#0b0a10'); }
+    if (!collect) for (let y = -4; y <= 4; y++) for (let x = -10; x <= 10; x++) { const e = Math.abs(x) / HR + Math.abs(y) / (HR / 2.4); if (e <= 1) px(cx + x, cy + y, e > 0.72 ? STONE.lo : '#0b0a10'); }
     const x0 = cx - (CW >> 1) + jx, y0 = cy + SINK - CH;
-    crystalPixels(o, t, (x, y, col) => { if (y0 + y <= cy + 1) put(x0 + x, y0 + y, col); });
+    if (!o.iceOnly) crystalPixels(o, t, (x, y, col) => { if (y0 + y <= cy + 1) put(x0 + x, y0 + y, col); });
     if (!collect) for (let x = -Math.floor(HR) + 1; x <= Math.floor(HR) - 1; x++) px(cx + x, cy + 2, Math.abs(x) > HR - 3 ? STONE.lo : STONE.hi); // the lip in front
-    if (o.ice) iceShell(cx + jx, cy, put);
+    if (o.ice) { if (ICE) sprite(ICE, cx - (ICE.width >> 1) + jx, cy + 3 + ICE_SINK - ICE.height, put, collect, cy + 3); else iceShell(cx + jx, cy, put); }
   } else {
     const img = o.kind === 'sealed' ? SEALED : ROCK, x0 = cx - (img.width >> 1) + jx, y0 = cy + 2 - img.height;
-    if (collect) { const d = img.getContext('2d').getImageData(0, 0, img.width, img.height).data;
-      for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128) put(x0 + (i / 4) % img.width, y0 + ((i / 4 / img.width) | 0), `rgb(${d[i]},${d[i + 1]},${d[i + 2]})`); }
-    else g.drawImage(img, x0, y0);
+    sprite(img, x0, y0, put, collect);
     if (o.kind === 'sealed') { const k = (Math.sin(t * 3 + o.ph) + 1) / 2; for (const [x, y] of sealedCracks) put(x0 + x, y0 + y, SEAL[k > 0.66 ? 3 : k > 0.33 ? 2 : 1]); }
   }
 }
-// a two-hit stone: the crystal frozen in a block of ice (dithered so the colour shows through)
+// a sprite drawn whole, or handed pixel by pixel to a collector (for the shatter)
+// (maxY: rows below it are under the ground and not drawn)
+function sprite(img, x0, y0, put, collect, maxY = 1e9) {
+  const h = Math.min(img.height, maxY - y0 + 1);
+  if (!collect) { g.drawImage(img, 0, 0, img.width, h, x0, y0, img.width, h); return; }
+  const d = img.getContext('2d').getImageData(0, 0, img.width, h).data;
+  for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128) put(x0 + (i / 4) % img.width, y0 + ((i / 4 / img.width) | 0), `rgb(${d[i]},${d[i + 1]},${d[i + 2]})`);
+}
+// stand-in for a two-hit stone: the crystal frozen in a block of ice (dithered so the colour shows through)
 function iceShell(cx, cy, put) {
   const IX = (CW >> 1) + 2, IY = CH - SINK + 2;
   for (let y = -IY; y <= 1; y++) for (let x = -IX; x <= IX; x++) {
@@ -441,7 +455,7 @@ async function strike(c) {
         spawn({ x: bx, y: my, vx: Math.cos(a) * v, vy: -20 - Math.random() * 40, size: 2 + (Math.random() * 2 | 0), life: 1.2 + Math.random(), cols: i % 3 ? ['#3a1a4a', '#24102e', '#160a1c'] : [SEAL[3], SEAL[2], SEAL[1]], curl: 30 }); }
     } else if (o.ice) {
       // first hit: the ice breaks off, the stone stays (now its under colour)
-      shatter(tc, { ...o, kind: 'crystal', ice: true }); sfx('shatter', 0.7);
+      shatter(tc, { ...o, iceOnly: true }); // only the ice flies off sfx('shatter', 0.7);
       burst(bx, my, ['#ffffff', '#b4e0ff', '#5c95c4'], 20, 70);
     } else {
       shatter(tc, o); sfx('shatter', 0.9); sfx('spirit', 0.8, 0.15);
