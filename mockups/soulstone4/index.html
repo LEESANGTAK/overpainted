@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Soulstone mockup 4 — pixel, diamond board</title>
+<!-- 2026-12-11 soulstone mockup, round 4. Playtest of mockup 3: stones in the ground stopped the match-3 drag, the
+     strike felt good, but tall stones on a square-on board hid cells and the lightning's path. Designer: a diamond
+     (2:1 isometric) board, half-buried crystals, pixel art.
+     Everything is drawn into a low-resolution buffer (one buffer pixel = one art pixel = P device pixels, P an
+     integer) and scaled up without smoothing, effects included: lightning is rasterised lines, light and fades are
+     ordered (Bayer) dither, shards are chunks of the crystal's own pixels. No soft gradients, no sub-pixels.
+     Sprites come from assets/*.png when present (pixelbanana); until then the stand-ins below are drawn in code.
+     Rules: core/rules.js, levels: levels/prototype.json. Serve with `node tools/serve.mjs`, open /mockups/soulstone4/.
+     ?slow=N plays N times slower. -->
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0c0d14; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+  canvas { position: fixed; left: 0; top: 0; image-rendering: pixelated; image-rendering: crisp-edges; }
+  #ui { position: fixed; left: 0; right: 0; bottom: max(16px, env(safe-area-inset-bottom)); display: flex; justify-content: center; gap: 24px; pointer-events: none; }
+  #ui button { pointer-events: auto; width: 56px; height: 56px; padding: 0; cursor: pointer; display: grid; place-items: center;
+    background: #2b2d3a; border: 0; box-shadow: 0 0 0 3px #15161d, inset 3px 3px 0 #4a4d60, inset -3px -3px 0 #1d1e28; }
+  #ui button:active { transform: translateY(3px); box-shadow: 0 0 0 3px #15161d, inset 3px 3px 0 #1d1e28; }
+  #ui button svg { width: 30px; height: 30px; shape-rendering: crispEdges; fill: #e8c77a; }
+  #ui button.pulse { animation: pulse 0.9s steps(2) infinite; }
+  @keyframes pulse { 50% { background: #5a4a2a; } }
+  #dots { position: fixed; top: max(16px, env(safe-area-inset-top)); left: 0; right: 0; display: flex; justify-content: center; gap: 14px; }
+  #dots i { width: 10px; height: 10px; transform: rotate(45deg); background: #1d1e28; box-shadow: 0 0 0 2px #6b5a36; cursor: pointer; }
+  #dots i.on { background: #7fc0ff; box-shadow: 0 0 0 2px #e8c77a; }
+  #dots i.done { background: #8d6d3c; }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="dots"></div>
+<div id="ui">
+  <!-- pixel icons: 10x10 grids of rects -->
+  <button id="undo" aria-label="undo"><svg viewBox="0 0 10 10"><path d="M3 2h1v1H3zM2 3h1v1H2zM1 4h7v1H1zM2 5h1v1H2zM3 6h1v1H3zM8 5h1v3H8zM5 8h3v1H5z"/></svg></button>
+  <button id="restart" aria-label="restart"><svg viewBox="0 0 10 10"><path d="M3 1h4v1H3zM2 2h1v1H2zM7 2h1v1H7zM1 3h1v4H1zM8 1h1v3H8zM6 3h3v1H6zM2 7h1v1H2zM7 7h1v1H7zM3 8h4v1H3zM8 6h1v1H8z"/></svg></button>
+</div>
+<script type="module">
+import { parseLevel, probe, applyHits, isWon, isRuined, tileOn, maskOf, isOriginal, DIRS } from '../../core/rules.js';
+
+const ALL = (await (await fetch('../../levels/prototype.json')).json()).levels;
+const LEVEL_IDS = ['p-02', 't-third', 'p-apart', 'p-mix2', 'p-orig2', 'p-09', 'p-11']; // p-11 (7x6) is the tap-size check
+const LEVELS = LEVEL_IDS.map(id => ALL.find(l => l.id === id));
+
+// ---- palette: each spirit has 4 shades (dark, mid, light, highlight)
+const SPIRIT = [
+  ['#6e1c1c', '#c8402a', '#ff8a4a', '#ffd9a0'], // A fire
+  ['#1b3a80', '#3a78dc', '#7cc0ff', '#dcf4ff'], // B ice-blue
+  ['#7a4e10', '#d29420', '#ffd04a', '#fff4b8'], // C storm-yellow
+  ['#185c34', '#36a656', '#7ee68a', '#dcffd4'], // D nature-green
+  ['#5a1a6a', '#a33cc0', '#e080ff', '#f8dcff'], // E
+  ['#0f5a5a', '#22a0a0', '#66e0d8', '#d8fff8'], // F
+];
+const SEAL = ['#2a1236', '#6a2a8a', '#b04cff', '#e8c0ff'];
+const STONE = { grout: '#121319', top: '#565a6b', top2: '#4e5262', hi: '#7a7f93', lo: '#3c3f4d', sideL: '#34363f', sideR: '#25262e', base: '#1a1b22', crack: '#2c2e38' };
+const BOLT = { core: '#f4fbff', glow: '#7cc0ff', deep: '#3a5fbf' };
+const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+const dith = (x, y, k) => BAYER[y & 3][x & 3] < k * 16; // ordered dither: true for a fraction k of pixels
+
+// ---- geometry (art pixels): a 32x16 diamond top, 6 px of slab side under it
+const TW = 32, TH = 16, HW = 16, HH = 8, T = 6;
+let W, Hh, dpr, P, LW, LH, OX, OY;
+const cv = document.getElementById('cv'), g = cv.getContext('2d');
+const at = (u, v) => [OX + (u - v) * HW, OY + (u + v) * HH]; // grid point (u, v) -> buffer px
+const centerOf = c => at(c % board.w + 0.5, ((c / board.w) | 0) + 0.5).map(Math.round);
+const px = (x, y, col) => { g.fillStyle = col; g.fillRect(x | 0, y | 0, 1, 1); };
+
+function layout() {
+  dpr = Math.min(3, devicePixelRatio || 1); W = innerWidth; Hh = innerHeight;
+  // one pixel scale per board: the board (at least 5x5 worth) fits the width and the height above the buttons
+  const n = Math.max(board.w + board.h, 10), bw = n * HW + 4, bh = n * HH + T + 22;
+  // an integer number of device pixels per art pixel keeps every pixel the same size; on a low-density screen
+  // (desktop, dpr 1) rounding down can lose a third of the board, so there it takes the fractional scale instead
+  const raw = Math.min(W * dpr * 0.96 / bw, (Hh - 170) * dpr / bh);
+  P = Math.max(1, Math.floor(raw)); if (P < raw * 0.8) P = raw;
+  LW = Math.ceil(W * dpr / P); LH = Math.ceil(Hh * dpr / P);
+  cv.width = LW; cv.height = LH; cv.style.width = LW * P / dpr + 'px'; cv.style.height = LH * P / dpr + 'px';
+  g.imageSmoothingEnabled = false;
+  OX = Math.round(LW / 2 - (board.w - board.h) * HW / 2);
+  OY = Math.round(LH / 2 - (board.w + board.h) * HH / 2 + 4);
+  makeBackdrop();
+}
+
+// ---- sprites: a PNG from assets/ if there is one, else a stand-in drawn here
+const loadImg = n => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = `assets/${n}`; });
+const ASSET = { slab: await loadImg('slab.png'), crystal: await loadImg('crystal.png'), sealed: await loadImg('sealed.png'), rock: await loadImg('rock.png'), ground: await loadImg('ground.png') };
+const mk = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); f(x, (a, b, col) => { x.fillStyle = col; x.fillRect(a, b, 1, 1); }); return c; };
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const inTop = (i, j, s = 1) => Math.abs(i - 15.5) / 16 + Math.abs(j - 7.5) / 8 <= s;
+function standInSlab(variant) {
+  seed = 11 + variant * 97;
+  return mk(TW, TH + T, (x, p) => {
+    for (let i = 0; i < TW; i++) {
+      let yb = -1;
+      for (let j = 0; j < TH; j++) {
+        if (!inTop(i, j, 0.95)) continue; yb = j;
+        const d = Math.abs(i - 15.5) / 16 + Math.abs(j - 7.5) / 8, r = rnd();
+        p(i, j, d > 0.83 ? (j < 7.5 ? STONE.hi : STONE.lo) : r < 0.1 ? STONE.top2 : r > 0.96 ? STONE.hi : STONE.top);
+      }
+      if (yb < 0) continue;
+      for (let k = 1; k <= T; k++) p(i, yb + k, k === T ? STONE.base : i < 16 ? (k === 1 ? '#40434f' : STONE.sideL) : (k === 1 ? '#30313b' : STONE.sideR));
+    }
+    // a crack
+    let cx = 8 + rnd() * 16 | 0, cy = 5 + rnd() * 6 | 0;
+    for (let k = 0; k < 5; k++) { if (inTop(cx, cy, 0.8)) p(cx, cy, STONE.crack); cx += rnd() < 0.5 ? 1 : -1; cy += rnd() < 0.4 ? 1 : 0; }
+  });
+}
+const SLABS = ASSET.slab ? [ASSET.slab] : [0, 1, 2].map(standInSlab);
+
+// The crystal as a shade map: -2 outline, 0..3 shade of the spirit inside (the gas moves these), -1 transparent.
+// From a PNG: its luminance is cut into the four shades; dark near-black pixels are the outline.
+const CRY_W = 13, CRY_H = 17;
+function standInCrystalMap() {
+  const m = [];
+  for (let y = 0; y < CRY_H; y++) {
+    m.push([]);
+    const hw = Math.min(y + (y > 0), 5); // pointed top, then straight
+    for (let x = 0; x < CRY_W; x++) {
+      const dx = x - 6;
+      if (Math.abs(dx) > hw) { m[y].push(-1); continue; }
+      const edge = Math.abs(dx) === hw || y === 0;
+      m[y].push(edge ? -2 : dx < -1 ? 1 : dx > 1 ? 1 : 2);
+    }
+  }
+  return m;
+}
+function mapFromImage(img) {
+  const c = mk(img.width, img.height, x => x.drawImage(img, 0, 0)), d = c.getContext('2d').getImageData(0, 0, img.width, img.height).data, m = [];
+  for (let y = 0; y < img.height; y++) { m.push([]); for (let x = 0; x < img.width; x++) {
+    const i = (y * img.width + x) * 4; if (d[i + 3] < 128) { m[y].push(-1); continue; }
+    const l = (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255; m[y].push(l < 0.16 ? -2 : Math.min(3, (l * 4) | 0)); } }
+  return m;
+}
+const CRY = ASSET.crystal ? mapFromImage(ASSET.crystal) : standInCrystalMap();
+const CH = CRY.length, CW = CRY[0].length;
+
+// sealed stone (stand-in): a dark lump with violet cracks that pulse; rock (wall): a grey boulder
+function standInLump(w, h, cols, cracks) {
+  seed = 5 + w;
+  return mk(w, h, (x, p) => {
+    for (let y = 0; y < h; y++) for (let i = 0; i < w; i++) {
+      const dx = (i - (w - 1) / 2) / (w / 2), dy = (y - h + 0.5) / h; // flat bottom, round top
+      const r = dx * dx + dy * dy * 1.1; if (r > 1) continue;
+      const edge = r > 0.78, lit = dx < -0.1 && dy < -0.45;
+      p(i, y, edge ? cols[0] : lit ? cols[3] : rnd() < 0.15 ? cols[1] : cols[2]);
+    }
+    if (cracks) { let cx = w / 2 | 0, cy = 3; for (let k = 0; k < 9; k++) { p(cx, cy, '#ff00ff'); cx += rnd() < 0.5 ? 1 : -1; cy += rnd() < 0.6 ? 1 : 0; if (cy >= h - 2) break; } }
+  });
+}
+const asCanvas = img => img.getContext ? img : mk(img.width, img.height, x => x.drawImage(img, 0, 0));
+const SEALED = ASSET.sealed ? asCanvas(ASSET.sealed) : standInLump(15, 13, ['#120a18', '#2a1d33', '#22172a', '#3d2c48'], true);
+const ROCK = ASSET.rock ? asCanvas(ASSET.rock) : standInLump(16, 15, ['#16171d', '#4c4f5c', '#3d404c', '#6a6e7e'], false);
+// cracks in the sealed stand-in are marked magenta; find them once so they can pulse
+const sealedCracks = (() => { const d = SEALED.getContext ? SEALED.getContext('2d').getImageData(0, 0, SEALED.width, SEALED.height).data : null, out = [];
+  if (d) for (let i = 0; i < d.length; i += 4) if (d[i] === 255 && d[i + 1] === 0 && d[i + 2] === 255) out.push([(i / 4) % SEALED.width, (i / 4 / SEALED.width) | 0]); return out; })();
+
+// ---- backdrop: dark ground, dithered stones and a ring of shadow around the board
+let backdrop;
+function makeBackdrop() {
+  seed = 3;
+  backdrop = mk(LW, LH, (x, p) => {
+    x.fillStyle = '#0f1017'; x.fillRect(0, 0, LW, LH);
+    if (ASSET.ground) { x.fillStyle = x.createPattern(ASSET.ground, 'repeat'); x.fillRect(0, 0, LW, LH); }
+    else for (let k = 0; k < LW * LH / 60; k++) { const a = rnd() * LW | 0, b = rnd() * LH | 0; p(a, b, rnd() < 0.5 ? '#161822' : '#1b1d28'); }
+    // the board's shadow and a vignette, both dithered
+    const [cx, cy] = at(board.w / 2, board.h / 2);
+    for (let y = 0; y < LH; y++) for (let i = 0; i < LW; i++) {
+      const e = ((i - cx) / (LW * 0.62)) ** 2 + ((y - cy) / (LH * 0.55)) ** 2;
+      if (e > 0.55 && dith(i, y, Math.min(1, (e - 0.55) * 1.4))) p(i, y, '#08080d');
+    }
+  });
+}
+
+// ---- state
+let li = 0, board, hp, history = [], busy = false, lost = false, done = new Set();
+let objs = [];   // per cell: { kind: 'crystal'|'sealed'|'rock', cols, ice, ph, jolt }
+let lanes = [], scorches = [], bolts = [], forks = [], parts = [], spirits = [];
+let flash = 0, shake = 0, wipe = 0, hoverCell = -1;
+const SLOW = Number(new URLSearchParams(location.search).get('slow')) || 1;
+const now = () => performance.now() / 1000 / SLOW;
+
+function loadLevel(i) {
+  li = i; board = parseLevel(LEVELS[i]); hp = board.initHp.slice(); history = []; lost = false;
+  document.getElementById('restart').classList.remove('pulse');
+  lanes = []; scorches = []; parts = []; spirits = []; buildObjs(); dots(); layout(); wipe = 1;
+}
+function buildObjs() {
+  objs = [];
+  for (let c = 0; c < board.w * board.h; c++) {
+    if (board.blocked[c]) { objs[c] = { kind: 'rock', jolt: 0 }; continue; }
+    const t = tileOn(board, hp, c); if (t < 0) continue;
+    if (isOriginal(board, t)) { objs[c] = { kind: 'sealed', jolt: 0, ph: Math.random() * 6 }; continue; }
+    const m = maskOf(board, hp, t), cols = [0, 1, 2, 3, 4, 5].filter(k => m & (1 << k));
+    objs[c] = { kind: 'crystal', cols, ice: hp[t] >= 2, jolt: 0, ph: Math.random() * 6, dir: Math.random() < 0.5 ? 1 : -1 };
+  }
+}
+function dots() {
+  const d = document.getElementById('dots');
+  d.innerHTML = LEVELS.map((_, i) => `<i class="${i === li ? 'on' : done.has(i) ? 'done' : ''}"></i>`).join('');
+  [...d.children].forEach((e, i) => e.onclick = () => !busy && loadLevel(i));
+}
+
+// ---- the crystal: its pixels, shaded by gas that turns inside it (a mixed stone: two colours turning opposite ways)
+function crystalPixels(o, t, put) {
+  const two = o.cols.length > 1;
+  for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) {
+    const s = CRY[y][x]; if (s === -1) continue;
+    if (s === -2) { put(x, y, '#140c1c'); continue; }
+    let col = o.cols[0];
+    if (two) { const q = Math.sin(x * 0.9 + o.dir * t * 1.7 + o.ph) + Math.sin(y * 0.55 - t * 1.2) + Math.sin((x - y) * 0.5 - o.dir * t * 1.1); col = o.cols[q > 0 ? 0 : 1]; }
+    const n = Math.sin(x * 1.1 + o.dir * t * 2.2 + o.ph) * Math.sin(y * 0.7 - t * 1.8 + o.ph * 1.7) + 0.5 * Math.sin((x + y) * 0.9 + t * 3);
+    const shade = Math.max(0, Math.min(3, s + (n > 0.55 ? 1 : n < -0.45 ? -1 : 0)));
+    put(x, y, SPIRIT[col][shade]);
+  }
+  // the glass's gleam: a fixed streak on the left face
+  for (let y = 5; y < 10; y++) put(3, y, '#ffffff');
+}
+const SINK = 7; // rows of the crystal under the ground line: half-buried, so it hides little of the slab behind
+function drawObj(o, c, t, collect) {
+  const [cx, cy0] = centerOf(c), cy = cy0 + 1;
+  let jx = 0; if (o.jolt > 0) { jx = Math.round(Math.sin(o.jolt * 50) * o.jolt * 3); }
+  const put = collect ?? px;
+  if (o.kind === 'crystal') {
+    // the hole it is driven into
+    if (!collect) for (let y = -3; y <= 3; y++) for (let x = -8; x <= 8; x++) if (Math.abs(x) / 8.5 + Math.abs(y) / 3.6 <= 1) px(cx + x, cy + y, Math.abs(x) / 8.5 + Math.abs(y) / 3.6 > 0.75 ? STONE.lo : '#0b0a10');
+    const x0 = cx - (CW >> 1) + jx, y0 = cy + SINK - CH;
+    crystalPixels(o, t, (x, y, col) => { if (y0 + y <= cy + 1) put(x0 + x, y0 + y, col); });
+    if (!collect) for (let x = -6; x <= 6; x++) px(cx + x, cy + 2, Math.abs(x) > 4 ? STONE.lo : STONE.hi); // the lip in front
+    if (o.ice) iceShell(cx + jx, cy, put);
+  } else {
+    const img = o.kind === 'sealed' ? SEALED : ROCK, x0 = cx - (img.width >> 1) + jx, y0 = cy + 2 - img.height;
+    if (collect) { const d = img.getContext('2d').getImageData(0, 0, img.width, img.height).data;
+      for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128) put(x0 + (i / 4) % img.width, y0 + ((i / 4 / img.width) | 0), `rgb(${d[i]},${d[i + 1]},${d[i + 2]})`); }
+    else g.drawImage(img, x0, y0);
+    if (o.kind === 'sealed') { const k = (Math.sin(t * 3 + o.ph) + 1) / 2; for (const [x, y] of sealedCracks) put(x0 + x, y0 + y, SEAL[k > 0.66 ? 3 : k > 0.33 ? 2 : 1]); }
+  }
+}
+// a two-hit stone: the crystal frozen in a block of ice (dithered so the colour shows through)
+function iceShell(cx, cy, put) {
+  for (let y = -11; y <= 1; y++) for (let x = -8; x <= 8; x++) {
+    const edge = Math.abs(x) === 8 || y === -11 || y === 1, top = y <= -9;
+    if (edge) put(cx + x, cy + y, (x + y) & 1 ? '#5c95c4' : '#7fb6e0');
+    else if (top ? true : dith(cx + x, cy + y, x < -4 ? 0.45 : 0.3)) put(cx + x, cy + y, top ? '#d8f2ff' : '#b4e0ff');
+  }
+}
+
+// ---- lightning: jagged polylines rasterised as pixel lines
+function jagged(x1, y1, x2, y2, rough, depth) {
+  let pts = [[x1, y1], [x2, y2]];
+  for (let d = 0; d < depth; d++) { const nx = [pts[0]];
+    for (let i = 1; i < pts.length; i++) { const [ax, ay] = pts[i - 1], [bx, by] = pts[i], L = Math.hypot(bx - ax, by - ay) || 1, o = (Math.random() - 0.5) * L * rough * 2;
+      nx.push([(ax + bx) / 2 - (by - ay) / L * o, (ay + by) / 2 + (bx - ax) / L * o], pts[i]); }
+    pts = nx; rough *= 0.9; }
+  return pts.map(([x, y]) => [Math.round(x), Math.round(y)]);
+}
+function line(x0, y0, x1, y1, col) { // Bresenham
+  const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1; let e = dx + dy;
+  g.fillStyle = col;
+  for (let k = 0; k < 2000; k++) { g.fillRect(x0, y0, 1, 1); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } }
+}
+function polyline(pts, n, col, off = [0, 0]) { for (let i = 1; i < n; i++) line(pts[i - 1][0] + off[0], pts[i - 1][1] + off[1], pts[i][0] + off[0], pts[i][1] + off[1], col); }
+function strokeBolt(pts, n, thick) {
+  // glow first (the line nudged one pixel each way), then the white core
+  if (thick) for (const off of [[-1, 0], [1, 0], [0, -1], [0, 1]]) polyline(pts, n, BOLT.glow, off);
+  polyline(pts, n, BOLT.core);
+}
+function addBolt(x1, y1, x2, y2, o = {}) {
+  const pts = jagged(x1, y1, x2, y2, o.rough ?? 0.13, o.depth ?? 6);
+  bolts.push({ pts, t0: now() + (o.delay ?? 0), life: o.life ?? 0.3, thick: o.thick ?? true });
+  for (let k = 0; k < (o.branches ?? 0); k++) {
+    const i = 3 + ((Math.random() * (pts.length - 6)) | 0), [bx, by] = pts[i], ang = Math.atan2(y2 - y1, x2 - x1) + (Math.random() - 0.5) * 1.8, len = Math.hypot(x2 - x1, y2 - y1) * (0.08 + Math.random() * 0.15);
+    bolts.push({ pts: jagged(bx, by, bx + Math.cos(ang) * len, by + Math.sin(ang) * len, 0.25, 3), t0: now() + (o.delay ?? 0), life: (o.life ?? 0.3) * 0.6, thick: false });
+  }
+}
+function drawBolts(t) {
+  bolts = bolts.filter(b => t < b.t0 + b.life);
+  for (const b of bolts) { const age = t - b.t0; if (age < 0) continue;
+    if (age > b.life * 0.4 && ((age * 30) | 0) % 2) continue; // flicker out
+    strokeBolt(b.pts, b.pts.length, b.thick && age < b.life * 0.6); }
+}
+// forks run along the slabs (diagonal on screen) from the struck cell, re-jagged every few frames
+function drawForks(t) {
+  forks = forks.filter(f => t < f.t0 + f.grow + f.life);
+  for (const f of forks) {
+    const age = t - f.t0, k = Math.min(1, age / f.grow), fadeT = (age - f.grow) / f.life;
+    if (t - f.jagAt > 0.05) { f.pts = jagged(f.x1, f.y1, f.x2, f.y2, 0.09, 4); f.twig = jagged(f.x1, f.y1, f.x2, f.y2, 0.16, 3); f.jagAt = t; }
+    if (fadeT > 0.5 && ((age * 24) | 0) % 2) continue;
+    const n = Math.max(2, Math.ceil(f.pts.length * k));
+    if (f.strong || fadeT < 0.3) for (const off of [[0, -1], [0, 1]]) polyline(f.pts, n, f.dim ? '#4a5068' : BOLT.glow, off);
+    polyline(f.twig, Math.max(2, Math.ceil(f.twig.length * k)), f.dim ? '#5a6078' : BOLT.deep);
+    polyline(f.pts, n, f.dim ? '#9aa0b8' : BOLT.core);
+    if (k < 1) { const [x, y] = f.pts[n - 1]; for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) px(x + a, y + b, BOLT.core);
+      if (Math.random() < 0.6) spawn({ x, y, vx: (Math.random() - 0.5) * 40, vy: -20 - Math.random() * 40, ay: 160, life: 0.3, cols: [BOLT.core, BOLT.glow, BOLT.deep] }); }
+  }
+}
+
+// ---- floor light: lanes the strike runs along, the scorch, and each spirit's light on its slab, all as dither
+function shadeTop(c, k, col) {
+  const [cx, cy] = centerOf(c);
+  for (let j = 0; j < TH; j++) for (let i = 0; i < TW; i++) if (inTop(i, j, 0.82) && dith(cx - 16 + i, cy - 8 + j, k)) px(cx - 16 + i, cy - 8 + j, col);
+}
+function drawFloor(t) {
+  lanes = lanes.filter(l => t < l.t0 + l.life);
+  for (const l of lanes) { const age = t - l.t0;
+    for (const [c, d] of l.cells) { if (age < d) continue; shadeTop(c, 0.5 * (1 - (age - d) / (l.life - d)), l.col); } }
+  scorches = scorches.filter(s => t < s.t0 + s.life);
+  for (const s of scorches) { const [cx, cy] = centerOf(s.c), k = 1 - (t - s.t0) / s.life;
+    for (let j = -6; j <= 6; j++) for (let i = -13; i <= 13; i++) { const r = Math.hypot(i / 13, j / 6); if (r <= 1 && dith(cx + i, cy + j, k * (1 - r) * 1.6)) px(cx + i, cy + j, r < 0.35 && k > 0.7 ? '#3a2a20' : '#17151a'); } }
+  // the spirit's colour glowing on the slab round its stone, breathing
+  for (let c = 0; c < objs.length; c++) { const o = objs[c]; if (!o || o.kind === 'rock') continue;
+    const [cx, cy] = centerOf(c), cols = o.kind === 'sealed' ? [SEAL] : o.cols.map(k => SPIRIT[k]), br = 0.22 + 0.06 * Math.sin(t * 1.8 + o.ph);
+    for (let j = -6; j <= 6; j++) for (let i = -14; i <= 14; i++) { const r = Math.hypot(i / 14, j / 6.5); if (r > 1 || r < 0.5) continue;
+      if (dith(cx + i, cy + j, br * (1 - r) * 2.2)) px(cx + i, cy + j, cols[(i + j + 99) % cols.length][1]); } }
+  if (hoverCell >= 0 && !busy && !lost && !objs[hoverCell] && hoverCell < board.w * board.h) shadeTop(hoverCell, 0.25, '#8fb8e8');
+}
+
+// ---- particles: square pixels that walk down a list of colours as they age
+function spawn(p) { parts.push(Object.assign({ t0: now(), vx: 0, vy: 0, ax: 0, ay: 0, size: 1, life: 1, cols: ['#fff'], curl: 0, ph: Math.random() * 6, floor: 1e9 }, p)); }
+function burst(x, y, cols, n, sp = 70) { for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, v = sp * (0.3 + Math.random());
+  spawn({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - sp * 0.5, ay: 180, life: 0.4 + Math.random() * 0.4, cols }); } }
+function drawParts(t, dt) {
+  parts = parts.filter(p => t < p.t0 + p.life);
+  for (const p of parts) {
+    const age = t - p.t0, k = age / p.life;
+    p.vx += p.ax * dt; p.vy += p.ay * dt;
+    if (p.curl) p.vx += Math.sin(age * 3 + p.ph) * p.curl * dt;
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    if (p.y > p.floor && p.vy > 0) { p.y = p.floor; p.vy *= -0.3; p.vx *= 0.5; }
+    if (p.blink && k > 0.75 && ((age * 20) | 0) % 2) continue;
+    g.fillStyle = p.cols[Math.min(p.cols.length - 1, (k * p.cols.length) | 0)];
+    const s = p.size; g.fillRect(Math.round(p.x - s / 2), Math.round(p.y - s / 2), s, s);
+  }
+}
+// a spirit leaving its stone: pixel smoke spiralling up, light to dark, and a few bright motes
+function spirit(x, y, col) {
+  spirits.push({ x, y, col, t0: now(), dur: 1.0, side: Math.random() < 0.5 ? 1 : -1, acc: 0 });
+  for (let i = 0; i < 6; i++) spawn({ x: x + (Math.random() - 0.5) * 6, y, vx: (Math.random() - 0.5) * 10, vy: -25 - Math.random() * 30, life: 1.4 + Math.random(), cols: [col[3], col[2]], curl: 30 });
+}
+function tickSpirits(t, dt) {
+  spirits = spirits.filter(s => t < s.t0 + s.dur);
+  for (const s of spirits) { const k = (t - s.t0) / s.dur; s.acc += dt * 40;
+    const hx = s.x + Math.cos(k * 9 * s.side) * 5 * (1 - k * 0.4), hy = s.y - k * 34;
+    for (; s.acc >= 1; s.acc--) spawn({ x: hx + (Math.random() - 0.5) * 3, y: hy, vx: Math.sin(k * 9) * 6 * s.side, vy: -10 - Math.random() * 8, size: Math.random() < 0.5 ? 2 : 3,
+      life: 0.9 + Math.random() * 0.6, cols: [s.col[3], s.col[2], s.col[2], s.col[1], s.col[0]], curl: 25 * s.side }); }
+}
+// shatter: the stone's own pixels, in 2x2 chunks, thrown out and bouncing on the slab
+function shatter(c, o) {
+  const [cx, cy] = centerOf(c), chunks = new Map();
+  drawObj(o, c, now(), (x, y, col) => { const key = `${x >> 1},${y >> 1}`; if (!chunks.has(key)) chunks.set(key, { x: x & ~1, y: y & ~1, col }); });
+  for (const ch of chunks.values()) { const dx = ch.x - cx, v = 30 + Math.random() * 50;
+    spawn({ x: ch.x + 1, y: ch.y + 1, vx: dx * 4 + (Math.random() - 0.5) * 40, vy: -v + (ch.y - cy) * 2, ay: 260, size: 2, life: 1.1 + Math.random() * 0.6,
+      cols: [ch.col], floor: cy + 1 + (Math.random() * 6 | 0) - 2, blink: true }); }
+}
+
+// ---- the frame
+let last = now();
+function frame() {
+  const t = now(), dt = Math.min(0.05, t - last); last = t;
+  tickSpirits(t, dt);
+  g.save();
+  if (shake > 0) { g.translate(Math.round((Math.random() - 0.5) * shake * 6), Math.round((Math.random() - 0.5) * shake * 4)); shake = Math.max(0, shake - dt * 2.5); }
+  g.drawImage(backdrop, 0, 0);
+  // slabs, back to front
+  const N = board.w * board.h, order = [...Array(N).keys()].sort((a, b) => (a % board.w + (a / board.w | 0)) - (b % board.w + (b / board.w | 0)) || a - b);
+  for (const c of order) { const [cx, cy] = centerOf(c), img = SLABS[(c * 7 + (c / board.w | 0)) % SLABS.length]; g.drawImage(img, cx - 16, cy - 8); }
+  drawFloor(t);
+  for (const c of order) { const o = objs[c]; if (!o) continue; if (o.jolt > 0) o.jolt = Math.max(0, o.jolt - dt * 2.5); drawObj(o, c, t); }
+  drawParts(t, dt);
+  drawForks(t);
+  drawBolts(t);
+  g.restore();
+  if (lost) for (let y = 0; y < LH; y += 1) for (let x = (y & 1); x < LW; x += 2) px(x, y, '#0a0a10'); // the board dims (50% dither)
+  if (flash > 0) { g.globalAlpha = flash; g.fillStyle = '#c8dcff'; g.fillRect(0, 0, LW, LH); g.globalAlpha = 1; flash = Math.max(0, flash - dt * 4); }
+  if (wipe > 0) { g.fillStyle = '#0c0d14'; for (let y = 0; y < LH; y++) for (let x = 0; x < LW; x++) if (dith(x, y, wipe)) g.fillRect(x, y, 1, 1); wipe = Math.max(0, wipe - dt * 2.2); }
+  requestAnimationFrame(frame);
+}
+
+// ---- input and the strike
+function cellAt(cx, cy) {
+  const bx = cx * dpr / P, by = cy * dpr / P, a = (bx - OX) / HW, b = (by - OY) / HH, u = (a + b) / 2, v = (b - a) / 2;
+  return u >= 0 && v >= 0 && u < board.w && v < board.h ? (v | 0) * board.w + (u | 0) : -1;
+}
+const wait = s => new Promise(r => setTimeout(r, s * 1000 * SLOW));
+const SFX = { bolt: 1, fork: 1, shatter: 1, spirit: 2, fizzle: 1, curse: 1, clear: 1, wind: 1 };
+let ac = null; const bufs = {};
+function audioOn() {
+  if (ac) return; ac = new AudioContext();
+  for (const [n, k] of Object.entries(SFX)) bufs[n] = Array.from({ length: k }, (_, i) =>
+    fetch(`../soulstone3/audio/s_${n}_${i + 1}.wav`).then(r => r.arrayBuffer()).then(b => ac.decodeAudioData(b)));
+  bufs.wind[0].then(b => { const src = ac.createBufferSource(), gn = ac.createGain(); src.buffer = b; src.loop = true; gn.gain.value = 0.35; src.connect(gn).connect(ac.destination); src.start(); });
+}
+async function sfx(n, vol = 1, delay = 0) {
+  if (!ac) return; const list = bufs[n], b = await list[Math.random() * list.length | 0];
+  const src = ac.createBufferSource(), gn = ac.createGain(); src.buffer = b; src.playbackRate.value = (0.96 + Math.random() * 0.08) / SLOW;
+  gn.gain.value = vol; src.connect(gn).connect(ac.destination); src.start(ac.currentTime + delay * SLOW);
+}
+async function strike(c) {
+  if (busy || lost) return;
+  const pr = probe(board, hp, c); if (!pr) return;
+  busy = true;
+  const [x, y] = centerOf(c), hit = pr.hits.length > 0, w = board.w;
+  sfx('bolt', hit ? 1 : 0.75); sfx('fork', 0.7, 0.05);
+  addBolt(x + Math.round((Math.random() - 0.5) * LW * 0.3), -4, x, y, { life: 0.34, branches: 4, depth: 7 });
+  flash = hit ? 0.35 : 0.18; shake = Math.max(shake, hit ? 0.5 : 0.3);
+  burst(x, y, [BOLT.core, BOLT.glow, BOLT.deep], 18, 80);
+  scorches.push({ c, t0: now(), life: 3 });
+  const laneCells = [[c, 0]];
+  for (const ray of pr.rays) { const [dx, dy] = DIRS[ray.dir]; let qx = c % w + dx, qy = ((c / w) | 0) + dy, n = 1;
+    while (qx >= 0 && qy >= 0 && qx < w && qy < board.h) { const cc = qy * w + qx; if (board.blocked[cc]) break; laneCells.push([cc, 0.02 + n * 0.018]); if (cc === ray.end) break; qx += dx; qy += dy; n++; } }
+  lanes.push({ cells: laneCells, t0: now(), life: hit ? 0.8 : 0.45, col: hit ? '#9ccfff' : '#6a7088' });
+  await wait(0.07);
+  for (const ray of pr.rays) {
+    const [dx, dy] = DIRS[ray.dir], isHit = pr.hits.includes(ray.tile);
+    let ex, ey;
+    if (ray.end >= 0) [ex, ey] = centerOf(ray.end);
+    else { [ex, ey] = at(c % w + 0.5 + dx * (dx > 0 ? w - c % w - 0.5 : c % w + 0.5), ((c / w) | 0) + 0.5 + dy * (dy > 0 ? board.h - ((c / w) | 0) - 0.5 : ((c / w) | 0) + 0.5)).map(Math.round); }
+    const L = Math.hypot(ex - x, ey - y), arrive = Math.min(0.12, 0.035 + L / 1400);
+    forks.push({ x1: x, y1: y, x2: ex, y2: ey, t0: now(), grow: arrive, life: isHit ? 0.5 : 0.28, strong: isHit, dim: !hit && ray.tile < 0, jagAt: -1 });
+    setTimeout(() => {
+      const o = ray.end >= 0 ? objs[ray.end] : null;
+      if (o && !isHit) { o.jolt = 0.5; burst(ex, ey - 2, ['#ffe8b0', '#c89040'], 8, 50); }
+      if (isHit && o) { addBolt(ex, ey, ex + Math.round((Math.random() - 0.5) * 2), ey - CH + SINK + 1, { life: 0.25, rough: 0.25, depth: 3, thick: false }); burst(ex, ey, [BOLT.core, BOLT.glow], 10, 50); }
+    }, arrive * 1000 * SLOW);
+  }
+  await wait(0.2);
+  if (!hit) { sfx('fizzle', 0.8); shake = 0.6; busy = false; return; }
+  const before = hp; hp = applyHits(hp, pr.hits); history.push(before);
+  for (const t of pr.hits) {
+    const tc = board.tileCell[t], o = objs[tc], [bx, by] = centerOf(tc), my = by - 6;
+    if (isOriginal(board, t)) {
+      shatter(tc, o); shake = 1.2; sfx('curse');
+      for (let i = 0; i < 40; i++) { const a = Math.random() * Math.PI * 2, v = 15 + Math.random() * 40;
+        spawn({ x: bx, y: my, vx: Math.cos(a) * v, vy: -20 - Math.random() * 40, size: 2 + (Math.random() * 2 | 0), life: 1.2 + Math.random(), cols: i % 3 ? ['#3a1a4a', '#24102e', '#160a1c'] : [SEAL[3], SEAL[2], SEAL[1]], curl: 30 }); }
+    } else if (o.ice) {
+      // first hit: the ice breaks off, the stone stays (now its under colour)
+      shatter(tc, { ...o, kind: 'crystal', ice: true }); sfx('shatter', 0.7);
+      burst(bx, my, ['#ffffff', '#b4e0ff', '#5c95c4'], 20, 70);
+    } else {
+      shatter(tc, o); sfx('shatter', 0.9); sfx('spirit', 0.8, 0.15);
+      o.cols.forEach((k, i) => { const col = SPIRIT[k], ox = o.cols.length > 1 ? (i ? 3 : -3) : 0; burst(bx + ox, my, [col[3], col[2], col[1]], 14, 70); spirit(bx + ox, my, col); });
+    }
+  }
+  buildObjs(); // stones still standing keep their look; a two-hit stone becomes its plain crystal
+  if (isRuined(board, hp)) { await wait(0.6); lost = true; document.getElementById('restart').classList.add('pulse'); busy = false; return; }
+  if (isWon(board, hp)) { done.add(li); dots(); sfx('clear', 0.9, 0.6); await wait(2.2); busy = false; loadLevel((li + 1) % LEVELS.length); return; }
+  busy = false;
+}
+
+cv.addEventListener('pointerdown', e => { audioOn(); const c = cellAt(e.clientX, e.clientY); if (c >= 0) strike(c); });
+cv.addEventListener('pointermove', e => { hoverCell = cellAt(e.clientX, e.clientY); });
+document.getElementById('undo').onclick = () => { if (busy || !history.length) return; hp = history.pop(); lost = false; document.getElementById('restart').classList.remove('pulse'); buildObjs(); };
+document.getElementById('restart').onclick = () => { if (!busy) loadLevel(li); };
+addEventListener('resize', layout);
+loadLevel(0); requestAnimationFrame(frame);
+window.__strike = strike; window.__load = loadLevel; // (for the mockup's own checks)
+</script>
+</body>
+</html>
