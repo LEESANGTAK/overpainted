@@ -155,7 +155,7 @@ function standInLump(w, h, cols, cracks) {
 const asCanvas = img => img.getContext ? img : mk(img.width, img.height, x => x.drawImage(img, 0, 0));
 const SEALED = ASSET.sealed ? asCanvas(ASSET.sealed) : standInLump(15, 13, ['#120a18', '#2a1d33', '#22172a', '#3d2c48'], true);
 const ICE = ASSET.ice ? asCanvas(ASSET.ice) : null;
-const ICE_SINK = 6; // the ice clump sits sunk in the slab, so it locks the crystal's lower half and its colour shows above
+const ICE_SINK = 3; // the ice collar (12x11, cut from the generated clump) sits sunk in the slab: it locks the crystal's lower half and the colour shows above
 const ROCK = ASSET.rock ? asCanvas(ASSET.rock) : standInLump(16, 15, ['#16171d', '#4c4f5c', '#3d404c', '#6a6e7e'], false);
 // the sealed stone's glowing violet cracks (magenta in the stand-in, which matches too): found once so they can pulse
 const sealedCracks = (() => { const d = SEALED.getContext ? SEALED.getContext('2d').getImageData(0, 0, SEALED.width, SEALED.height).data : null, out = [];
