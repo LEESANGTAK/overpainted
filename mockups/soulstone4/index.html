@@ -85,7 +85,7 @@ function layout() {
 
 // ---- sprites: a PNG from assets/ if there is one, else a stand-in drawn here
 const loadImg = n => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = `assets/${n}`; });
-const ASSET = { ice: await loadImg('ice.png'), slab: await loadImg('slab.png'), crystal: await loadImg('crystal.png'), sealed: await loadImg('sealed.png'), rock: await loadImg('rock.png'), ground: await loadImg('ground.png') };
+const ASSET = { ice: await loadImg('ice.png'), slab: await loadImg('slab.png'), crystal: await loadImg('crystal.png'), sealed: await loadImg('sealed.png'), rock: await loadImg('rock.png'), ground: await loadImg('ground.png'), bg: await loadImg('bg.png') };
 const mk = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); f(x, (a, b, col) => { x.fillStyle = col; x.fillRect(a, b, 1, 1); }); return c; };
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const inTop = (i, j, s = 1) => Math.abs(i - (HW - 0.5)) / HW + Math.abs(j - (HH - 0.5)) / HH <= s;
@@ -166,8 +166,11 @@ let backdrop;
 function makeBackdrop() {
   seed = 3;
   backdrop = mk(LW, LH, (x, p) => {
-    x.fillStyle = '#0f1017'; x.fillRect(0, 0, LW, LH);
-    if (ASSET.ground) { x.fillStyle = x.createPattern(ASSET.ground, 'repeat'); x.fillRect(0, 0, LW, LH); }
+    x.fillStyle = ASSET.bg ? '#19212b' : '#0f1017'; x.fillRect(0, 0, LW, LH); // past the scene's edge: its own forest-shadow colour
+    const [bx, by] = at(board.w / 2, board.h / 2);
+    // the painted scene (bg.png): one art pixel per buffer pixel like the sprites, its empty middle under the board
+    if (ASSET.bg) x.drawImage(ASSET.bg, Math.round(bx - ASSET.bg.width / 2), Math.round(by - ASSET.bg.height / 2));
+    else if (ASSET.ground) { x.fillStyle = x.createPattern(ASSET.ground, 'repeat'); x.fillRect(0, 0, LW, LH); }
     else for (let k = 0; k < LW * LH / 60; k++) { const a = rnd() * LW | 0, b = rnd() * LH | 0; p(a, b, rnd() < 0.5 ? '#161822' : '#1b1d28'); }
     // the board's shadow and a vignette, both dithered
     const [cx, cy] = at(board.w / 2, board.h / 2);
