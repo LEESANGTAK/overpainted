@@ -214,15 +214,18 @@ function crystalPixels(o, t, put) {
     const s = CRY[y][x]; if (s === -1) continue;
     if (s === -2) { put(x, y, '#140c1c'); continue; }
     if (s === -3) { put(x, y, '#ffffff'); continue; }
-    let col = o.cols[0], seam = false;
+    let col = o.cols[0];
     if (two) {
-      // two spirits as two big bands (fine mixing was unreadable at this size): the line between them leans
-      // slowly side to side and ripples, and is drawn one shade darker so the two colours stay apart
-      const q = (y - VIS_MID) + (x - CW / 2) * 0.9 * Math.sin(t * 0.7 + o.ph) + 1.3 * Math.sin(x * 0.9 + o.dir * t * 2.4);
-      col = o.cols[q < 0 ? 0 : 1]; seam = Math.abs(q) < 0.7;
+      // two spirits as two clouds of gas chasing each other round the inside: each pixel takes the colour of
+      // the nearer cloud, the distance warped so the edge between them curls like smoke. (Fine mixing was
+      // unreadable at this size; straight bands with a dark seam read as paint on the glass.)
+      const a = o.ph + o.dir * t * 1.1, R = 2.6, cx = CW / 2, cy = VIS_MID;
+      const ax = cx + Math.cos(a) * R, ay = cy + Math.sin(a) * R * 1.5, bx = cx - Math.cos(a) * R, by = cy - Math.sin(a) * R * 1.5;
+      const warp = 1.1 * Math.sin(x * 0.8 + y * 0.5 + t * 2.3) + 0.8 * Math.sin(y * 0.9 - t * 1.7 + o.ph);
+      col = o.cols[Math.hypot(x - ax, y - ay) + warp < Math.hypot(x - bx, y - by) ? 0 : 1];
     }
     const n = Math.sin(x * 1.1 + o.dir * t * 2.2 + o.ph) * Math.sin(y * 0.7 - t * 1.8 + o.ph * 1.7) + 0.5 * Math.sin((x + y) * 0.9 + t * 3);
-    const shade = seam ? 0 : Math.max(0, Math.min(3, s + (n > (two ? 0.8 : 0.55) ? 1 : n < (two ? -0.8 : -0.45) ? -1 : 0)));
+    const shade = Math.max(0, Math.min(3, s + (n > 0.55 ? 1 : n < -0.45 ? -1 : 0)));
     put(x, y, SPIRIT[col][shade]);
   }
   // the glass's gleam: a fixed streak on the left face
@@ -308,9 +311,9 @@ function drawForks(t) {
     if (t - f.jagAt > 0.05) { f.pts = jagged(f.x1, f.y1, f.x2, f.y2, 0.09, 4); f.twig = jagged(f.x1, f.y1, f.x2, f.y2, 0.16, 3); f.jagAt = t; }
     if (fadeT > 0.5 && ((age * 24) | 0) % 2) continue;
     const n = Math.max(2, Math.ceil(f.pts.length * k));
-    if (f.strong || fadeT < 0.3) for (const off of [[0, -1], [0, 1]]) polyline(f.pts, n, f.dim ? '#4a5068' : BOLT.glow, off);
-    polyline(f.twig, Math.max(2, Math.ceil(f.twig.length * k)), f.dim ? '#5a6078' : BOLT.deep);
-    polyline(f.pts, n, f.dim ? '#9aa0b8' : BOLT.core);
+    if (f.strong || fadeT < 0.3) for (const off of [[0, -1], [0, 1]]) polyline(f.pts, n, BOLT.glow, off);
+    polyline(f.twig, Math.max(2, Math.ceil(f.twig.length * k)), BOLT.deep);
+    polyline(f.pts, n, BOLT.core);
     if (k < 1) { const [x, y] = f.pts[n - 1]; for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) px(x + a, y + b, BOLT.core);
       if (Math.random() < 0.6) spawn({ x, y, vx: (Math.random() - 0.5) * 40, vy: -20 - Math.random() * 40, ay: 160, life: 0.3, cols: [BOLT.core, BOLT.glow, BOLT.deep] }); }
   }
@@ -427,17 +430,19 @@ async function strike(c) {
   burst(x, y, [BOLT.core, BOLT.glow, BOLT.deep], 18, 80);
   scorches.push({ c, t0: now(), life: 3 });
   const laneCells = [[c, 0]];
-  for (const ray of pr.rays) { const [dx, dy] = DIRS[ray.dir]; let qx = c % w + dx, qy = ((c / w) | 0) + dy, n = 1;
+  // only the rays that reach a stone are shown; a ray that runs off the board or into a wall shows nothing (designer)
+  const live = pr.rays.filter(r => r.tile >= 0);
+  for (const ray of live) { const [dx, dy] = DIRS[ray.dir]; let qx = c % w + dx, qy = ((c / w) | 0) + dy, n = 1;
     while (qx >= 0 && qy >= 0 && qx < w && qy < board.h) { const cc = qy * w + qx; if (board.blocked[cc]) break; laneCells.push([cc, 0.02 + n * 0.018]); if (cc === ray.end) break; qx += dx; qy += dy; n++; } }
-  lanes.push({ cells: laneCells, t0: now(), life: hit ? 0.8 : 0.45, col: hit ? '#9ccfff' : '#6a7088' });
+  lanes.push({ cells: laneCells, t0: now(), life: hit ? 0.8 : 0.45, col: '#9ccfff' });
   await wait(0.07);
-  for (const ray of pr.rays) {
+  for (const ray of live) {
     const [dx, dy] = DIRS[ray.dir], isHit = pr.hits.includes(ray.tile);
     let ex, ey;
     if (ray.end >= 0) [ex, ey] = centerOf(ray.end);
     else { [ex, ey] = at(c % w + 0.5 + dx * (dx > 0 ? w - c % w - 0.5 : c % w + 0.5), ((c / w) | 0) + 0.5 + dy * (dy > 0 ? board.h - ((c / w) | 0) - 0.5 : ((c / w) | 0) + 0.5)).map(Math.round); }
     const L = Math.hypot(ex - x, ey - y), arrive = Math.min(0.12, 0.035 + L / 1400);
-    forks.push({ x1: x, y1: y, x2: ex, y2: ey, t0: now(), grow: arrive, life: isHit ? 0.5 : 0.28, strong: isHit, dim: !hit && ray.tile < 0, jagAt: -1 });
+    forks.push({ x1: x, y1: y, x2: ex, y2: ey, t0: now(), grow: arrive, life: isHit ? 0.5 : 0.28, strong: isHit, jagAt: -1 });
     setTimeout(() => {
       const o = ray.end >= 0 ? objs[ray.end] : null;
       if (o && !isHit) { o.jolt = 0.5; burst(ex, ey - 2, ['#ffe8b0', '#c89040'], 8, 50); }
