@@ -15,27 +15,30 @@
      ?slow=N plays N times slower. -->
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #0c0d14; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
-  canvas { position: fixed; left: 0; top: 0; image-rendering: pixelated; image-rendering: crisp-edges; }
-  #ui { position: fixed; left: 0; right: 0; bottom: max(16px, env(safe-area-inset-bottom)); display: flex; justify-content: center; gap: 24px; pointer-events: none; }
+  #frame { position: fixed; overflow: hidden; }
+  canvas { position: absolute; left: 0; top: 0; image-rendering: pixelated; image-rendering: crisp-edges; }
+  #ui { position: absolute; right: 2.5%; bottom: 4%; display: flex; gap: 16px; pointer-events: none; }
   #ui button { pointer-events: auto; width: 56px; height: 56px; padding: 0; cursor: pointer; display: grid; place-items: center;
     background: #2b2d3a; border: 0; box-shadow: 0 0 0 3px #15161d, inset 3px 3px 0 #4a4d60, inset -3px -3px 0 #1d1e28; }
   #ui button:active { transform: translateY(3px); box-shadow: 0 0 0 3px #15161d, inset 3px 3px 0 #1d1e28; }
   #ui button svg { width: 30px; height: 30px; shape-rendering: crispEdges; fill: #e8c77a; }
   #ui button.pulse { animation: pulse 0.9s steps(2) infinite; }
   @keyframes pulse { 50% { background: #5a4a2a; } }
-  #dots { position: fixed; top: max(16px, env(safe-area-inset-top)); left: 0; right: 0; display: flex; justify-content: center; gap: 14px; }
+  #dots { position: absolute; top: 3%; left: 0; right: 0; display: flex; justify-content: center; gap: 14px; }
   #dots i { width: 10px; height: 10px; transform: rotate(45deg); background: #1d1e28; box-shadow: 0 0 0 2px #6b5a36; cursor: pointer; }
   #dots i.on { background: #7fc0ff; box-shadow: 0 0 0 2px #e8c77a; }
   #dots i.done { background: #8d6d3c; }
 </style>
 </head>
 <body>
+<div id="frame">
 <canvas id="cv"></canvas>
 <div id="dots"></div>
 <div id="ui">
   <!-- pixel icons: 10x10 grids of rects -->
   <button id="undo" aria-label="undo"><svg viewBox="0 0 10 10"><path d="M3 2h1v1H3zM2 3h1v1H2zM1 4h7v1H1zM2 5h1v1H2zM3 6h1v1H3zM8 5h1v3H8zM5 8h3v1H5z"/></svg></button>
   <button id="restart" aria-label="restart"><svg viewBox="0 0 10 10"><path d="M3 1h4v1H3zM2 2h1v1H2zM7 2h1v1H7zM1 3h1v4H1zM8 1h1v3H8zM6 3h3v1H6zM2 7h1v1H2zM7 7h1v1H7zM3 8h4v1H3zM8 6h1v1H8z"/></svg></button>
+</div>
 </div>
 <script type="module">
 import { parseLevel, probe, applyHits, isWon, isRuined, tileOn, maskOf, isOriginal, DIRS } from '../../core/rules.js';
@@ -67,19 +70,23 @@ const at = (u, v) => [OX + (u - v) * HW, OY + (u + v) * HH]; // grid point (u, v
 const centerOf = c => at(c % board.w + 0.5, ((c / board.w) | 0) + 0.5).map(Math.round);
 const px = (x, y, col) => { g.fillStyle = col; g.fillRect(x | 0, y | 0, 1, 1); };
 
+// The game targets Steam, sized for the Steam Deck (1280x800, 16:10): one fixed 256x160 art-pixel screen for every
+// level (the pixel size never changes between levels), shown at a whole-number scale (x5 on the Deck, x4 at 1024x640,
+// x6 at 1536x960...) and letterboxed. The largest board (6x7) is 186x117 art px and fits with room for the crystals.
+const FW = 256, FH = 160;
+let FX = 0, FY = 0; // the frame's top-left, css px
 function layout() {
-  dpr = Math.min(3, devicePixelRatio || 1); W = innerWidth; Hh = innerHeight;
-  // one pixel scale per board: the board (at least 5x5 worth) fits the width and the height above the buttons
-  const n = Math.max(board.w + board.h, 10), bw = n * HW + 4, bh = n * HH + T + 22;
-  // an integer number of device pixels per art pixel keeps every pixel the same size; on a low-density screen
-  // (desktop, dpr 1) rounding down can lose a third of the board, so there it takes the fractional scale instead
-  const raw = Math.min(W * dpr * 0.96 / bw, (Hh - 170) * dpr / bh);
-  P = Math.max(1, Math.floor(raw)); if (P < raw * 0.8) P = raw;
-  LW = Math.ceil(W * dpr / P); LH = Math.ceil(Hh * dpr / P);
-  cv.width = LW; cv.height = LH; cv.style.width = LW * P / dpr + 'px'; cv.style.height = LH * P / dpr + 'px';
+  dpr = devicePixelRatio || 1; W = innerWidth; Hh = innerHeight;
+  const raw = Math.min(W * dpr / FW, Hh * dpr / FH);
+  // whole device pixels per art pixel keeps every pixel the same size; a window below 1x falls back to fractional
+  P = raw >= 1 ? Math.floor(raw) : raw;
+  LW = FW; LH = FH;
+  const cw = LW * P / dpr, ch = LH * P / dpr; FX = Math.round((W - cw) / 2); FY = Math.round((Hh - ch) / 2);
+  const fr = document.getElementById('frame'); Object.assign(fr.style, { left: FX + 'px', top: FY + 'px', width: cw + 'px', height: ch + 'px' });
+  cv.width = LW; cv.height = LH; cv.style.width = cw + 'px'; cv.style.height = ch + 'px';
   g.imageSmoothingEnabled = false;
   OX = Math.round(LW / 2 - (board.w - board.h) * HW / 2);
-  OY = Math.round(LH / 2 - (board.w + board.h) * HH / 2 + 4);
+  OY = Math.round(LH / 2 - (board.w + board.h) * HH / 2 + 6);
   makeBackdrop();
 }
 
@@ -166,17 +173,19 @@ let backdrop;
 function makeBackdrop() {
   seed = 3;
   backdrop = mk(LW, LH, (x, p) => {
-    x.fillStyle = ASSET.bg ? '#19212b' : '#0f1017'; x.fillRect(0, 0, LW, LH); // past the scene's edge: its own forest-shadow colour
+    x.fillStyle = ASSET.bg ? '#090c14' : '#0f1017'; x.fillRect(0, 0, LW, LH); // past the scene's edge: its own forest-shadow colour
     const [bx, by] = at(board.w / 2, board.h / 2);
-    // the painted scene (bg.png): one art pixel per buffer pixel like the sprites, its empty middle under the board
-    if (ASSET.bg) x.drawImage(ASSET.bg, Math.round(bx - ASSET.bg.width / 2), Math.round(by - ASSET.bg.height / 2));
+    // the painted scene (bg.png, 256x160 = the whole screen): one art pixel per buffer pixel like the sprites;
+    // it stays put from level to level, its empty clearing under the board
+    if (ASSET.bg) x.drawImage(ASSET.bg, 0, 0);
     else if (ASSET.ground) { x.fillStyle = x.createPattern(ASSET.ground, 'repeat'); x.fillRect(0, 0, LW, LH); }
     else for (let k = 0; k < LW * LH / 60; k++) { const a = rnd() * LW | 0, b = rnd() * LH | 0; p(a, b, rnd() < 0.5 ? '#161822' : '#1b1d28'); }
     // the board's shadow and a vignette, both dithered
-    const [cx, cy] = at(board.w / 2, board.h / 2);
+    // (with the scene: centred on the screen, only at the corners, so it does not move between levels)
+    const [cx, cy] = ASSET.bg ? [LW / 2, LH / 2] : at(board.w / 2, board.h / 2), e0 = ASSET.bg ? 0.8 : 0.55;
     for (let y = 0; y < LH; y++) for (let i = 0; i < LW; i++) {
       const e = ((i - cx) / (LW * 0.62)) ** 2 + ((y - cy) / (LH * 0.55)) ** 2;
-      if (e > 0.55 && dith(i, y, Math.min(1, (e - 0.55) * 1.4))) p(i, y, '#08080d');
+      if (e > e0 && dith(i, y, Math.min(1, (e - e0) * 1.4))) p(i, y, '#08080d');
     }
   });
 }
@@ -405,7 +414,7 @@ function frame() {
 
 // ---- input and the strike
 function cellAt(cx, cy) {
-  const bx = cx * dpr / P, by = cy * dpr / P, a = (bx - OX) / HW, b = (by - OY) / HH, u = (a + b) / 2, v = (b - a) / 2;
+  const bx = (cx - FX) * dpr / P, by = (cy - FY) * dpr / P, a = (bx - OX) / HW, b = (by - OY) / HH, u = (a + b) / 2, v = (b - a) / 2;
   return u >= 0 && v >= 0 && u < board.w && v < board.h ? (v | 0) * board.w + (u | 0) : -1;
 }
 const wait = s => new Promise(r => setTimeout(r, s * 1000 * SLOW));
