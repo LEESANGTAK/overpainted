@@ -59,8 +59,8 @@ const BOLT = { core: '#f4fbff', glow: '#7cc0ff', deep: '#3a5fbf' };
 const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
 const dith = (x, y, k) => BAYER[y & 3][x & 3] < k * 16; // ordered dither: true for a fraction k of pixels
 
-// ---- geometry (art pixels): a 32x16 diamond top, 6 px of slab side under it
-const TW = 32, TH = 16, HW = 16, HH = 8, T = 6;
+// ---- geometry (art pixels): cells on a 28x14 diamond grid; the slab sprite (26 wide) leaves a grout line between slabs
+const TW = 28, TH = 14, HW = 14, HH = 7, T = 4;
 let W, Hh, dpr, P, LW, LH, OX, OY;
 const cv = document.getElementById('cv'), g = cv.getContext('2d');
 const at = (u, v) => [OX + (u - v) * HW, OY + (u + v) * HH]; // grid point (u, v) -> buffer px
@@ -88,7 +88,7 @@ const loadImg = n => new Promise(r => { const i = new Image(); i.onload = () => 
 const ASSET = { slab: await loadImg('slab.png'), crystal: await loadImg('crystal.png'), sealed: await loadImg('sealed.png'), rock: await loadImg('rock.png'), ground: await loadImg('ground.png') };
 const mk = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); f(x, (a, b, col) => { x.fillStyle = col; x.fillRect(a, b, 1, 1); }); return c; };
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-const inTop = (i, j, s = 1) => Math.abs(i - 15.5) / 16 + Math.abs(j - 7.5) / 8 <= s;
+const inTop = (i, j, s = 1) => Math.abs(i - (HW - 0.5)) / HW + Math.abs(j - (HH - 0.5)) / HH <= s;
 function standInSlab(variant) {
   seed = 11 + variant * 97;
   return mk(TW, TH + T, (x, p) => {
@@ -96,11 +96,11 @@ function standInSlab(variant) {
       let yb = -1;
       for (let j = 0; j < TH; j++) {
         if (!inTop(i, j, 0.95)) continue; yb = j;
-        const d = Math.abs(i - 15.5) / 16 + Math.abs(j - 7.5) / 8, r = rnd();
+        const d = Math.abs(i - (HW - 0.5)) / HW + Math.abs(j - (HH - 0.5)) / HH, r = rnd();
         p(i, j, d > 0.83 ? (j < 7.5 ? STONE.hi : STONE.lo) : r < 0.1 ? STONE.top2 : r > 0.96 ? STONE.hi : STONE.top);
       }
       if (yb < 0) continue;
-      for (let k = 1; k <= T; k++) p(i, yb + k, k === T ? STONE.base : i < 16 ? (k === 1 ? '#40434f' : STONE.sideL) : (k === 1 ? '#30313b' : STONE.sideR));
+      for (let k = 1; k <= T; k++) p(i, yb + k, k === T ? STONE.base : i < HW ? (k === 1 ? '#40434f' : STONE.sideL) : (k === 1 ? '#30313b' : STONE.sideR));
     }
     // a crack
     let cx = 8 + rnd() * 16 | 0, cy = 5 + rnd() * 6 | 0;
@@ -108,6 +108,7 @@ function standInSlab(variant) {
   });
 }
 const SLABS = ASSET.slab ? [ASSET.slab] : [0, 1, 2].map(standInSlab);
+const SLAB_TOP = ASSET.slab ? Math.round(ASSET.slab.height * 0.42) : HH; // from the sprite's top to the middle of its top face
 
 // The crystal as a shade map: -2 outline, 0..3 shade of the spirit inside (the gas moves these), -1 transparent.
 // From a PNG: its luminance is cut into the four shades; dark near-black pixels are the outline.
@@ -130,8 +131,10 @@ function mapFromImage(img) {
   const c = mk(img.width, img.height, x => x.drawImage(img, 0, 0)), d = c.getContext('2d').getImageData(0, 0, img.width, img.height).data, m = [];
   for (let y = 0; y < img.height; y++) { m.push([]); for (let x = 0; x < img.width; x++) {
     const i = (y * img.width + x) * 4; if (d[i + 3] < 128) { m[y].push(-1); continue; }
-    const l = (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255; m[y].push(l < 0.16 ? -2 : Math.min(3, (l * 4) | 0)); } }
-  return m;
+    const l = (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255; m[y].push(l < 0.16 ? -2 : l > 0.97 ? -3 : l); } }
+  // the greys, darkest to lightest, spread over the four shades of the spirit
+  const ls = [...new Set(m.flat().filter(v => v >= 0 && v < 1))].sort((a, b) => a - b);
+  return m.map(r => r.map(v => v >= 0 && v < 1 ? Math.min(3, Math.floor(ls.indexOf(v) * 4 / ls.length)) : v));
 }
 const CRY = ASSET.crystal ? mapFromImage(ASSET.crystal) : standInCrystalMap();
 const CH = CRY.length, CW = CRY[0].length;
@@ -152,9 +155,9 @@ function standInLump(w, h, cols, cracks) {
 const asCanvas = img => img.getContext ? img : mk(img.width, img.height, x => x.drawImage(img, 0, 0));
 const SEALED = ASSET.sealed ? asCanvas(ASSET.sealed) : standInLump(15, 13, ['#120a18', '#2a1d33', '#22172a', '#3d2c48'], true);
 const ROCK = ASSET.rock ? asCanvas(ASSET.rock) : standInLump(16, 15, ['#16171d', '#4c4f5c', '#3d404c', '#6a6e7e'], false);
-// cracks in the sealed stand-in are marked magenta; find them once so they can pulse
+// the sealed stone's glowing violet cracks (magenta in the stand-in, which matches too): found once so they can pulse
 const sealedCracks = (() => { const d = SEALED.getContext ? SEALED.getContext('2d').getImageData(0, 0, SEALED.width, SEALED.height).data : null, out = [];
-  if (d) for (let i = 0; i < d.length; i += 4) if (d[i] === 255 && d[i + 1] === 0 && d[i + 2] === 255) out.push([(i / 4) % SEALED.width, (i / 4 / SEALED.width) | 0]); return out; })();
+  if (d) for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128 && d[i + 2] > 180 && d[i] > 120 && d[i + 1] < 130) out.push([(i / 4) % SEALED.width, (i / 4 / SEALED.width) | 0]); return out; })();
 
 // ---- backdrop: dark ground, dithered stones and a ring of shadow around the board
 let backdrop;
@@ -208,6 +211,7 @@ function crystalPixels(o, t, put) {
   for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) {
     const s = CRY[y][x]; if (s === -1) continue;
     if (s === -2) { put(x, y, '#140c1c'); continue; }
+    if (s === -3) { put(x, y, '#ffffff'); continue; }
     let col = o.cols[0];
     if (two) { const q = Math.sin(x * 0.9 + o.dir * t * 1.7 + o.ph) + Math.sin(y * 0.55 - t * 1.2) + Math.sin((x - y) * 0.5 - o.dir * t * 1.1); col = o.cols[q > 0 ? 0 : 1]; }
     const n = Math.sin(x * 1.1 + o.dir * t * 2.2 + o.ph) * Math.sin(y * 0.7 - t * 1.8 + o.ph * 1.7) + 0.5 * Math.sin((x + y) * 0.9 + t * 3);
@@ -215,19 +219,20 @@ function crystalPixels(o, t, put) {
     put(x, y, SPIRIT[col][shade]);
   }
   // the glass's gleam: a fixed streak on the left face
-  for (let y = 5; y < 10; y++) put(3, y, '#ffffff');
+  if (!ASSET.crystal) for (let y = 5; y < 10; y++) put(3, y, '#ffffff');
 }
-const SINK = 7; // rows of the crystal under the ground line: half-buried, so it hides little of the slab behind
+const SINK = Math.round(CH * 0.35); // rows of the crystal under the ground line: half-buried, so it hides little of the slab behind
+const HR = CW / 2 + 2.5; // the hole's half-width
 function drawObj(o, c, t, collect) {
   const [cx, cy0] = centerOf(c), cy = cy0 + 1;
   let jx = 0; if (o.jolt > 0) { jx = Math.round(Math.sin(o.jolt * 50) * o.jolt * 3); }
   const put = collect ?? px;
   if (o.kind === 'crystal') {
     // the hole it is driven into
-    if (!collect) for (let y = -3; y <= 3; y++) for (let x = -8; x <= 8; x++) if (Math.abs(x) / 8.5 + Math.abs(y) / 3.6 <= 1) px(cx + x, cy + y, Math.abs(x) / 8.5 + Math.abs(y) / 3.6 > 0.75 ? STONE.lo : '#0b0a10');
+    if (!collect) for (let y = -3; y <= 3; y++) for (let x = -8; x <= 8; x++) { const e = Math.abs(x) / HR + Math.abs(y) / (HR / 2.4); if (e <= 1) px(cx + x, cy + y, e > 0.72 ? STONE.lo : '#0b0a10'); }
     const x0 = cx - (CW >> 1) + jx, y0 = cy + SINK - CH;
     crystalPixels(o, t, (x, y, col) => { if (y0 + y <= cy + 1) put(x0 + x, y0 + y, col); });
-    if (!collect) for (let x = -6; x <= 6; x++) px(cx + x, cy + 2, Math.abs(x) > 4 ? STONE.lo : STONE.hi); // the lip in front
+    if (!collect) for (let x = -Math.floor(HR) + 1; x <= Math.floor(HR) - 1; x++) px(cx + x, cy + 2, Math.abs(x) > HR - 3 ? STONE.lo : STONE.hi); // the lip in front
     if (o.ice) iceShell(cx + jx, cy, put);
   } else {
     const img = o.kind === 'sealed' ? SEALED : ROCK, x0 = cx - (img.width >> 1) + jx, y0 = cy + 2 - img.height;
@@ -239,10 +244,11 @@ function drawObj(o, c, t, collect) {
 }
 // a two-hit stone: the crystal frozen in a block of ice (dithered so the colour shows through)
 function iceShell(cx, cy, put) {
-  for (let y = -11; y <= 1; y++) for (let x = -8; x <= 8; x++) {
-    const edge = Math.abs(x) === 8 || y === -11 || y === 1, top = y <= -9;
+  const IX = (CW >> 1) + 2, IY = CH - SINK + 2;
+  for (let y = -IY; y <= 1; y++) for (let x = -IX; x <= IX; x++) {
+    const edge = Math.abs(x) === IX || y === -IY || y === 1, top = y <= -IY + 2;
     if (edge) put(cx + x, cy + y, (x + y) & 1 ? '#5c95c4' : '#7fb6e0');
-    else if (top ? true : dith(cx + x, cy + y, x < -4 ? 0.45 : 0.3)) put(cx + x, cy + y, top ? '#d8f2ff' : '#b4e0ff');
+    else if (top ? true : dith(cx + x, cy + y, x < -IX / 2 ? 0.45 : 0.3)) put(cx + x, cy + y, top ? '#d8f2ff' : '#b4e0ff');
   }
 }
 
@@ -299,7 +305,7 @@ function drawForks(t) {
 // ---- floor light: lanes the strike runs along, the scorch, and each spirit's light on its slab, all as dither
 function shadeTop(c, k, col) {
   const [cx, cy] = centerOf(c);
-  for (let j = 0; j < TH; j++) for (let i = 0; i < TW; i++) if (inTop(i, j, 0.82) && dith(cx - 16 + i, cy - 8 + j, k)) px(cx - 16 + i, cy - 8 + j, col);
+  for (let j = 0; j < TH; j++) for (let i = 0; i < TW; i++) if (inTop(i, j, 0.82) && dith(cx - HW + i, cy - HH + j, k)) px(cx - HW + i, cy - HH + j, col);
 }
 function drawFloor(t) {
   lanes = lanes.filter(l => t < l.t0 + l.life);
@@ -307,11 +313,11 @@ function drawFloor(t) {
     for (const [c, d] of l.cells) { if (age < d) continue; shadeTop(c, 0.5 * (1 - (age - d) / (l.life - d)), l.col); } }
   scorches = scorches.filter(s => t < s.t0 + s.life);
   for (const s of scorches) { const [cx, cy] = centerOf(s.c), k = 1 - (t - s.t0) / s.life;
-    for (let j = -6; j <= 6; j++) for (let i = -13; i <= 13; i++) { const r = Math.hypot(i / 13, j / 6); if (r <= 1 && dith(cx + i, cy + j, k * (1 - r) * 1.6)) px(cx + i, cy + j, r < 0.35 && k > 0.7 ? '#3a2a20' : '#17151a'); } }
+    for (let j = -5; j <= 5; j++) for (let i = -11; i <= 11; i++) { const r = Math.hypot(i / 11, j / 5); if (r <= 1 && dith(cx + i, cy + j, k * (1 - r) * 1.6)) px(cx + i, cy + j, r < 0.35 && k > 0.7 ? '#3a2a20' : '#17151a'); } }
   // the spirit's colour glowing on the slab round its stone, breathing
   for (let c = 0; c < objs.length; c++) { const o = objs[c]; if (!o || o.kind === 'rock') continue;
     const [cx, cy] = centerOf(c), cols = o.kind === 'sealed' ? [SEAL] : o.cols.map(k => SPIRIT[k]), br = 0.22 + 0.06 * Math.sin(t * 1.8 + o.ph);
-    for (let j = -6; j <= 6; j++) for (let i = -14; i <= 14; i++) { const r = Math.hypot(i / 14, j / 6.5); if (r > 1 || r < 0.5) continue;
+    for (let j = -6; j <= 6; j++) for (let i = -12; i <= 12; i++) { const r = Math.hypot(i / 12, j / 5.5); if (r > 1 || r < 0.5) continue;
       if (dith(cx + i, cy + j, br * (1 - r) * 2.2)) px(cx + i, cy + j, cols[(i + j + 99) % cols.length][1]); } }
   if (hoverCell >= 0 && !busy && !lost && !objs[hoverCell] && hoverCell < board.w * board.h) shadeTop(hoverCell, 0.25, '#8fb8e8');
 }
@@ -364,7 +370,7 @@ function frame() {
   g.drawImage(backdrop, 0, 0);
   // slabs, back to front
   const N = board.w * board.h, order = [...Array(N).keys()].sort((a, b) => (a % board.w + (a / board.w | 0)) - (b % board.w + (b / board.w | 0)) || a - b);
-  for (const c of order) { const [cx, cy] = centerOf(c), img = SLABS[(c * 7 + (c / board.w | 0)) % SLABS.length]; g.drawImage(img, cx - 16, cy - 8); }
+  for (const c of order) { const [cx, cy] = centerOf(c), img = SLABS[(c * 7 + (c / board.w | 0)) % SLABS.length]; g.drawImage(img, cx - (img.width >> 1), cy - SLAB_TOP); }
   drawFloor(t);
   for (const c of order) { const o = objs[c]; if (!o) continue; if (o.jolt > 0) o.jolt = Math.max(0, o.jolt - dt * 2.5); drawObj(o, c, t); }
   drawParts(t, dt);
