@@ -11,6 +11,11 @@ extends Control
 ## play.gd changes the state at once and this view plays the strike on behind it: the stones that break
 ## are drawn as they were (ghosts) until the lightning reaches them. Same interface as the ceramic
 ## board_view.gd it replaces (cell_pressed, cue, play_lift, play_fizzle, settle, set_dry, ...).
+##
+## Light (2026-12-12, experiment): light is computed, not painted. The strike, the forks reaching a stone, a
+## broken seal and each freed spirit are lights for a moment; round each one the frame's own pixels step up
+## to two shades toward the light's colour (dithered between steps, so no new gradients), and every stone
+## near it lights its rim on the side that faces the light.
 
 signal cell_pressed(cell: int)
 signal cue(sound: String, pitch: float)  ## a sound for what the board is doing right now (sfx.gd)
@@ -129,6 +134,9 @@ var _wipe_t0 := -10.0           ## when the wipe into this board began
 const WIPE := 0.45
 var _restore_t0 := -10.0
 var _last := 0.0
+var _lights := []               ## {x, y, t0, life, r, s, tint, follow}: brief lights (see _light_pass)
+var _edges := {}                ## kind -> {left, right, top}: a sprite's rim pixels, local coords
+var render_usec := 0            ## the last frame's drawing time (for the bench)
 
 
 static func _now() -> float:
@@ -219,6 +227,10 @@ func _load_art() -> void:
 			var c := _sealed.get_pixel(x, y)
 			if c.a > 0.5 and c.b8 > 180 and c.r8 > 120 and c.g8 < 130:
 				_sealed_cracks.append(Vector2i(x, y))
+	# the rim pixels a light catches: two deep on each side, one on top
+	_edges.crystal = _find_edges(_cw, _ch, func(x, y): return _cry[y][x] != -1)
+	_edges.sealed = _find_edges(_sealed.get_width(), _sealed.get_height(), func(x, y): return _sealed.get_pixel(x, y).a > 0.5)
+	_edges.rock = _find_edges(_rock.get_width(), _rock.get_height(), func(x, y): return _rock.get_pixel(x, y).a > 0.5)
 	# the hole a crystal is driven into, and the stone's lip in front of it
 	_hole = Image.create_empty(21, 9, false, Image.FORMAT_RGBA8)
 	for y in range(-4, 5):
@@ -233,6 +245,33 @@ func _load_art() -> void:
 			var e := pow((x - FW / 2.0) / (FW * 0.62), 2.0) + pow((y - FH / 2.0) / (FH * 0.55), 2.0)
 			if e > 0.8 and _dith(x, y, minf(1.0, (e - 0.8) * 1.4)):
 				_backdrop.set_pixel(x, y, Color("#08080d"))
+
+
+func _find_edges(w: int, h: int, solid: Callable) -> Dictionary:
+	var left: Array[Vector2i] = []
+	var right: Array[Vector2i] = []
+	var top: Array[Vector2i] = []
+	for y in h:
+		var n := 0
+		for x in w:
+			if solid.call(x, y):
+				left.append(Vector2i(x, y))
+				n += 1
+				if n == 2:
+					break
+		n = 0
+		for x in range(w - 1, -1, -1):
+			if solid.call(x, y):
+				right.append(Vector2i(x, y))
+				n += 1
+				if n == 2:
+					break
+	for x in w:
+		for y in h:
+			if solid.call(x, y):
+				top.append(Vector2i(x, y))
+				break
+	return {"left": left, "right": right, "top": top}
 
 
 static func _dith(x: int, y: int, k: float) -> bool:
@@ -347,7 +386,7 @@ func _new_board() -> void:
 	_ghost.clear()
 	_events.clear()
 	_cues.clear()
-	for l in [_lanes, _scorches, _bolts, _forks, _parts, _spirits]:
+	for l in [_lanes, _scorches, _bolts, _forks, _parts, _spirits, _lights]:
 		l.clear()
 	_restore_t0 = -10.0
 	_hint = -1
@@ -532,7 +571,8 @@ func _strike(c: int, hits: Array) -> void:
 	_cue(0.0, "s_bolt", 1.0 if hit else 0.92)
 	_cue(0.05, "s_fork")
 	_add_bolt(x + roundi((randf() - 0.5) * FW * 0.3), -4, x, y, 0.34, 0.13, 7, true, 4)
-	_flash = 0.35 if hit else 0.18
+	_flash = 0.16 if hit else 0.08 # the light below does most of it now
+	_light(x, y - 4, 1.0 if hit else 0.75, 58.0, 0.42, BOLT_GLOW)
 	_shake = maxf(_shake, 0.5 if hit else 0.3)
 	_burst(x, y, [BOLT_CORE, BOLT_GLOW, BOLT_DEEP], 18, 80)
 	_scorches.append({"c": c, "t0": _now(), "life": 3.0})
@@ -581,7 +621,9 @@ func _send_forks(c: int, live: Array, hits: Array) -> void:
 			if not is_hit:
 				o.jolt = 0.5
 				_burst(e.x, e.y - 2, [Color("#ffe8b0"), Color("#c89040")], 8, 50)
+				_light(e.x, e.y - 4, 0.45, 18.0, 0.22, Color("#ffe8b0"))
 			else:
+				_light(e.x, e.y - 6, 0.8, 26.0, 0.3, BOLT_CORE)
 				_add_bolt(e.x, e.y, e.x + roundi((randf() - 0.5) * 2.0), e.y - _ch + _sink + 1, 0.25, 0.25, 3, false, 0)
 				_burst(e.x, e.y, [BOLT_CORE, BOLT_GLOW], 10, 50))
 
@@ -604,6 +646,7 @@ func _break(hits: Array) -> void:
 			_shatter(c, o)
 			_shake = 1.2
 			_cue(0.0, "s_curse")
+			_light(at.x, my, 1.0, 46.0, 0.9, SEAL[2])
 			for i in 40:
 				var a := randf() * TAU
 				var v := 15.0 + randf() * 40.0
@@ -665,7 +708,9 @@ func _process(_delta: float) -> void:
 
 
 func _render(t: float, dt: float) -> void:
+	var t_us := Time.get_ticks_usec()
 	_tick_spirits(t, dt)
+	_lights = _lights.filter(func(l): return t < l.t0 + l.life)
 	_sx = 0
 	_sy = 0
 	if _shake > 0.0:
@@ -686,12 +731,17 @@ func _render(t: float, dt: float) -> void:
 		if o.jolt > 0.0:
 			o.jolt = maxf(0.0, o.jolt - dt * 2.5)
 		_draw_obj(o, c, t)
+		if not _lights.is_empty():
+			_rim(o, c, t)
+	for l in _lights:
+		_light_pass(l, t)
 	_draw_marks(t)
 	_draw_parts(t, dt)
 	_draw_forks(t)
 	_draw_bolts(t)
 	if _dry > 0.01:
 		_img.blend_rect(_shade_img(int(round(_dry * 8.0))), Rect2i(0, 0, FW, FH), Vector2i.ZERO)
+	render_usec = Time.get_ticks_usec() - t_us
 	var wipe := 1.0 - (t - _wipe_t0) / WIPE
 	if wipe > 0.0:
 		_img.blend_rect(_shade_img(int(ceil(wipe * 16.0))), Rect2i(0, 0, FW, FH), Vector2i.ZERO)
@@ -717,6 +767,111 @@ func _put(x: int, y: int, col: Color) -> void:
 
 func _blend(src: Image, x: int, y: int, h := -1) -> void:
 	_img.blend_rect(src, Rect2i(0, 0, src.get_width(), src.get_height() if h < 0 else h), Vector2i(x + _sx, y + _sy))
+
+
+# ---------- light ----------
+
+## A light for a moment: strength s (about 0..1), reaching r art pixels.
+func _light(x: float, y: float, s: float, r: float, life: float, tint: Color) -> void:
+	_lights.append({"x": x, "y": y, "t0": _now(), "life": life, "r": r, "s": s, "tint": tint, "follow": null})
+
+
+## How bright light l is now: it fades fast and flickers while it is strong.
+func _light_now(l: Dictionary, t: float) -> float:
+	var k: float = 1.0 - (t - l.t0) / l.life
+	if k <= 0.0:
+		return 0.0
+	var i: float = l.s * pow(k, 1.5)
+	if k > 0.6:
+		i *= 0.8 + 0.2 * randf()
+	return i
+
+
+func _light_pos(l: Dictionary) -> Vector2:
+	if l.follow != null:
+		return Vector2(l.follow.hx, l.follow.hy)
+	return Vector2(l.x, l.y)
+
+
+## The frame's pixels round a light step up toward its colour: up to two shades, dithered between them.
+## Flattened 2:1 like the board, so the pool lies on the ground.
+func _light_pass(l: Dictionary, t: float) -> void:
+	var i := _light_now(l, t)
+	if i < 0.05:
+		return
+	var p := _light_pos(l)
+	var rx: float = l.r
+	var ry: float = l.r * 0.55
+	var tint: Color = l.tint
+	var cx := roundi(p.x) + _sx
+	var cy := roundi(p.y) + _sy
+	var x0 := maxi(0, cx - int(rx))
+	var x1 := mini(FW - 1, cx + int(rx))
+	var y0 := maxi(0, cy - int(ry))
+	var y1 := mini(FH - 1, cy + int(ry))
+	for y in range(y0, y1 + 1):
+		var dy := (y - cy) / ry
+		for x in range(x0, x1 + 1):
+			var dx := (x - cx) / rx
+			var d2 := dx * dx + dy * dy
+			if d2 >= 1.0:
+				continue
+			var v := i * (1.0 - sqrt(d2)) * 2.4 # 0..2.4 shades
+			var step := int(v)
+			if BAYER[y & 3][x & 3] < (v - step) * 16.0:
+				step += 1
+			if step <= 0:
+				continue
+			_img.set_pixel(x, y, _img.get_pixel(x, y).lerp(tint, 0.28 if step == 1 else 0.55))
+
+
+## A stone near a light catches it on its rim: the side facing the light, and its top.
+func _rim(o: Dictionary, c: int, t: float) -> void:
+	var at := _center(c)
+	var cx := at.x
+	var cy := at.y + 1
+	var best := 0.0
+	var lx := 0.0
+	var tint := WHITE
+	for l in _lights:
+		var p := _light_pos(l)
+		var d := Vector2((p.x - cx) / l.r, (p.y - (cy - 6)) / (l.r * 0.55)).length()
+		var f := _light_now(l, t) * (1.4 - d)
+		if f > best:
+			best = f
+			lx = p.x
+			tint = l.tint
+	if best < 0.15:
+		return
+	var jx := roundi(sin(o.jolt * 50.0) * o.jolt * 3.0) if o.jolt > 0.0 else 0
+	var x0: int
+	var y0: int
+	var max_y := 100000
+	if o.kind == "crystal":
+		if o.get("ice_only", false):
+			return
+		x0 = cx - (_cw >> 1) + jx
+		y0 = cy + _sink - _ch
+		max_y = cy + 1
+	else:
+		var img := _sealed if o.kind == "sealed" else _rock
+		x0 = cx - (img.get_width() >> 1) + jx
+		y0 = cy + 2 - img.get_height()
+	var e: Dictionary = _edges[o.kind]
+	var pts: Array = e.top.duplicate()
+	if lx < cx - 2:
+		pts.append_array(e.left)
+	elif lx > cx + 2:
+		pts.append_array(e.right)
+	var amt := 0.6 if best > 0.5 else 0.35
+	for q in pts:
+		var x: int = x0 + q.x + _sx
+		var y: int = y0 + q.y
+		if y > max_y:
+			continue
+		y += _sy
+		if x >= 0 and y >= 0 and x < FW and y < FH:
+			_img.set_pixel(x, y, _img.get_pixel(x, y).lerp(tint, amt))
 
 
 # ---------- floor light ----------
@@ -1117,7 +1272,9 @@ func _draw_parts(t: float, dt: float) -> void:
 
 ## A spirit leaving its stone: pixel smoke spiralling up, light to dark, and a few bright motes.
 func _spirit(x: int, y: int, col: Array) -> void:
-	_spirits.append({"x": x, "y": y, "col": col, "t0": _now(), "dur": 1.0, "side": 1.0 if randf() < 0.5 else -1.0, "acc": 0.0})
+	var sp := {"x": x, "y": y, "hx": float(x), "hy": float(y), "col": col, "t0": _now(), "dur": 1.0, "side": 1.0 if randf() < 0.5 else -1.0, "acc": 0.0}
+	_spirits.append(sp)
+	_lights.append({"x": x, "y": y, "t0": _now(), "life": 1.1, "r": 22.0, "s": 0.6, "tint": col[3], "follow": sp})
 	for i in 6:
 		_spawn({"x": x + (randf() - 0.5) * 6.0, "y": y, "vx": (randf() - 0.5) * 10.0, "vy": -25.0 - randf() * 30.0, "life": 1.4 + randf(), "cols": [col[3], col[2]], "curl": 30.0})
 
@@ -1129,6 +1286,8 @@ func _tick_spirits(t: float, dt: float) -> void:
 		s.acc += dt * 40.0
 		var hx: float = s.x + cos(k * 9.0 * s.side) * 5.0 * (1.0 - k * 0.4)
 		var hy: float = s.y - k * 34.0
+		s.hx = hx
+		s.hy = hy
 		var col: Array = s.col
 		while s.acc >= 1.0:
 			s.acc -= 1.0
