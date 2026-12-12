@@ -15,6 +15,12 @@ extends Node
 ##   tick      a painting opened from the list
 ##   tape_on, tape_off, palette   a stone set down / taken away, a palette tile set down
 ##
+## Soulstones (2026-12-11, picked in tools/sfx-pick.html?set=soul; recorded only, no stand-in):
+##   s_bolt     the lightning comes down        s_fork     it forks along the row and column
+##   s_shatter  a crystal breaks                s_spirit   its spirit leaves
+##   s_curse    a sealed stone was broken       s_fizzle   a strike that frees nothing; a stuck board
+##   s_clear    the board is cleared            (s_wind loops under everything: music.gd)
+##
 ## Recorded sounds replace a placeholder when they are there: res://audio/sfx/<name>_<k>.wav (k = 1..3,
 ## made with tools/sfx.mjs and picked in tools/sfx-pick.html); one of them plays at random each time.
 
@@ -23,6 +29,9 @@ const BUS := "Sfx"
 const VOLUME_DB := -10.0  ## a strike peaked at -5 dB at -6, over music peaking at -20 (2026-11-26)
 const VOICES := 6
 const MAX_RECORDED := 3
+const SOUL := ["s_bolt", "s_fork", "s_shatter", "s_spirit", "s_curse", "s_fizzle", "s_clear"]
+## the mix of mockup 4, by ear (linear gain; everything else plays at 1)
+const GAIN := {"s_fork": 0.7, "s_fizzle": 0.8, "s_spirit": 0.8, "s_shatter": 0.9, "s_clear": 0.9}
 
 var muted := false
 var _streams := {}          ## name -> AudioStreamWAV (synthesized)
@@ -95,6 +104,7 @@ func play(sound: String, pitch := 1.0) -> void:
 	else:
 		p.stream = _streams[sound]
 	p.pitch_scale = pitch * _rng.randf_range(0.97, 1.03)
+	p.volume_db = linear_to_db(GAIN.get(sound, 1.0))
 	p.play()
 
 
@@ -122,6 +132,8 @@ func _build_all() -> void:
 	_streams.truck = _wav(PackedFloat32Array([0.0])) # no stand-in: the truck is silent until one is picked
 	_streams.clear = _wav(_sum([_tone(0.5, D6 * 0.5, 0.25, 0.02), _mix_at(PackedFloat32Array(), _tone(0.5, D6 * 0.63, 0.25, 0.02), int(0.1 * RATE)),
 		_mix_at(PackedFloat32Array(), _tone(0.9, D6 * 0.75, 0.3, 0.02), int(0.2 * RATE))]))
+	for n in SOUL:
+		_streams[n] = _wav(PackedFloat32Array([0.0])) # silent unless its recording is there
 	_streams.palette = _wav(_sum([_thock(0.09, 300.0, 0.45), _scrape(0.08, 2200.0, 800.0, 0.4)]))
 
 

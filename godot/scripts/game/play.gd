@@ -1,7 +1,7 @@
 extends Control
-## Grey-box play screen (port stages 2-5): one painting at a time — strike, undo, restart, win,
-## hints, and the quiet turn of the room when an attempt has gone wrong.
-## The screen is built in code; art and staging come later. game.gd owns it and the list of paintings.
+## The play screen: one board at a time — strike, undo, restart, win, hints, and the turn of the board
+## when an attempt has gone wrong. The board is soul_view.gd (soulstones, pixel art on a diamond board,
+## 2026-12-12); this screen lays the buttons over it. game.gd owns it and the list of boards.
 ## Input: mouse, touch (taps arrive as clicks), keyboard and gamepad (a cursor on the board; see
 ## scripts/input/controls.gd). Not here yet: masking tape and palette controls (not in the demo chapters).
 ##
@@ -21,26 +21,30 @@ signal logged(type: String, data: Dictionary)   ## a playtest event (game.gd han
 
 const Rules := preload("res://scripts/core/rules.gd")
 const LevelData := preload("res://scripts/game/level_data.gd")
-const BoardView := preload("res://scripts/game/board_view.gd")
+const SoulView := preload("res://scripts/game/soul_view.gd")
 const Strings := preload("res://scripts/ui/strings.gd")
 const Controls := preload("res://scripts/input/controls.gd")
 const Solver := preload("res://scripts/core/solver.gd")
 const UiTheme := preload("res://scripts/ui/theme.gd")
-const AtelierBg := preload("res://scripts/ui/atelier_bg.gd")
-const Truck := preload("res://scripts/game/truck.gd")
 
 const TURN_MOVES := 2        ## the room turns this many moves after the blunder...
 ## ...or this long after it, or at a dead end (a variable so tests can shorten it)
 var turn_seconds := 25.0
+var advance_seconds := 2.2  ## a cleared board stays this long before the next one opens (mockup 4)
 var reveal_seconds := 0.7   ## the cleared floor is shown alone this long before the result card (tests: 0; was 2.6 for the painting, designer 2026-12-07: too long)
 var _win_seq := 0           ## bumped by undo and a new attempt, so a late result card is not shown
 const SOLVER_LIMIT := 300_000
 
-const BG := UiTheme.BG_DEEP
 const INK := UiTheme.INK
-const MUTED := UiTheme.INK_DIM
 const GOLD := UiTheme.GOLD
-const BAD := UiTheme.BAD
+const PIX_GOLD := Color("#e8c77a")  ## the pixel buttons' icons
+const PIX_BAD := Color("#ff9a6a")   ## undo, once the board can no longer be cleared
+const NOTE := Color("#e8b48a")      ## the line under the board
+const MUTED := Color("#8a8fa3")
+## pixel icons, 10x10 grids of rects [x, y, w, h] (from mockups/soulstone4)
+const ICON_UNDO := [[3, 2, 1, 1], [2, 3, 1, 1], [1, 4, 7, 1], [2, 5, 1, 1], [3, 6, 1, 1], [8, 5, 1, 3], [5, 8, 3, 1]]
+const ICON_RESTART := [[3, 1, 4, 1], [2, 2, 1, 1], [7, 2, 1, 1], [1, 3, 1, 4], [8, 1, 1, 3], [6, 3, 3, 1], [2, 7, 1, 1], [7, 7, 1, 1], [3, 8, 4, 1], [8, 6, 1, 1]]
+const ICON_BACK := [[6, 1, 2, 1], [5, 2, 2, 1], [4, 3, 2, 1], [3, 4, 2, 2], [4, 6, 2, 1], [5, 7, 2, 1], [6, 8, 2, 1]]
 
 var data: LevelData
 var save                    ## save_data.gd
@@ -69,12 +73,8 @@ var _repeat_at := 0.0       ## when a held direction steps again (seconds of pla
 var _clock := 0.0
 var _cursor_w := 0          ## board width the cursor index was made for
 
-var view: BoardView
-var truck: Truck            ## under the board: the tiles taken off are loaded on it, and it drives off at the clear
-var auto_advance := true    ## a clear sends the truck off and opens the next board (tests turn it off for the card)
-var _bg: AtelierBg
-var _chapter_label: Label
-var _name_label: Label
+var view: SoulView
+var auto_advance := true    ## a clear opens the next board by itself (tests turn it off for the card)
 var _back: Button
 var _picker: OptionButton   ## developer picker (editor runs only)
 var _status: Label
@@ -106,9 +106,9 @@ func setup(level_data: LevelData, save_data) -> void:
 
 ## Re-label everything after a language change (or at start).
 func apply_language() -> void:
-	_back.text = "◀ " + Strings.t("back_to_list")
-	_undo.text = Strings.t("undo")
-	_restart.text = Strings.t("restart")
+	_back.tooltip_text = Strings.t("back_to_list")
+	_undo.tooltip_text = Strings.t("undo")
+	_restart.tooltip_text = Strings.t("restart")
 	_ov_retry.text = Strings.t("retry")
 	_ov_list.text = Strings.t("back_to_list")
 	_picker.clear()
@@ -117,15 +117,7 @@ func apply_language() -> void:
 		_picker.add_item(data.label_of(d), i)
 	if index >= 0:
 		_picker.select(index)
-		_label_level()
 		_refresh()
-
-
-## The truck parks under the middle of the board, its load sized to the board's cells.
-func _fit_truck() -> void:
-	if truck == null or view == null or view.board == null:
-		return
-	truck.fit(view.floor_global().get_center().x, view.cell_px())
 
 
 # ---------- levels ----------
@@ -162,11 +154,7 @@ func load_level(i: int, restarting := false) -> void:
 	_cursor_w = board.w
 	_picker.select(i)
 	view.show_sight = save.sight
-	var ch_id := String(def.get("chapter", ""))
-	if _bg != null:
-		_bg.set_mood(ch_id)
-	view.set_chapter_mood(ch_id)
-	_label_level()
+	view.set_chapter_mood(String(def.get("chapter", "")))
 	_refresh()
 	if not restarting:
 		logged.emit("level_start", _level_start_event())
@@ -186,12 +174,6 @@ func _level_start_event() -> Dictionary:
 func leave() -> void:
 	if index >= 0 and not won and board != null:
 		logged.emit("leave", {"strikes": history.size()})
-
-
-func _label_level() -> void:
-	var ch := data.chapter_of(def)
-	_chapter_label.text = Strings.t("chapter_label", {"n": data.chapter_number(ch), "name": Strings.field(ch, "name")})
-	_name_label.text = data.label_of(def)
 
 
 ## The previous / next painting that is open, in list order (LB/RB, Page Up/Down).
@@ -340,15 +322,12 @@ func _on_cell_pressed(c: int) -> void:
 		return # a tile, a wall or tape: nothing to strike
 	logged.emit("strike", {"cell": c, "hits": r.hits.size(), "fizzle": r.hits.size() < 2})
 	if r.hits.size() < 2:
-		view.play_fizzle(c) # the drop lands and soaks in (its sounds come from the view)
+		view.play_fizzle(c) # the lightning lands and frees nothing (its sounds come from the view)
 		return
-	# the state changes now; the view plays the lift on behind, so the next move never waits for it.
-	# Its sounds follow the material: the drop lands, soaks in, and the paint lifts as it cracks.
+	# the state changes now; the view plays the strike on behind, so the next move never waits for it.
+	# Its sounds come from the view too: bolt, fork, the stones breaking, the spirits leaving.
 	var after := Rules.apply_hits(hp, r.hits)
-	var sounds := [[_lift_sound(r.hits), 1.0 + 0.04 * (r.hits.size() - 2)]] # more paint at once, a little higher
-	if Rules.is_ruined(board, after) and not Rules.is_ruined(board, hp):
-		sounds.append(["ruin", 1.0])
-	var lifted := view.play_lift(c, r.hits, sounds, history.size() + 1)
+	var lifted := view.play_lift(c, r.hits, [], history.size() + 1)
 	history.append(hp)
 	hp = after
 	_clear_hint()
@@ -366,17 +345,6 @@ func _on_cell_pressed(c: int) -> void:
 		if lost_at > 0 and history.size() - lost_at >= TURN_MOVES:
 			_turn_room()
 	_refresh()
-
-
-## The sound of a strike: a two-colour tile lifted, else the one clack. The top tile of a stack makes
-## the same clack as any tile (designer, 2026-12-07: the tile beneath shows itself, no sound needed).
-func _lift_sound(hits: Array) -> String:
-	var mixed := false
-	for t in hits:
-		if Rules.is_added(board, t):
-			continue
-		mixed = mixed or (Rules.is_mixed(board, t) and hp[t] == 1)
-	return "lift_mix" if mixed else "lift"
 
 
 # ---------- the room's mood ----------
@@ -402,8 +370,8 @@ func _turn_room() -> void:
 	turned = true
 	view.set_dry(true)
 	view.play_jolt()
-	sound.emit("miss", 0.8) # the tiles' own rattle, lower: all of them at once
-	_undo.add_theme_color_override("font_color", BAD)
+	sound.emit("s_fizzle", 0.8) # the stones' shudder, lower: all of them at once
+	_undo.modulate = PIX_BAD
 	mood_changed.emit(true)
 	logged.emit("mood", {"lost": true, "moves": history.size() - lost_at})
 
@@ -413,7 +381,7 @@ func _calm_room() -> void:
 		return
 	turned = false
 	view.set_dry(false)
-	_undo.remove_theme_color_override("font_color")
+	_undo.modulate = Color.WHITE
 	mood_changed.emit(false)
 	logged.emit("mood", {"lost": false})
 
@@ -464,8 +432,7 @@ func _win() -> void:
 	var chapter_was_done := data.chapter_cleared(ch, save)
 	save.record(def.id, strikes)
 	logged.emit("win", {"strikes": strikes, "par": par if par >= 0 else null, "hints": hints})
-	# a short bright "done" (designer, 2026-12-07: a clear needs a sound now; the quiet was for the painting era)
-	sound.emit("clear", 1.0)
+	# the clear's sound (s_clear) comes with the view's wave of light (play_restore)
 	# no stars or par (designer, 2026-12-02: a score did not belong in a quiet restoration); the strike
 	# count is still saved and logged, for a hidden condition later (docs/later.md: secrets)
 	_ov_title.text = Strings.t("restored")
@@ -485,10 +452,10 @@ func _win() -> void:
 	if _next_index >= 0:
 		var next_ch := data.chapter_of(data.levels[_next_index])
 		_ov_next.text = Strings.t("next_chapter", {"name": Strings.field(next_ch, "name")}) if next_ch != ch else Strings.t("next")
-	# a band of light crosses the cleared floor for a moment, then the truck takes the load away
+	# a wave of light crosses the cleared board, then the next board opens
 	view.play_restore()
 	if auto_advance and _next_index >= 0:
-		_drive_off(chapter_just_done)
+		_advance(chapter_just_done)
 		return
 	if reveal_seconds > 0.0:
 		var seq := _win_seq
@@ -499,33 +466,20 @@ func _win() -> void:
 	(_ov_next if _ov_next.visible else _ov_list).grab_focus()
 
 
-## The clear's reward (designer, 2026-12-08, in place of the result card): the last tiles drop into the
-## truck, its engine turns over and it drives off with the load; an empty truck drives in under the next
-## board. A chapter just finished says so on the status line meanwhile.
-func _drive_off(chapter_just_done: bool) -> void:
+## The clear (mockup 4, in place of the ceramic truck): the last stones break, the light runs over the board,
+## and after a moment the next board is wiped in. A chapter just finished says so on the status line meanwhile.
+func _advance(chapter_just_done: bool) -> void:
 	var seq := _win_seq
 	if chapter_just_done:
 		_note = _ov_chapter.text
 		_refresh()
-	while view.is_busy() and is_inside_tree(): # the last tiles are still on their way down
+	while view.is_busy() and is_inside_tree(): # the last stones are still standing
 		await get_tree().process_frame
-	var settle_until := Time.get_ticks_msec() + 1500
-	while not truck.is_settled() and Time.get_ticks_msec() < settle_until and is_inside_tree():
-		await get_tree().process_frame # the load comes to rest (never more than a moment and a half)
-	await get_tree().create_timer(0.25).timeout
-	if seq != _win_seq or not won or not is_inside_tree():
+	await get_tree().create_timer(advance_seconds * view.pace).timeout
+	if seq != _win_seq or not won or not is_visible_in_tree():
 		return # undone or left meanwhile
-	busy = true
-	_refresh()
-	sound.emit("truck", 1.0)
-	await get_tree().create_timer(truck.depart()).timeout
-	if seq != _win_seq or not is_visible_in_tree():
-		busy = false
-		truck.clear() # left for the list meanwhile: the truck is simply back, empty
-		return
 	_note = ""
 	load_level(_next_index)
-	truck.arrive()
 
 
 func _refresh() -> void:
@@ -714,40 +668,70 @@ func _button(text: String, on_press: Callable) -> Button:
 	return b
 
 
+## A square pixel button: a 10x10 icon at a whole-number scale on a bevelled slab (mockup 4's buttons).
+func _pixel_button(icon: Array, on_press: Callable) -> Button:
+	var im := Image.create_empty(10, 10, false, Image.FORMAT_RGBA8)
+	for r in icon:
+		im.fill_rect(Rect2i(r[0], r[1], r[2], r[3]), PIX_GOLD)
+	var b := Button.new()
+	b.icon = ImageTexture.create_from_image(im)
+	b.expand_icon = true
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(56, 56)
+	b.size_flags_vertical = Control.SIZE_SHRINK_END
+	for state in ["normal", "hover", "pressed", "disabled"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = {"normal": Color("#2b2d3a"), "hover": Color("#363948"), "pressed": Color("#1d1e28"), "disabled": Color("#202129")}[state]
+		sb.border_color = Color("#15161d")
+		sb.set_border_width_all(3)
+		sb.set_content_margin_all(13)
+		if state == "pressed":
+			sb.content_margin_top = 16
+			sb.content_margin_bottom = 10
+		b.add_theme_stylebox_override(state, sb)
+	b.pressed.connect(on_press)
+	return b
+
+
 func _build() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_bg = AtelierBg.new()
-	add_child(_bg)
+	# the board fills the screen (it letterboxes its own 256x160 picture); the buttons lie over it
+	view = SoulView.new()
+	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	view.cell_pressed.connect(_on_cell_pressed)
+	view.cue.connect(func(n: String, p: float): sound.emit(n, p))
+	view.tool_toggled.connect(arm_tool)
+	view.tool_dropped.connect(_on_tool_dropped)
+	view.tool_cancelled.connect(disarm_tool)
+	add_child(view)
 
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 26)
+		margin.add_theme_constant_override("margin_" + side, 24)
 	add_child(margin)
 	var col := VBoxContainer.new()
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_theme_constant_override("separation", 10)
 	margin.add_child(col)
 
+	# no chapter or level names (designer, 2026-12-10): the regions say where you are
 	var header := HBoxContainer.new()
+	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	header.add_theme_constant_override("separation", 16)
 	col.add_child(header)
-	_back = _button("◀", func(): back_requested.emit())
+	_back = _pixel_button(ICON_BACK, func(): back_requested.emit())
 	_back.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	_back.add_theme_font_size_override("font_size", 15)
-	UiTheme.style_ghost(_back)
+	_back.custom_minimum_size = Vector2(46, 46)
+	_back.modulate = Color(1, 1, 1, 0.8)
 	header.add_child(_back)
-	var titles := VBoxContainer.new()
-	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	titles.add_theme_constant_override("separation", 2)
-	header.add_child(titles)
-	_chapter_label = _label(14, GOLD)
-	_chapter_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_name_label = _label(30, INK)
-	_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_name_label.add_theme_font_override("font", UiTheme.FONT_BOLD)
-	# no note under the name (designer, 2026-12-02): the rules are learnt from the material, not told
-	for l in [_chapter_label, _name_label]:
-		titles.add_child(l)
+	var gap := Control.new()
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(gap)
 	_picker = OptionButton.new()
 	_picker.focus_mode = Control.FOCUS_NONE
 	_picker.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
@@ -755,45 +739,32 @@ func _build() -> void:
 	_picker.add_theme_font_size_override("font_size", 14)
 	_picker.item_selected.connect(func(i): load_level(_picker.get_item_id(i)))
 	header.add_child(_picker)
-	var balance := Control.new()
-	balance.custom_minimum_size.x = 120
-	balance.visible = not OS.has_feature("editor")
-	header.add_child(balance)
 
-	view = BoardView.new()
-	view.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	view.cell_pressed.connect(_on_cell_pressed)
-	view.cue.connect(func(n: String, p: float): sound.emit(n, p))
-	view.tool_toggled.connect(arm_tool)
-	view.tool_dropped.connect(_on_tool_dropped)
-	view.tool_cancelled.connect(disarm_tool)
-	col.add_child(view)
-	truck = Truck.new()
-	truck.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	col.add_child(truck)
-	view.truck = truck
-	truck.landed.connect(func(p: float): sound.emit("load", p))
-	view.laid_out.connect(_fit_truck)
-	truck.resized.connect(_fit_truck)
+	var middle := Control.new()
+	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	middle.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.add_child(middle)
 
 	var footer := HBoxContainer.new()
-	footer.add_theme_constant_override("separation", 14)
+	footer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	footer.add_theme_constant_override("separation", 16)
 	col.add_child(footer)
-	# no strike / layer count (playtest 2026-12-10: small dim text nobody could read or use)
-	_status = _label(15, BAD)
+	_status = _label(16, NOTE)
+	_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_status.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status.add_theme_color_override("font_shadow_color", Color("#08080d"))
+	_status.add_theme_constant_override("shadow_offset_x", 2)
+	_status.add_theme_constant_override("shadow_offset_y", 2)
 	footer.add_child(_status)
-	_undo = _button("", undo)
-	_undo.add_theme_font_size_override("font_size", 15)
-	UiTheme.style_ghost(_undo)
-	_restart = _button("", restart)
-	_restart.add_theme_font_size_override("font_size", 15)
-	UiTheme.style_ghost(_restart)
+	_undo = _pixel_button(ICON_UNDO, undo)
+	_restart = _pixel_button(ICON_RESTART, restart)
 	footer.add_child(_undo)
 	footer.add_child(_restart)
-	_keys = _label(12, Color(MUTED.r, MUTED.g, MUTED.b, 0.48))
+	_keys = _label(12, Color(MUTED.r, MUTED.g, MUTED.b, 0.6))
+	_keys.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(_keys)
 	# a phone (scaled-up small screen): the keyboard line only takes room from the board

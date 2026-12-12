@@ -202,7 +202,7 @@ func _run() -> void:
 	await _solve(play)
 	_check(not play._ov_chapter.visible, "the chapter-done line again on a second clear")
 
-	# the truck (designer, 2026-12-08): a clear loads the tiles, the truck drives off and the next board opens
+	# the clear opens the next board by itself (the truck until 2026-12-12)
 	play.auto_advance = true
 	game.open_level(0)
 	var first_next: int = data.next_main(0)
@@ -211,8 +211,8 @@ func _run() -> void:
 	while play.index == 0 and waited < 600:
 		await process_frame
 		waited += 1
-	_check(play.index == first_next and not play.won, "the truck did not take the next board in (at %d)" % play.index)
-	_check(not play._overlay.visible, "the result card showed with the truck")
+	_check(play.index == first_next and not play.won, "the next board did not open after the clear (at %d)" % play.index)
+	_check(not play._overlay.visible, "the result card showed on an advancing clear")
 	play.auto_advance = false
 
 	# settings (in the menu's options): language and sight preview, kept across a restart
@@ -221,7 +221,7 @@ func _run() -> void:
 	var was: String = Strings.lang
 	game.menu._lang.pressed.emit()
 	_check(Strings.lang != was, "the language button did not switch")
-	_check(play._undo.text == Strings.t("undo"), "the play screen kept the old language")
+	_check(play._undo.tooltip_text == Strings.t("undo"), "the play screen kept the old language")
 	_check(not game.save.sight and not play.view.show_sight, "sight preview is on by default")
 	game.menu._sight.toggled.emit(true)
 	await _start_game()

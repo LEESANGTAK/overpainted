@@ -47,7 +47,7 @@ func _run() -> void:
 			for i in play.data.levels.size():
 				if play.data.levels[i].id == id:
 					game.open_level(i)
-					await process_frame
+					await create_timer(0.6).timeout # the wipe between boards
 					var first: Dictionary = preload("res://scripts/core/solver.gd").analyze(play.board, play.hp).solution[0]
 					play._on_cell_pressed(int(first.cell))
 					await create_timer(0.25).timeout
@@ -57,8 +57,7 @@ func _run() -> void:
 		for i in play.data.levels.size():
 			if play.data.levels[i].id == item:
 				game.open_level(i)
-				await process_frame
-				await process_frame
+				await create_timer(0.6).timeout # the wipe between boards
 				root.get_texture().get_image().save_png(out.path_join(item + ".png"))
 				break
 	quit()

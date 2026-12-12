@@ -4,7 +4,9 @@ extends Node
 ## muffle did not fit a light, quick game; the board says so at once instead, see play.gd _turn_room).
 ## The piece loops on two players that overlap by SEAM seconds, crossfading where it meets its own start.
 
-const FILES := {"calm": "res://audio/calm.mp3"}
+## Soulstones (2026-12-12): the night wind of mockup 3/4 (s_wind, 12 s) loops in place of the kalimba piece.
+## The key stays "calm" (tests and the mute read it).
+const FILES := {"calm": "res://audio/sfx/s_wind_1.wav"}
 const VOLUME := 0.42   ## music under everything
 const SEAM := 6.0      ## seconds of crossfade where a loop meets its own start
 const BUS := "Music"

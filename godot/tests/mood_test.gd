@@ -3,7 +3,7 @@ extends SceneTree
 ##   - a blunder does not turn the room; TURN_MOVES moves later it does (every tile rattles, the glaze dulls at once, a line says to undo; the music stays)
 ##   - undo back past the blunder calms it; the timer turns it too; a dead end turns it at once
 ##   - a hint marks the first move of a shortest line, is counted (for the log), says so when lost
-##   - sound effects: a strike, a miss, a top coat, a mixed tile, undo, restart and a win each ask for
+##   - sound effects: a strike (bolt, fork, shatter, spirit), a miss, ice, a mixed stone, undo, restart and a win each ask for
 ##     their sound, every sound asked for exists (sfx.gd), and a picked recording is used when there
 ##   - M toggles the sound (saved, the music and effects buses muted)
 ##   godot --headless --path godot --script res://tests/mood_test.gd
@@ -97,7 +97,7 @@ func _run() -> void:
 		await _strike(found.line[1])
 		_check(play.turned, "the room did not turn %d moves after the blunder" % play.TURN_MOVES)
 		_check(play._status.text == Strings.t("stuck"), "no line under a stuck board (%s)" % play._status.text)
-		_check(heard.has("miss"), "a stuck board made no sound")
+		_check(heard.has("s_fizzle"), "a stuck board made no sound")
 		await create_timer(play.view.DRY_IN + 0.1).timeout
 		_check(play.view.dry_amount() > 0.99, "the glaze did not dull at once (%.2f)" % play.view.dry_amount())
 		_check(music._target.calm == music.VOLUME, "the music changed on a stuck board") # not since 2026-12-07
@@ -159,7 +159,7 @@ func _run() -> void:
 		_check(play.hints == 0 and play._status.text != "", "a hint on a lost attempt did not say so")
 
 	# ---- sound effects ----
-	_check(heard.has("lift") and not heard.has("win"), "a strike made no sound, or a win made one: %s" % [heard])
+	_check(heard.has("s_bolt") and heard.has("s_shatter") and not heard.has("win"), "a strike made no sound, or a win made one: %s" % [heard])
 	for level_id in ["p-twice", "p-mix1"]:
 		var li: int = play.data.index_of(level_id)
 		_check(li >= 0, "no level %s" % level_id)
@@ -169,9 +169,7 @@ func _run() -> void:
 		heard.clear()
 		for m in Solver.analyze(play.board).solution:
 			await _strike(m.cell)
-		var want := "lift" if level_id == "p-twice" else "lift_mix" # a stack's top tile clacks like any tile
-		if level_id == "p-twice":
-			_check(not heard.has("peel"), "a stacked tile still made its own sound: %s" % [heard])
+		var want := "s_shatter" if level_id == "p-twice" else "s_spirit" # ice breaks like a crystal; a mixed stone frees its spirits
 		_check(heard.has(want), "%s made no %s sound: %s" % [level_id, want, heard])
 	game.open_level(0)
 	heard.clear()
@@ -193,9 +191,9 @@ func _run() -> void:
 		if play._overlay.visible:
 			break
 		await process_frame
-	for n in ["lift", "undo", "restart", "miss", "clear"]: # ceramic (2026-12-07): no drop or soak; every matched tile clacks
+	for n in ["s_bolt", "s_fork", "s_shatter", "s_spirit", "undo", "restart", "s_fizzle", "s_clear"]: # soulstones (2026-12-12)
 		_check(n in heard, "no %s sound: %s" % [n, heard])
-	for n in heard + ["tick", "ruin", "tape_on", "tape_off", "palette"]:
+	for n in heard + ["tick", "s_curse", "tape_on", "tape_off", "palette"]:
 		_check(game.sfx.has(n), "sound %s is asked for but not made" % n)
 		# a picked recording (tools/sfx-pick.html) replaces the synthesized sound
 		var recorded := ResourceLoader.exists("res://audio/sfx/%s_1.wav" % n)
