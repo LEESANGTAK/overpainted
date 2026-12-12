@@ -1,8 +1,17 @@
 extends Control
-## The tool tray beside the board: stones to set down (the tape rule) and blank tiles (the palette).
+## The tool tray beside the board: boulders to set down (the tape rule) and empty stones (the palette).
 ## Supports click-to-arm and drag-and-drop (mouse & touch).
+##
+## Pixel art (2026-12-13): laid out in art pixels and drawn at the play screen's whole-number scale
+## (soul_view.gd sets `scale`): a slate strip of slots; a boulder is the rock the board shows where one
+## was set down, the palette an empty (pale) soulstone. Armed: a gold ring and the piece lifted a pixel;
+## used or lifted away: an empty slot.
 
-const Tiles := preload("res://scripts/game/tile_art.gd")
+const Kit := preload("res://scripts/ui/pixel_kit.gd")
+
+const SLOT := 20   ## a slot, art pixels
+const PAD := 3
+const GAP := 2
 
 signal tool_toggled(kind: String)
 signal drag_started(kind: String, global_pos: Vector2, is_touch: bool)
@@ -43,44 +52,28 @@ func set_state(t_tot: int, t_left: int, p_tot: int, p_left: int, armed_kind: Str
 	queue_redraw()
 
 
-func desired_size(cell: float) -> Vector2:
+## The tray's size in art pixels (0 with no tools).
+func desired_size() -> Vector2:
 	var n := tape_total + palette_total
 	if n <= 0:
 		return Vector2.ZERO
-	var w := clampf(cell * 1.18, 82.0, 118.0)
-	var slot_h := clampf(cell * 0.98, 68.0, 98.0)
-	var pad_y := clampf(cell * 0.18, 12.0, 18.0)
-	var gap := clampf(cell * 0.10, 6.0, 12.0)
-	var h := pad_y * 2.0 + float(n) * slot_h + float(maxi(0, n - 1)) * gap
-	return Vector2(w, h)
+	return Vector2(SLOT + PAD * 2, PAD * 2 + n * SLOT + (n - 1) * GAP)
 
 
 func _rebuild_slots() -> void:
 	_slots.clear()
-	var n := tape_total + palette_total
-	if n <= 0 or size.x < 10.0 or size.y < 10.0:
-		return
-	var pad_x := 8.0
-	var pad_y := clampf(size.x * 0.12, 10.0, 16.0)
-	var inner_h := maxf(10.0, size.y - pad_y * 2.0)
-	var slot_h := inner_h / float(n)
 	var idx := 0
-	for i in tape_total:
-		_slots.append({
-			"kind": "tape",
-			"index": i,
-			"used": i >= tape_left,
-			"rect": Rect2(pad_x, pad_y + float(idx) * slot_h, size.x - pad_x * 2.0, slot_h),
-		})
-		idx += 1
-	for i in palette_total:
-		_slots.append({
-			"kind": "palette",
-			"index": i,
-			"used": i >= palette_left,
-			"rect": Rect2(pad_x, pad_y + float(idx) * slot_h, size.x - pad_x * 2.0, slot_h),
-		})
-		idx += 1
+	for kind in ["tape", "palette"]:
+		var total := tape_total if kind == "tape" else palette_total
+		var left := tape_left if kind == "tape" else palette_left
+		for i in total:
+			_slots.append({
+				"kind": kind,
+				"index": i,
+				"used": i >= left,
+				"rect": Rect2(PAD, PAD + idx * (SLOT + GAP), SLOT, SLOT),
+			})
+			idx += 1
 
 
 func _slot_at(pos: Vector2) -> int:
@@ -127,7 +120,7 @@ func _gui_input(event: InputEvent) -> void:
 		if _down_idx >= 0 and _down_touch and event.index == _touch_id:
 			var kind: String = _slots[_down_idx].kind
 			var gpos: Vector2 = get_global_transform_with_canvas() * event.position
-			if not _is_dragging and event.position.distance_to(_down_pos) > 6.0:
+			if not _is_dragging and event.position.distance_to(_down_pos) > 1.5:
 				_is_dragging = true
 				dragging = kind
 				queue_redraw()
@@ -141,7 +134,7 @@ func _gui_input(event: InputEvent) -> void:
 		if _down_idx >= 0 and not _down_touch:
 			var kind: String = _slots[_down_idx].kind
 			var gpos: Vector2 = get_global_transform_with_canvas() * event.position
-			if not _is_dragging and event.position.distance_to(_down_pos) > 6.0:
+			if not _is_dragging and event.position.distance_to(_down_pos) > 1.5:
 				_is_dragging = true
 				dragging = kind
 				queue_redraw()
@@ -186,64 +179,36 @@ func _reset_press() -> void:
 	queue_redraw()
 
 
-static func _round_style(bg: Color, border: Color, bw: int, radius: int, shadow := 0) -> StyleBoxFlat:
-	var s := StyleBoxFlat.new()
-	s.bg_color = bg
-	s.border_color = border
-	s.set_border_width_all(bw)
-	s.set_corner_radius_all(radius)
-	if shadow > 0:
-		s.shadow_color = Color(0, 0, 0, 0.45)
-		s.shadow_size = shadow
-		s.shadow_offset = Vector2(0, 5)
-	return s
-
-
 func _draw() -> void:
-	if size.x < 10.0 or size.y < 10.0 or _slots.is_empty():
+	if _slots.is_empty():
 		return
-
-	var full := Rect2(Vector2.ZERO, size)
-	# the tray: a strip of the same grout and floor as the board
-	Tiles.fill(self, Tiles.rounded(Rect2(full.position + Vector2(0, 4), full.size), 12.0), Color(Tiles.SHADOW, 0.12))
-	Tiles.fill(self, Tiles.rounded(full, 12.0), Tiles.GROUT)
-	Tiles.fill(self, Tiles.rounded(full.grow(-6.0), 8.0), Tiles.BISQUE)
-
+	draw_style_box(_style("panel"), Rect2(Vector2.ZERO, size))
 	for i in _slots.size():
 		var sl: Dictionary = _slots[i]
 		var r: Rect2 = sl.rect
 		var kind: String = sl.kind
-		var c := r.get_center()
-		var span := minf(r.size.x, r.size.y)
 		var is_used: bool = sl.used
 		var is_lifted: bool = (not is_used) and dragging == kind and _down_idx == i
 		var is_armed: bool = (not is_used) and armed == kind and not is_lifted
 		var is_hover: bool = (not is_used) and _hover_idx == i and interactive
-
+		draw_style_box(_style("hot" if is_hover or is_armed else "slot"), r)
+		if is_used or is_lifted:
+			continue # an empty slot
+		var tex := Kit.sprite("rock") if kind == "tape" else Kit.stone_icon([Kit.PALE], false)
+		var at := (r.get_center() - tex.get_size() / 2.0).floor() + Vector2(0, -1 if is_armed or is_hover else 0)
+		draw_texture(tex, at)
 		if is_armed:
-			for k in 4:
-				draw_circle(c, span * (0.46 - float(k) * 0.06), Color(0.24, 0.16, 0.12, 0.06))
-			draw_arc(c, span * 0.43, 0, TAU, 36, Color(0.24, 0.16, 0.12, 0.6), 1.6, true)
-		elif is_hover:
-			draw_circle(c, span * 0.42, Color(1, 1, 1, 0.45))
-
-		var alpha := 0.16 if (is_used or is_lifted) else 1.0
-		var scale_mul := 1.08 if is_armed else (1.03 if is_hover else 1.0)
-
-		if sl.kind == "tape":
-			_draw_tape_piece(c, span * 0.78 * scale_mul, alpha, not is_used and not is_lifted)
-		else:
-			_draw_palette_dish(c, span * 0.36 * scale_mul, alpha, not is_used and not is_lifted)
+			draw_style_box(Kit.ring(), r)
+		if not interactive:
+			draw_texture_rect(Kit.shade_tile(8), r.grow(-1), true)
 
 
-## A stone the player can set down (the tape rule: it blocks the light).
-func _draw_tape_piece(center: Vector2, len_px: float, alpha: float, _cast_shadow: bool) -> void:
-	var side := len_px * 0.8
-	Tiles.draw_stone(self, Rect2(center - Vector2.ONE * side * 0.5, Vector2.ONE * side), true, alpha)
-
-
-## A blank white tile: the palette sets a new tile down, glazed from the two colours it takes.
-func _draw_palette_dish(center: Vector2, rad: float, alpha: float, _cast_shadow: bool) -> void:
-	var side := rad * 2.2
-	var lk := Tiles.look(Color("#f4efe6"), Color("#f4efe6"), null, 1)
-	Tiles.draw_tile(self, Rect2(center - Vector2.ONE * side * 0.5, Vector2.ONE * side), lk, 0.0, 1.0, alpha)
+## The tray's boxes, kept (a style box drawn in _draw must outlive the call).
+static var _styles := {}
+static func _style(k: String) -> StyleBox:
+	if not _styles.has(k):
+		match k:
+			"panel": _styles[k] = Kit.bevel(Color("#1f2029"), Color("#3a3d4e"), Color("#15161d"))
+			"slot": _styles[k] = Kit.bevel(Kit.SLATE_LO, Color("#15161d"), Color("#2b2d3a"))
+			"hot": _styles[k] = Kit.bevel(Color("#2b2d3a"), Color("#1d1e28"), Kit.SLATE_HI)
+	return _styles[k]

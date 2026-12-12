@@ -41,6 +41,14 @@ func _run() -> void:
 			await process_frame
 			root.get_texture().get_image().save_png(out.path_join("list.png"))
 			continue
+		if item.begins_with("armed:"): # a level with a tool, the tool armed
+			var aid: String = item.substr(6)
+			game.open_level(play.data.index_of(aid))
+			await create_timer(0.6).timeout
+			play.arm_tool("tape" if play.board.tape > 0 else "palette")
+			await create_timer(0.2).timeout
+			root.get_texture().get_image().save_png(out.path_join("armed-" + aid + ".png"))
+			continue
 		if item.begins_with("card:"): # play a level to the end and shoot its result card
 			var cid: String = item.substr(5)
 			play.auto_advance = false

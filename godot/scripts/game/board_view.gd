@@ -237,13 +237,13 @@ func _layout() -> void:
 	if _tray != null:
 		_sync_tray()
 		if has_tools:
-			var ts := _tray.desired_size(_cell)
+			var ts := _tray.desired_size() * 4.0 # (unused view: the tray is pixel art now)
 			var gap := clampf(_cell * 0.42, 22.0, 44.0)
 			var left := _origin.x - PAD * _cell
 			if left < ts.x + gap + 16.0:
 				var avail_w := maxf(120.0, size.x - ts.x - gap - 32.0)
 				_cell = floorf(minf(minf(avail_w / span.x, size.y / span.y), MAX_CELL))
-				ts = _tray.desired_size(_cell)
+				ts = _tray.desired_size() * 4.0 # (unused view: the tray is pixel art now)
 				gap = clampf(_cell * 0.42, 22.0, 44.0)
 				var total_w := ts.x + gap + float(board.w) * _cell + 2.0 * PAD * _cell
 				var left_x := maxf(16.0, (size.x - total_w) * 0.5)

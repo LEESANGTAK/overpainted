@@ -328,9 +328,11 @@ func _layout() -> void:
 	_flash_rect.size = disp
 	if _tray != null and board != null:
 		_sync_tray()
-		var ts := _tray.desired_size(TW * _disp_scale * 0.5)
+		var ts := _tray.desired_size() # (art pixels: the tray is drawn at the screen's scale, on its grid)
 		_tray.size = ts
-		_tray.position = Vector2(_disp_pos.x + 12.0 * _disp_scale, _disp_pos.y + (disp.y - ts.y) / 2.0).floor()
+		_tray.scale = Vector2.ONE * _disp_scale
+		_tray.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_tray.position = _disp_pos + Vector2(6, roundi((FH - ts.y) / 2.0)) * _disp_scale
 	queue_redraw()
 	laid_out.emit()
 

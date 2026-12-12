@@ -34,7 +34,9 @@ const SPIRIT := [ # each spirit: dark, mid, light, highlight (A..F)
 	[Color("#185c34"), Color("#36a656"), Color("#7ee68a"), Color("#dcffd4")],
 	[Color("#5a1a6a"), Color("#a33cc0"), Color("#e080ff"), Color("#f8dcff")],
 	[Color("#0f5a5a"), Color("#22a0a0"), Color("#66e0d8"), Color("#d8fff8")],
+	[Color("#4a4d60"), Color("#8a8fa3"), Color("#c8ccd8"), Color("#ffffff")], # (6) an empty stone: the palette's
 ]
+const PALE := 6
 const OUTLINE := Color("#140c1c")
 const STONE_HI := Color("#7a7f93")
 const STONE_LO := Color("#3c3f4d")
@@ -109,6 +111,9 @@ static func bevel(fill: Color, hi: Color, lo: Color, edge := EDGE, pad := Vector
 
 ## The focus mark: a one-pixel gold ring just outside the box.
 static func ring(col := GOLD) -> StyleBoxTexture:
+	var key := "ring" + col.to_html()
+	if _cache.has(key):
+		return _cache[key] # (kept: a box drawn in _draw must outlive the call)
 	var im := Image.create_empty(5, 5, false, Image.FORMAT_RGBA8)
 	im.fill(col)
 	im.fill_rect(Rect2i(1, 1, 3, 3), Color(0, 0, 0, 0))
@@ -117,6 +122,7 @@ static func ring(col := GOLD) -> StyleBoxTexture:
 	sb.set_texture_margin_all(1)
 	sb.set_expand_margin_all(1)
 	sb.draw_center = false
+	_cache[key] = sb
 	return sb
 
 
@@ -227,8 +233,8 @@ static func crystal_map() -> Array:
 ## anchor (the middle of the slab's top face) at ICON_ANCHOR. `cols`: one or two spirits (two: split down
 ## the middle).
 const ICON_ANCHOR := Vector2i(10, 10)
-static func stone_icon(cols: Array) -> ImageTexture:
-	var key := "stone%s" % str(cols)
+static func stone_icon(cols: Array, hole := true) -> ImageTexture:
+	var key := "stone%s%s" % [str(cols), hole]
 	if _cache.has(key):
 		return _cache[key]
 	var m := crystal_map()
@@ -236,18 +242,19 @@ static func stone_icon(cols: Array) -> ImageTexture:
 	var cw: int = m[0].size()
 	var sink := roundi(ch * 0.4)
 	var hr := cw / 2.0 + 2.5
-	var im := Image.create_empty(21, 16, false, Image.FORMAT_RGBA8)
+	var ih := 16 if hole else ch   # (a loose stone: the whole crystal, from the top of the image)
+	var im := Image.create_empty(21, ih, false, Image.FORMAT_RGBA8)
 	var ax := ICON_ANCHOR.x
 	var ay := ICON_ANCHOR.y + 1 # the stone sits a pixel below the face's middle, as on the board
-	for y in range(-4, 5):
+	for y in range(-4, 5) if hole else []:
 		for x in range(-10, 11):
 			var e := absf(x) / hr + absf(y) / (hr / 2.4)
 			if e <= 1.0 and ay + y < 16:
 				im.set_pixel(ax + x, ay + y, STONE_LO if e > 0.72 else HOLE)
 	var x0 := ax - (cw >> 1)
-	var y0 := ay + sink - ch
+	var y0 := ay + sink - ch if hole else 0
 	for y in ch:
-		if y0 + y > ay + 1 or y0 + y < 0:
+		if (hole and y0 + y > ay + 1) or y0 + y < 0 or y0 + y >= ih:
 			continue
 		for x in cw:
 			var s: int = m[y][x]
@@ -262,7 +269,7 @@ static func stone_icon(cols: Array) -> ImageTexture:
 				var k: int = cols[0] if cols.size() < 2 or x < cw / 2 else cols[1]
 				col = SPIRIT[k][s]
 			im.set_pixel(x0 + x, y0 + y, col)
-	for x in range(-int(floor(hr)) + 1, int(floor(hr))):
+	for x in range(-int(floor(hr)) + 1, int(floor(hr))) if hole else []:
 		if ay + 2 < 16:
 			im.set_pixel(ax + x, ay + 2, STONE_LO if absf(x) > hr - 3.0 else STONE_HI)
 	var tex := texture(im)
