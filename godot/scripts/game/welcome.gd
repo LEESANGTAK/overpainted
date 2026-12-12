@@ -12,9 +12,14 @@ signal done(name: String)
 const Strings := preload("res://scripts/ui/strings.gd")
 const UiTheme := preload("res://scripts/ui/theme.gd")
 
-const INK := UiTheme.INK
-const MUTED := UiTheme.INK_DIM
-const GOLD := UiTheme.GOLD
+const Kit := preload("res://scripts/ui/pixel_kit.gd")
+
+## Pixel art like every screen (2026-12-13), but laid out in screen units (long lines, a text field, and
+## the web's HTML input over it): Galmuri at two screen pixels a font pixel, flat slate boxes.
+const INK := Kit.INK
+const MUTED := Kit.DIM
+const GOLD := Kit.GOLD
+const PX := 2   ## screen pixels per font pixel
 
 var _name: LineEdit
 var _start: Button
@@ -112,8 +117,11 @@ func _process(_delta: float) -> void:
 func _label(size: int, color: Color, text: String) -> Label:
 	var l := Label.new()
 	l.text = text
-	l.add_theme_font_size_override("font_size", size)
+	var small := size < 20
+	l.add_theme_font_override("font", Kit.FONT_SMALL if small else Kit.FONT)
+	l.add_theme_font_size_override("font_size", (Kit.SIZE_SMALL if small else Kit.SIZE) * PX)
 	l.add_theme_color_override("font_color", color)
+	l.add_theme_constant_override("line_spacing", PX * 2)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return l
 
@@ -122,14 +130,15 @@ func _build() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var shade := ColorRect.new()
-	shade.color = Color(0.94, 0.91, 0.86, 0.92)
+	shade.color = Color(Kit.LETTERBOX, 0.94)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(shade)
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 	var card := PanelContainer.new()
-	UiTheme.style_card(card, 32)
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	card.add_theme_stylebox_override("panel", _flat(Color("#1f2029"), 32))
 	center.add_child(card)
 	var col := VBoxContainer.new()
 	col.custom_minimum_size.x = 640
@@ -139,24 +148,48 @@ func _build() -> void:
 	get_viewport().size_changed.connect(_fit)
 	col.add_theme_constant_override("separation", 12)
 	card.add_child(col)
-	var w_title := _label(26, INK, Strings.t("w_title"))
-	w_title.add_theme_font_override("font", UiTheme.FONT_BOLD)
+	var w_title := _label(24, GOLD, Strings.t("w_title"))
+	w_title.add_theme_font_override("font", Kit.FONT_BOLD)
 	col.add_child(w_title)
 	for i in 4:
-		col.add_child(_label(17, INK, "%d. %s" % [i + 1, Strings.t("w%d" % (i + 1))]))
-	col.add_child(_label(16, GOLD, Strings.t("w_name_label")))
+		col.add_child(_label(24, INK, "%d. %s" % [i + 1, Strings.t("w%d" % (i + 1))]))
+	col.add_child(_label(24, GOLD, Strings.t("w_name_label")))
 	_name = LineEdit.new()
 	_name.max_length = 40
 	_name.custom_minimum_size.y = 52 # a finger-sized field on a phone
 	_name.placeholder_text = Strings.t("w_name_ph")
-	_name.add_theme_font_size_override("font_size", 20)
+	_name.add_theme_font_override("font", Kit.FONT)
+	_name.add_theme_font_size_override("font_size", Kit.SIZE * PX)
+	_name.add_theme_color_override("font_color", INK)
+	_name.add_theme_color_override("font_placeholder_color", Color(MUTED, 0.7))
+	_name.add_theme_color_override("caret_color", GOLD)
+	_name.add_theme_stylebox_override("normal", _flat(Color("#15161d"), 12))
+	_name.add_theme_stylebox_override("focus", _flat(Color("#15161d"), 12, GOLD))
 	_name.text_changed.connect(_sync)
 	_name.text_submitted.connect(_submit)
 	col.add_child(_name)
 	col.add_child(_label(14, MUTED, Strings.t("w_data")))
 	_start = Button.new()
 	_start.text = Strings.t("w_start")
-	_start.add_theme_font_size_override("font_size", 20)
+	_start.add_theme_font_override("font", Kit.FONT)
+	_start.add_theme_font_size_override("font_size", Kit.SIZE * PX)
+	_start.custom_minimum_size = Vector2(140, 0)
+	for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+		_start.add_theme_stylebox_override(st, _flat(Color("#1d1e28") if st == "pressed" else (Color("#202129") if st == "disabled" else Kit.SLATE), 10, GOLD if st == "focus" else Kit.EDGE))
+	for ck in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		_start.add_theme_color_override(ck, GOLD)
+	_start.add_theme_color_override("font_disabled_color", Color(MUTED, 0.6))
 	_start.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_start.pressed.connect(_submit)
 	col.add_child(_start)
+
+
+## A flat box with a hard edge two font pixels wide (the pixel bevel, at this screen's scale).
+func _flat(fill: Color, pad: int, edge := Kit.EDGE) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = fill
+	sb.border_color = edge
+	sb.set_border_width_all(PX * 2)
+	sb.set_content_margin_all(pad)
+	sb.anti_aliasing = false
+	return sb

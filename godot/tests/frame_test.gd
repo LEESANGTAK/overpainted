@@ -151,7 +151,8 @@ func _run() -> void:
 	for k in 6:
 		await _mouse_motion(at - Vector2(40.0 * (k + 1), 0), Vector2(-40, 0))
 	var dragged := scroll.scroll_horizontal
-	_check(dragged >= 200, "dragging the wall did not slide it (%d)" % dragged)
+	# (the list is laid out in art pixels: 240 px of finger is 240 / scale of them)
+	_check(dragged * sel._stage.art_scale() >= 200, "dragging the wall did not slide it (%d)" % dragged)
 	await _mouse_button(at - Vector2(240, 0), false)
 	await _frames(10)
 	_check(not play.visible, "the tile under a drag opened its level")

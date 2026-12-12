@@ -29,8 +29,7 @@ func _run() -> void:
 			game.show_menu()
 			if item == "options":
 				game.menu.open_options()
-			for f in 3:
-				await process_frame
+			await create_timer(0.7).timeout # the stones fade in
 			root.get_texture().get_image().save_png(out.path_join(item + ".png"))
 			game.menu.close_options()
 			continue
@@ -41,6 +40,20 @@ func _run() -> void:
 			await process_frame
 			await process_frame
 			root.get_texture().get_image().save_png(out.path_join("list.png"))
+			continue
+		if item.begins_with("card:"): # play a level to the end and shoot its result card
+			var cid: String = item.substr(5)
+			play.auto_advance = false
+			play.reveal_seconds = 0.0
+			play.view.pace = 0.15
+			game.open_level(play.data.index_of(cid))
+			await create_timer(0.6).timeout
+			for step in preload("res://scripts/core/solver.gd").analyze(play.board, play.hp).solution:
+				play._on_cell_pressed(int(step.cell))
+				while play.busy:
+					await process_frame
+			await create_timer(1.0).timeout
+			root.get_texture().get_image().save_png(out.path_join("card-" + cid + ".png"))
 			continue
 		if item.begins_with("strike:"):
 			var id: String = item.substr(7)

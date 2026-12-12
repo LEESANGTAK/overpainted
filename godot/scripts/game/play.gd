@@ -26,6 +26,8 @@ const Strings := preload("res://scripts/ui/strings.gd")
 const Controls := preload("res://scripts/input/controls.gd")
 const Solver := preload("res://scripts/core/solver.gd")
 const UiTheme := preload("res://scripts/ui/theme.gd")
+const Kit := preload("res://scripts/ui/pixel_kit.gd")
+const PixelStage := preload("res://scripts/ui/pixel_stage.gd")
 
 const TURN_MOVES := 2        ## the room turns this many moves after the blunder...
 ## ...or this long after it, or at a dead end (a variable so tests can shorten it)
@@ -663,34 +665,7 @@ func _button(text: String, on_press: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size", 18)
-	b.pressed.connect(on_press)
-	return b
-
-
-## A square pixel button: a 10x10 icon at a whole-number scale on a bevelled slab (mockup 4's buttons).
-func _pixel_button(icon: Array, on_press: Callable) -> Button:
-	var im := Image.create_empty(10, 10, false, Image.FORMAT_RGBA8)
-	for r in icon:
-		im.fill_rect(Rect2i(r[0], r[1], r[2], r[3]), PIX_GOLD)
-	var b := Button.new()
-	b.icon = ImageTexture.create_from_image(im)
-	b.expand_icon = true
-	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(56, 56)
-	b.size_flags_vertical = Control.SIZE_SHRINK_END
-	for state in ["normal", "hover", "pressed", "disabled"]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = {"normal": Color("#2b2d3a"), "hover": Color("#363948"), "pressed": Color("#1d1e28"), "disabled": Color("#202129")}[state]
-		sb.border_color = Color("#15161d")
-		sb.set_border_width_all(3)
-		sb.set_content_margin_all(13)
-		if state == "pressed":
-			sb.content_margin_top = 16
-			sb.content_margin_bottom = 10
-		b.add_theme_stylebox_override(state, sb)
+	b.custom_minimum_size.x = 44
 	b.pressed.connect(on_press)
 	return b
 
@@ -707,100 +682,100 @@ func _build() -> void:
 	view.tool_cancelled.connect(disarm_tool)
 	add_child(view)
 
+	# the buttons, the line under the board and the result card lie on the same 256x160 art-pixel frame
+	# (pixel_stage.gd), in the Galmuri pixel font
+	var stage := PixelStage.new(false)
+	add_child(stage)
+	var f := stage.frame
+	_back = PixelStage.icon_button(Kit.ICON_BACK, func(): back_requested.emit())
+	_back.focus_mode = Control.FOCUS_NONE
+	_back.position = Vector2(6, 6)
+	f.add_child(_back)
+	_undo = PixelStage.icon_button(ICON_UNDO, undo)
+	_restart = PixelStage.icon_button(ICON_RESTART, restart)
+	for i in 2:
+		var b: Button = [_undo, _restart][i]
+		b.focus_mode = Control.FOCUS_NONE
+		b.position = Vector2(214 + i * 20, 138)
+		f.add_child(b)
+	_status = PixelStage.label("", true, NOTE)
+	_status.position = Vector2(28, 136)
+	_status.size = Vector2(180, 22)
+	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	f.add_child(_status)
+
+	# the developer picker and the keyboard line stay in screen units (the keys line is a desktop help
+	# line, too long for the frame: Galmuri9 at two screen pixels a font pixel, under the picture)
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 24)
+		margin.add_theme_constant_override("margin_" + side, 8)
 	add_child(margin)
 	var col := VBoxContainer.new()
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_theme_constant_override("separation", 10)
 	margin.add_child(col)
-
-	# no chapter or level names (designer, 2026-12-10): the regions say where you are
-	var header := HBoxContainer.new()
-	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	header.add_theme_constant_override("separation", 16)
-	col.add_child(header)
-	_back = _pixel_button(ICON_BACK, func(): back_requested.emit())
-	_back.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	_back.custom_minimum_size = Vector2(46, 46)
-	_back.modulate = Color(1, 1, 1, 0.8)
-	header.add_child(_back)
-	var gap := Control.new()
-	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header.add_child(gap)
 	_picker = OptionButton.new()
 	_picker.focus_mode = Control.FOCUS_NONE
-	_picker.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_picker.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_picker.custom_minimum_size.x = 220
 	_picker.add_theme_font_size_override("font_size", 14)
 	_picker.item_selected.connect(func(i): load_level(_picker.get_item_id(i)))
-	header.add_child(_picker)
-
+	col.add_child(_picker)
 	var middle := Control.new()
 	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	middle.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	col.add_child(middle)
-
-	var footer := HBoxContainer.new()
-	footer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	footer.add_theme_constant_override("separation", 16)
-	col.add_child(footer)
-	_status = _label(16, NOTE)
-	_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_status.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_status.add_theme_color_override("font_shadow_color", Color("#08080d"))
-	_status.add_theme_constant_override("shadow_offset_x", 2)
-	_status.add_theme_constant_override("shadow_offset_y", 2)
-	footer.add_child(_status)
-	_undo = _pixel_button(ICON_UNDO, undo)
-	_restart = _pixel_button(ICON_RESTART, restart)
-	footer.add_child(_undo)
-	footer.add_child(_restart)
-	_keys = _label(12, Color(MUTED.r, MUTED.g, MUTED.b, 0.6))
+	_keys = _label(20, Color(MUTED.r, MUTED.g, MUTED.b, 0.7))
+	_keys.add_theme_font_override("font", Kit.FONT_SMALL)
 	_keys.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_keys.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	col.add_child(_keys)
 	# a phone (scaled-up small screen): the keyboard line only takes room from the board
 	var fit_keys := func(): _keys.visible = get_window().content_scale_factor <= 1.0
 	fit_keys.call()
 	get_tree().root.size_changed.connect(fit_keys)
 
+	# the result card: the cleared board stays visible through a dither
 	_overlay = Control.new()
-	_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_overlay.size = Vector2(Kit.FW, Kit.FH)
 	_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
-	add_child(_overlay)
-	var shade := ColorRect.new()
-	shade.color = Color(0.94, 0.91, 0.86, 0.55) # the cleared floor stays visible behind the card
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	f.add_child(_overlay)
+	var shade := Kit.shade_rect(6)
 	_overlay.add_child(shade)
 	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.size = Vector2(Kit.FW, Kit.FH)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_overlay.add_child(center)
 	var card := PanelContainer.new()
-	UiTheme.style_card(card, 32)
+	card.theme = Kit.theme_small()
 	center.add_child(card)
 	var lines := VBoxContainer.new()
-	lines.add_theme_constant_override("separation", 12)
+	lines.custom_minimum_size.x = 120
+	lines.add_theme_constant_override("separation", 5)
 	card.add_child(lines)
-	_ov_title = _label(32, INK)
-	_ov_title.add_theme_font_override("font", UiTheme.FONT_BOLD)
-	_ov_chapter = _label(16, GOLD)
+	_ov_title = PixelStage.label("", false, Kit.GOLD)
+	_ov_title.add_theme_font_override("font", Kit.FONT_BOLD)
+	_ov_chapter = PixelStage.label("", true, Kit.INK)
+	_ov_chapter.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_ov_chapter.custom_minimum_size.x = 160
 	for l in [_ov_title, _ov_chapter]:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lines.add_child(_ov_title)
-	lines.add_child(UiTheme.make_rule(140.0))
+	var rule := ColorRect.new()
+	rule.color = Kit.SLATE_HI
+	rule.custom_minimum_size = Vector2(60, 1)
+	rule.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lines.add_child(rule)
 	lines.add_child(_ov_chapter)
-	var buttons := HFlowContainer.new() # (wraps on a phone held upright)
+	var buttons := HFlowContainer.new()
 	buttons.alignment = FlowContainer.ALIGNMENT_CENTER
-	buttons.add_theme_constant_override("h_separation", 12)
-	buttons.add_theme_constant_override("v_separation", 12)
+	buttons.add_theme_constant_override("h_separation", 4)
+	buttons.add_theme_constant_override("v_separation", 4)
 	lines.add_child(buttons)
 	_ov_retry = _button("", restart)
 	_ov_extra = _button("", func(): load_level(_extra_index))
