@@ -618,7 +618,7 @@ func _process(delta: float) -> void:
 	if board == null or not is_visible_in_tree() or _overlay.visible:
 		_dir = Vector2i.ZERO
 		return # on the result card, Godot's own focus moves between its buttons
-	var d := Controls.held_direction()
+	var d := Controls.held_direction(_dir)
 	if d == Vector2i.ZERO:
 		_dir = d
 		return

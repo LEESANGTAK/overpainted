@@ -142,6 +142,21 @@ func _run() -> void:
 	var pad_levels := 0
 	var tap_levels := 0
 
+	# ---- the stick follows the diamond board's lanes ----
+	var Controls := load("res://scripts/input/controls.gd")
+	var lanes := [
+		[Vector2(2, -1), Vector2i(0, -1), "up-right lane"], [Vector2(2, 1), Vector2i(1, 0), "down-right lane"],
+		[Vector2(-2, 1), Vector2i(0, 1), "down-left lane"], [Vector2(-2, -1), Vector2i(-1, 0), "up-left lane"],
+		[Vector2(0, -1), Vector2i(0, -1), "straight up (as the D-pad)"], [Vector2(1, 0), Vector2i(1, 0), "straight right"],
+		[Vector2(0, 1), Vector2i(0, 1), "straight down"], [Vector2(-1, 0), Vector2i(-1, 0), "straight left"],
+	]
+	for l in lanes:
+		if Controls.stick_lane(l[0]) != l[1]:
+			_fail("stick %s gave %s" % [l[2], Controls.stick_lane(l[0])])
+	# held on one lane and drifting a little past the middle: no flicker to the next lane
+	if Controls.stick_lane(Vector2(-0.1, -1), Vector2i(0, -1)) != Vector2i(0, -1):
+		_fail("the held stick lane flickered")
+
 	# ---- gamepad only, through the demo in order ----
 	play.load_level(0)
 	await _frames()
@@ -270,6 +285,26 @@ func _run() -> void:
 		elif play.cursor_active:
 			_fail("%s: the pad cursor stayed on under touch" % def.id)
 		tap_levels += 1
+
+	# ---- the list of boards: the D-pad moves along the lanes, RB to the next chapter ----
+	game.show_list()
+	await _frames(4)
+	var sel = game.select
+	var by_name := {}
+	for i in sel._buttons:
+		by_name[sel.data.label_of(sel.data.levels[i])] = sel._buttons[i]
+	var steps := [["1-1", JOY_BUTTON_DPAD_RIGHT, "1-2"], ["1-1", JOY_BUTTON_DPAD_DOWN, "1-5"],
+		["1-4", JOY_BUTTON_DPAD_RIGHT, "2-4"], ["2-1", JOY_BUTTON_DPAD_LEFT, "1-1"],
+		["2-3", JOY_BUTTON_DPAD_DOWN, "2-3"], ["1-6", JOY_BUTTON_RIGHT_SHOULDER, "2-1"]]
+	for st in steps:
+		if not by_name.has(st[0]):
+			continue
+		by_name[st[0]].grab_focus()
+		await _frames()
+		await _button(st[1])
+		var f = root.gui_get_focus_owner()
+		if f != by_name.get(st[2]):
+			_fail("list: from %s, pad button %d went to %s, not %s" % [st[0], st[1], f.info if f and "info" in f else f, st[2]])
 
 	print("gamepad: %d paintings in a row · touch: %d paintings · %d failures" % [pad_levels, tap_levels, _failures])
 	game.queue_free() # free the game (and its music) before quitting, so nothing is left at exit

@@ -14,10 +14,13 @@ const LevelData := preload("res://scripts/game/level_data.gd")
 const Rules := preload("res://scripts/core/rules.gd")
 const Kit := preload("res://scripts/ui/pixel_kit.gd")
 const PixelStage := preload("res://scripts/ui/pixel_stage.gd")
+const Controls := preload("res://scripts/input/controls.gd")
 
 const WHEEL_STEP := 18.0   ## art pixels the chapters move per wheel notch
 const DRAG_START := 10.0   ## screen pixels the pointer moves before a press becomes a drag (less is a tap)
 const FRICTION := 4.0      ## how fast a flick slows down (per second, exponential)
+const HW_ART := 14.0       ## a slab's half width and half height (ChapterMap.HW / HH)
+const HH_ART := 7.0
 const FLING_MIN := 6.0     ## art pixels per second below which the glide stops
 
 var data: LevelData
@@ -30,6 +33,9 @@ var _rec: Label
 var _info: Label
 var _back: Button
 var _buttons := {}   ## level index -> LevelSlab
+var _stick := Vector2i.ZERO   ## the lane the stick holds (it moves the focus here, along the lanes)
+var _stick_at := 0.0
+var _maps := []      ## per chapter: [columns, its slabs in order] (for the pad's focus moves)
 var rec_on := false  ## a playtest build that is recording (shows the REC mark)
 
 var _press := false
@@ -145,6 +151,7 @@ func refresh(focus_index := -1) -> void:
 		_row.remove_child(child) # at once: old chapters must not count in the scroll length
 		child.queue_free()
 	_buttons.clear()
+	var maps := [] # per chapter: [columns, its slabs in order]
 	_rec.visible = save.tester != "" and rec_on
 	_rec.text = "%s · %s" % [Strings.t("rec"), save.tester]
 	_back.tooltip_text = Strings.t("to_menu")
@@ -158,6 +165,7 @@ func refresh(focus_index := -1) -> void:
 				levels.append(i)
 		var m := ChapterMap.new()
 		m.setup(levels.size())
+		var slabs := []
 		m.number = str(data.chapter_number(ch))
 		m.count = "%d/%d" % [done, mains.size()]
 		m.complete = done == mains.size()
@@ -166,12 +174,65 @@ func refresh(focus_index := -1) -> void:
 			var c := m.cell_center(k)
 			b.position = Vector2(c) - LevelSlab.ANCHOR
 			m.add_child(b)
+			slabs.append(b)
 		_row.add_child(m)
+		maps.append([m.columns, slabs])
+	_link_focus(maps)
 	if focus_index == -2:
 		return # (not on screen: nothing to focus)
 	var target: Button = _buttons.get(focus_index, _first_open_button())
 	if target:
 		_focus_later.call_deferred(target)
+
+
+## D-pad / stick moves between slabs as the cursor does on the board, along the diamond's lanes:
+## up = up-right, right = down-right, down = down-left, left = up-left (controls.gd). Off the top-right or
+## bottom-right edge of a chapter goes on to the next chapter, off the other two back to the one before,
+## onto its slab nearest in height; a gap in a short last row keeps the focus where it is. (Godot's own
+## guess, by screen distance, jumped across chapters from the middle of a diamond.)
+func _link_focus(maps: Array) -> void:
+	_maps = maps
+	for ci in maps.size():
+		var cols: int = maps[ci][0]
+		var slabs: Array = maps[ci][1]
+		for k in slabs.size():
+			var b: Button = slabs[k]
+			var u := k % cols
+			var v := k / cols
+			var sides := [[SIDE_TOP, 0, -1], [SIDE_RIGHT, 1, 0], [SIDE_BOTTOM, 0, 1], [SIDE_LEFT, -1, 0]]
+			for sd in sides:
+				var nu: int = u + sd[1]
+				var nv: int = v + sd[2]
+				var target: Button = b
+				var rows := ceili(float(slabs.size()) / cols)
+				if nu >= 0 and nu < cols and nv >= 0 and nv < rows:
+					if nv * cols + nu < slabs.size():
+						target = slabs[nv * cols + nu]
+				else:
+					var to: int = ci + (1 if (sd[1] > 0 or sd[2] < 0) else -1)
+					if to >= 0 and to < maps.size():
+						target = _nearest_slab(maps[to], u + v, to > ci)
+				b.set_focus_neighbor(sd[0], b.get_path_to(target))
+			b.focus_next = b.get_path_to(slabs[k + 1] if k + 1 < slabs.size() else (maps[ci + 1][1][0] if ci + 1 < maps.size() else b))
+			b.focus_previous = b.get_path_to(slabs[k - 1] if k > 0 else (maps[ci - 1][1].back() if ci > 0 else b))
+
+
+## In a neighbouring chapter, the slab at about the same height (u + v), on the side facing us.
+func _nearest_slab(map: Array, height: int, from_left: bool) -> Button:
+	var cols: int = map[0]
+	var slabs: Array = map[1]
+	var xs := []
+	for k in slabs.size():
+		xs.append(k % cols - k / cols)
+	var edge: int = xs.min() if from_left else xs.max()
+	var best: Button = slabs[0]
+	var best_score := INF
+	for k in slabs.size():
+		var score := absf((k % cols + k / cols) - height) * HH_ART + absf(xs[k] - edge) * HW_ART * 0.5
+		if score < best_score:
+			best_score = score
+			best = slabs[k]
+	return best
 
 
 func _focus_later(b: Button) -> void:
@@ -185,12 +246,26 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action("menu") or event.is_action("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		back_requested.emit()
+	elif event.is_action("prev_level") or event.is_action("next_level"):
+		# LB / RB: the first slab of the chapter before / after
+		get_viewport().set_input_as_handled()
+		var f := get_viewport().gui_get_focus_owner()
+		var at := 0
+		for ci in _maps.size():
+			if _maps[ci][1].has(f):
+				at = ci
+		var to := clampi(at + (1 if event.is_action("next_level") else -1), 0, _maps.size() - 1)
+		if not _maps.is_empty():
+			_maps[to][1][0].grab_focus()
 
 
 ## Press and drag anywhere to slide the chapters; a tap still opens a level. Read in _input, before the
 ## slabs (buttons) see the events, so a drag that starts on a slab moves the chapters instead of opening it.
 func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree() or _scroll == null:
+		return
+	if event is InputEventJoypadMotion and (event.axis == JOY_AXIS_LEFT_X or event.axis == JOY_AXIS_LEFT_Y):
+		get_viewport().set_input_as_handled() # (read in _process, along the lanes, not as ui_up / ui_right)
 		return
 	var k := _stage.art_scale() # (event positions here are in this screen's units)
 	if k <= 0.0:
@@ -224,12 +299,38 @@ func _input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	_stick_step(delta)
 	if _press or _vel.length() < FLING_MIN:
 		return
 	_slide(_vel * delta)
 	_vel *= exp(-FRICTION * delta)
 	if _vel.length() < FLING_MIN:
 		_vel = Vector2.ZERO
+
+
+## The left stick moves the focus one slab along a lane, again while held (as on the board).
+func _stick_step(delta: float) -> void:
+	_stick_at -= delta
+	var d := Vector2i.ZERO
+	for pad in Input.get_connected_joypads():
+		var s := Vector2(Input.get_joy_axis(pad, JOY_AXIS_LEFT_X), Input.get_joy_axis(pad, JOY_AXIS_LEFT_Y))
+		if s.length() > Controls.STICK_DEAD:
+			d = Controls.stick_lane(s, _stick)
+			break
+	if d == Vector2i.ZERO or not is_visible_in_tree():
+		_stick = Vector2i.ZERO
+		return
+	if d == _stick and _stick_at > 0.0:
+		return
+	_stick_at = Controls.REPEAT_DELAY if d != _stick else Controls.REPEAT_EVERY
+	_stick = d
+	var f := get_viewport().gui_get_focus_owner()
+	if not (f is Button and _buttons.values().has(f)):
+		return
+	var side: int = {Vector2i(0, -1): SIDE_TOP, Vector2i(1, 0): SIDE_RIGHT, Vector2i(0, 1): SIDE_BOTTOM, Vector2i(-1, 0): SIDE_LEFT}[d]
+	var to := f.get_node_or_null(f.get_focus_neighbor(side))
+	if to is Control and to != f:
+		to.grab_focus()
 
 
 func _slide(by: Vector2) -> void:
