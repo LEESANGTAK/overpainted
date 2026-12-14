@@ -39,6 +39,10 @@ const UI_STICK := {"ui_left": [JOY_AXIS_LEFT_X, -1.0], "ui_right": [JOY_AXIS_LEF
 
 ## Key codes and joypad button indices overlap as numbers; keys are all >= this.
 const _KEY_MIN := 32
+## A new InputEvent belongs to device 0, so a binding made in code only hears the first pad. Under
+## Steam Input the pad Godot sees is often a later device (its virtual pad), and then the buttons
+## and D-pad did nothing while the stick (read from every pad) worked. -1 = any pad.
+const ALL_PADS := -1
 
 
 static func ensure() -> void:
@@ -54,15 +58,18 @@ static func ensure() -> void:
 			else:
 				e = InputEventJoypadButton.new()
 				e.button_index = code
+				e.device = ALL_PADS
 			InputMap.action_add_event(action, e)
 	for action in UI_PAD:
 		for index in UI_PAD[action]:
 			var e := InputEventJoypadButton.new()
 			e.button_index = index
+			e.device = ALL_PADS
 			if not InputMap.action_has_event(action, e):
 				InputMap.action_add_event(action, e)
 	for action in UI_STICK:
 		var e := InputEventJoypadMotion.new()
+		e.device = ALL_PADS
 		e.axis = UI_STICK[action][0]
 		e.axis_value = UI_STICK[action][1]
 		if not InputMap.action_has_event(action, e):
