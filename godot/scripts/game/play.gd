@@ -689,12 +689,12 @@ func _build() -> void:
 	add_child(stage)
 	var f := stage.frame
 	# each button carries its pad button / key beside it (prompt.gd), as Steam games do (2026-12-14).
-	# Top left: the menu (back to the list) and < the board before; top right: > the next board, so
-	# < and > sit on the side of the shoulder button that works them (designer, 2026-12-14).
-	_back = PixelStage.icon_button(ICON_MENU, func(): back_requested.emit())
-	_back.position = Vector2(6, 6)
+	# Top left: < the board before; top right: > the next board, so < and > sit on the side of the
+	# shoulder button that works them; the menu (back to the list) under > (designer, 2026-12-14).
 	_prev = PixelStage.icon_button(ICON_BACK, func(): step_level(-1))
-	_prev.position = Vector2(44, 6)
+	_prev.position = Vector2(6, 6)
+	_back = PixelStage.icon_button(ICON_MENU, func(): back_requested.emit())
+	_back.position = Vector2(Kit.FW - 22, 26)
 	_next = PixelStage.icon_button(ICON_NEXT, func(): step_level(1))
 	_next.position = Vector2(Kit.FW - 22, 6)
 	_undo = PixelStage.icon_button(ICON_UNDO, undo)
@@ -705,8 +705,8 @@ func _build() -> void:
 		b.focus_mode = Control.FOCUS_NONE
 		f.add_child(b)
 	var prompts := [
-		["menu", Vector2(25, 14), Prompt.Align.LEFT],           # right of ≡
-		["prev_level", Vector2(63, 14), Prompt.Align.LEFT],     # right of <
+		["prev_level", Vector2(25, 14), Prompt.Align.LEFT],     # right of <
+		["menu", Vector2(Kit.FW - 25, 34), Prompt.Align.RIGHT], # left of ≡ (under >)
 		["next_level", Vector2(Kit.FW - 25, 14), Prompt.Align.RIGHT], # left of >
 		["undo", Vector2(222, 131), Prompt.Align.CENTER],       # over ↶
 		["restart", Vector2(242, 131), Prompt.Align.CENTER],    # over ⟳
