@@ -75,6 +75,8 @@ func _ready() -> void:
 	select.setup(data, save)
 	menu.setup(save)
 	play.back_requested.connect(show_list)
+	play.title_requested.connect(show_menu)
+	play.settings_changed.connect(_on_settings_changed)
 	play.level_opened.connect(_show_play)
 	select.level_chosen.connect(open_level)
 	select.back_requested.connect(show_menu)

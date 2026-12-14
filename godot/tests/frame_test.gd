@@ -106,8 +106,13 @@ func _run() -> void:
 	_check(game.save.best.get(play.def.id) == play.history.size(), "best not recorded")
 	var on_disk = JSON.parse_string(FileAccess.get_file_as_string(SaveData.path_override))
 	_check(on_disk != null and int(on_disk.best.get(play.def.id, -1)) == play.history.size(), "best not written to the save file")
+	# Menu opens the pause menu over the board (Menu again closes it); View goes straight to the list
 	await _button(JOY_BUTTON_START)
-	_check(game.select.visible and not play.visible, "Menu did not go back to the list")
+	_check(play.visible and play._pause.visible, "Menu did not open the pause menu")
+	await _button(JOY_BUTTON_START)
+	_check(play.visible and not play._pause.visible, "Menu again did not close the pause menu")
+	await _button(JOY_BUTTON_BACK)
+	_check(game.select.visible and not play.visible, "View did not go back to the list")
 	var first_button: Button = game.select._buttons[0]
 	_check(first_button.text.contains(Strings.t("cleared")), "the list does not mark it restored: %s" % first_button.text)
 

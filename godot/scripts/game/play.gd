@@ -13,6 +13,8 @@ extends Control
 ## light, quick game). Undoing back past the blunder, restarting or winning calms it again.
 
 signal back_requested   ## the player wants the list of paintings
+signal title_requested  ## the pause menu's Title
+signal settings_changed ## the pause menu changed a setting (save.* already written)
 signal level_opened     ## a painting was opened (from the result card, LB/RB, ...)
 signal mood_changed(lost: bool)   ## the room turns (true) or comes back (false)
 signal sound_toggled    ## the player pressed the sound key
@@ -23,6 +25,7 @@ const Rules := preload("res://scripts/core/rules.gd")
 const LevelData := preload("res://scripts/game/level_data.gd")
 const SoulView := preload("res://scripts/game/soul_view.gd")
 const Prompt := preload("res://scripts/ui/prompt.gd")
+const OptionsPanel := preload("res://scripts/ui/options_panel.gd")
 const Strings := preload("res://scripts/ui/strings.gd")
 const Controls := preload("res://scripts/input/controls.gd")
 const Solver := preload("res://scripts/core/solver.gd")
@@ -87,6 +90,7 @@ var _status: Label
 var _undo: Button
 var _restart: Button
 var _overlay: Control
+var _pause: OptionsPanel    ## the pause menu (Menu / Esc / the ≡ button)
 var _ov_title: Label
 var _ov_chapter: Label
 var _ov_retry: Button
@@ -114,6 +118,9 @@ func apply_language() -> void:
 	_undo.tooltip_text = Strings.t("undo")
 	_restart.tooltip_text = Strings.t("restart")
 	_next.tooltip_text = Strings.t("next")
+	_pause.refresh()
+	if save != null:
+		view.show_sight = save.sight
 	_prev.tooltip_text = Strings.t("prev")
 	_ov_retry.text = Strings.t("retry")
 	_ov_list.text = Strings.t("back_to_list")
@@ -172,6 +179,7 @@ func _level_start_event() -> Dictionary:
 
 ## Leaving the painting unfinished (for another one or the list): the playtest log notes it.
 func leave() -> void:
+	close_pause()
 	if index >= 0 and not won and board != null:
 		logged.emit("leave", {"strikes": history.size()})
 
@@ -555,7 +563,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if board == null or not is_visible_in_tree() or not event.is_pressed() or event.is_echo():
+	if board == null or not is_visible_in_tree() or not event.is_pressed() or event.is_echo() or _pause.visible:
 		return
 	var from_pad := event is InputEventJoypadButton or event is InputEventJoypadMotion
 	var handled := true
@@ -574,7 +582,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if armed_tool != "":
 			disarm_tool()
 		else:
-			back_requested.emit()
+			open_pause()
+	elif event.is_action("list"):
+		back_requested.emit()
 	elif event.is_action("tool") and not _overlay.visible:
 		if from_pad:
 			_show_cursor(true)
@@ -616,7 +626,7 @@ func _show_cursor(from_pad: bool) -> bool:
 
 func _process(delta: float) -> void:
 	_clock += delta
-	if board == null or not is_visible_in_tree() or _overlay.visible:
+	if board == null or not is_visible_in_tree() or _overlay.visible or _pause.visible:
 		_dir = Vector2i.ZERO
 		return # on the result card, Godot's own focus moves between its buttons
 	var d := Controls.held_direction(_dir)
@@ -693,7 +703,7 @@ func _build() -> void:
 	# shoulder button that works them; the menu (back to the list) under > (designer, 2026-12-14).
 	_prev = PixelStage.icon_button(ICON_BACK, func(): step_level(-1))
 	_prev.position = Vector2(6, 6)
-	_back = PixelStage.icon_button(ICON_MENU, func(): back_requested.emit())
+	_back = PixelStage.icon_button(ICON_MENU, open_pause)
 	_back.position = Vector2(Kit.FW - 22, 26)
 	_next = PixelStage.icon_button(ICON_NEXT, func(): step_level(1))
 	_next.position = Vector2(Kit.FW - 22, 6)
@@ -769,3 +779,38 @@ func _build() -> void:
 		b.focus_mode = Control.FOCUS_ALL # D-pad / arrows move between them, A / Enter presses
 		buttons.add_child(b)
 	_overlay.hide()
+
+	# the pause menu (options_panel.gd, pause mode): over everything, the board held still behind it
+	_pause = OptionsPanel.new(true)
+	_pause.settings_changed.connect(func(): settings_changed.emit())
+	_pause.list_requested.connect(func():
+		_unfreeze()
+		back_requested.emit())
+	_pause.title_requested.connect(func():
+		_unfreeze()
+		title_requested.emit())
+	_pause.closed.connect(func():
+		_unfreeze()
+		if _overlay.visible:
+			(_ov_next if _ov_next.visible else _ov_list).grab_focus())
+	f.add_child(_pause)
+
+
+## The pause menu: the board's motion (bolts, spirits, wind) holds still while it is open. Nothing else
+## to stop: there is no clock in this game.
+func open_pause() -> void:
+	if _pause.visible:
+		return
+	_pause.save = save
+	view.process_mode = Node.PROCESS_MODE_DISABLED
+	sound.emit("tick", 1.0)
+	_pause.open()
+
+
+func close_pause() -> void:
+	if _pause != null and _pause.visible:
+		_pause.shut()
+
+
+func _unfreeze() -> void:
+	view.process_mode = Node.PROCESS_MODE_INHERIT

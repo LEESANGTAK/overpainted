@@ -5,7 +5,8 @@ extends RefCounted
 ##   cursor_up/down/left/right  D-pad, arrow keys (the left stick is read directly, along the board's lanes)
 ##   strike    A, Space, Enter        undo      B, Z           restart   Y, R
 ##   prev_level LB, Page Up           next_level RB, Page Down
-##   menu      Menu (Start), View (Back), Esc: back to the list of boards
+##   menu      Menu (Start), Esc: the pause menu (on the title / list: back)
+##   list      View (Back), Tab: straight to the list of boards (designer, 2026-12-14)
 ##   sound     M (also in the settings)    tool  X, T
 ## No hint button (designer, 2026-12-14): play.hint() stays, nothing on the pad or keys calls it.
 
@@ -23,7 +24,8 @@ const ACTIONS := {
 	"restart": [KEY_R, JOY_BUTTON_Y],
 	"prev_level": [KEY_PAGEUP, JOY_BUTTON_LEFT_SHOULDER],
 	"next_level": [KEY_PAGEDOWN, JOY_BUTTON_RIGHT_SHOULDER],
-	"menu": [KEY_ESCAPE, JOY_BUTTON_START, JOY_BUTTON_BACK],
+	"menu": [KEY_ESCAPE, JOY_BUTTON_START],
+	"list": [KEY_TAB, JOY_BUTTON_BACK],
 	"sound": [KEY_M],
 	"tool": [KEY_T, JOY_BUTTON_X],
 }
