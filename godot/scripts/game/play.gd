@@ -574,10 +574,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		if from_pad:
 			_show_cursor(true)
 		cycle_tool()
-	elif event.is_action("hint"):
-		if from_pad:
-			_show_cursor(true)
-		hint()
 	elif event.is_action("sound"):
 		sound_toggled.emit()
 	elif event.is_action("strike") and not _overlay.visible:

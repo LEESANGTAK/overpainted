@@ -151,7 +151,7 @@ func _build() -> void:
 	var w_title := _label(24, GOLD, Strings.t("w_title"))
 	w_title.add_theme_font_override("font", Kit.FONT_BOLD)
 	col.add_child(w_title)
-	for i in 4:
+	for i in 3:
 		col.add_child(_label(24, INK, "%d. %s" % [i + 1, Strings.t("w%d" % (i + 1))]))
 	col.add_child(_label(24, GOLD, Strings.t("w_name_label")))
 	_name = LineEdit.new()

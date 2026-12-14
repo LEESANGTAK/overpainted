@@ -3,10 +3,11 @@ extends RefCounted
 ## prototype/pad.js). Registered in code so the bindings are readable here; call ensure() once at start.
 ##
 ##   cursor_up/down/left/right  D-pad, arrow keys (the left stick is read directly, along the board's lanes)
-##   strike    A, Space, Enter        undo      B, Z           restart   View (Back), R
+##   strike    A, Space, Enter        undo      B, Z           restart   Y, R
 ##   prev_level LB, Page Up           next_level RB, Page Down
-##   menu      Menu (Start), Esc: back to the list of paintings
-##   hint      Y, H (port stage 5)    sound     M (stage 5; also in the settings)    tool  X, T (tools, later)
+##   menu      Menu (Start), View (Back), Esc: back to the list of boards
+##   sound     M (also in the settings)    tool  X, T
+## No hint button (designer, 2026-12-14): play.hint() stays, nothing on the pad or keys calls it.
 
 const STICK_DEAD := 0.5        ## how far the stick must lean to count as a direction
 const REPEAT_DELAY := 0.26     ## a held direction steps again after this...
@@ -19,11 +20,10 @@ const ACTIONS := {
 	"cursor_right": [KEY_RIGHT, JOY_BUTTON_DPAD_RIGHT],
 	"strike": [KEY_SPACE, KEY_ENTER, JOY_BUTTON_A],
 	"undo": [KEY_Z, JOY_BUTTON_B],
-	"restart": [KEY_R, JOY_BUTTON_BACK],
+	"restart": [KEY_R, JOY_BUTTON_Y],
 	"prev_level": [KEY_PAGEUP, JOY_BUTTON_LEFT_SHOULDER],
 	"next_level": [KEY_PAGEDOWN, JOY_BUTTON_RIGHT_SHOULDER],
-	"hint": [KEY_H, JOY_BUTTON_Y],
-	"menu": [KEY_ESCAPE, JOY_BUTTON_START],
+	"menu": [KEY_ESCAPE, JOY_BUTTON_START, JOY_BUTTON_BACK],
 	"sound": [KEY_M],
 	"tool": [KEY_T, JOY_BUTTON_X],
 }
