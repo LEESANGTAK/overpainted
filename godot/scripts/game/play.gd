@@ -48,6 +48,7 @@ const MUTED := Color("#8a8fa3")
 const ICON_UNDO := [[3, 2, 1, 1], [2, 3, 1, 1], [1, 4, 7, 1], [2, 5, 1, 1], [3, 6, 1, 1], [8, 5, 1, 3], [5, 8, 3, 1]]
 const ICON_RESTART := [[3, 1, 4, 1], [2, 2, 1, 1], [7, 2, 1, 1], [1, 3, 1, 4], [8, 1, 1, 3], [6, 3, 3, 1], [2, 7, 1, 1], [7, 7, 1, 1], [3, 8, 4, 1], [8, 6, 1, 1]]
 const ICON_BACK := [[6, 1, 2, 1], [5, 2, 2, 1], [4, 3, 2, 1], [3, 4, 2, 2], [4, 6, 2, 1], [5, 7, 2, 1], [6, 8, 2, 1]]
+const ICON_MENU := [[1, 2, 8, 1], [1, 5, 8, 1], [1, 8, 8, 1]]
 const ICON_NEXT := [[2, 1, 2, 1], [3, 2, 2, 1], [4, 3, 2, 1], [5, 4, 2, 2], [4, 6, 2, 1], [3, 7, 2, 1], [2, 8, 2, 1]] ## ICON_BACK mirrored
 
 var data: LevelData
@@ -80,7 +81,8 @@ var _cursor_w := 0          ## board width the cursor index was made for
 var view: SoulView
 var auto_advance := true    ## a clear opens the next board by itself (tests turn it off for the card)
 var _back: Button
-var _next: Button          ## ▶ the next board (RB), mirror of ◀
+var _prev: Button          ## < the board before (LB), beside the menu button
+var _next: Button          ## > the next board (RB), top right
 var _status: Label
 var _undo: Button
 var _restart: Button
@@ -112,6 +114,7 @@ func apply_language() -> void:
 	_undo.tooltip_text = Strings.t("undo")
 	_restart.tooltip_text = Strings.t("restart")
 	_next.tooltip_text = Strings.t("next")
+	_prev.tooltip_text = Strings.t("prev")
 	_ov_retry.text = Strings.t("retry")
 	_ov_list.text = Strings.t("back_to_list")
 	if index >= 0:
@@ -493,6 +496,7 @@ func _refresh() -> void:
 	view.set_cursor(cursor if cursor_active and not won else -1)
 	view.set_guide(_guide())
 	_next.disabled = _next_open() < 0
+	_prev.disabled = _next_open(-1) < 0
 	_status.text = _note
 	if won:
 		return
@@ -684,21 +688,26 @@ func _build() -> void:
 	var stage := PixelStage.new(false)
 	add_child(stage)
 	var f := stage.frame
-	# each button carries its pad button / key beside it (prompt.gd), as Steam games do (2026-12-14)
-	_back = PixelStage.icon_button(Kit.ICON_BACK, func(): back_requested.emit())
+	# each button carries its pad button / key beside it (prompt.gd), as Steam games do (2026-12-14).
+	# Top left: the menu (back to the list) and < the board before; top right: > the next board, so
+	# < and > sit on the side of the shoulder button that works them (designer, 2026-12-14).
+	_back = PixelStage.icon_button(ICON_MENU, func(): back_requested.emit())
 	_back.position = Vector2(6, 6)
+	_prev = PixelStage.icon_button(ICON_BACK, func(): step_level(-1))
+	_prev.position = Vector2(44, 6)
 	_next = PixelStage.icon_button(ICON_NEXT, func(): step_level(1))
 	_next.position = Vector2(Kit.FW - 22, 6)
 	_undo = PixelStage.icon_button(ICON_UNDO, undo)
 	_undo.position = Vector2(214, 138)
 	_restart = PixelStage.icon_button(ICON_RESTART, restart)
 	_restart.position = Vector2(234, 138)
-	for b in [_back, _next, _undo, _restart]:
+	for b in [_back, _prev, _next, _undo, _restart]:
 		b.focus_mode = Control.FOCUS_NONE
 		f.add_child(b)
 	var prompts := [
-		["menu", Vector2(25, 14), Prompt.Align.LEFT],           # right of ◀
-		["next_level", Vector2(Kit.FW - 25, 14), Prompt.Align.RIGHT], # left of ▶
+		["menu", Vector2(25, 14), Prompt.Align.LEFT],           # right of ≡
+		["prev_level", Vector2(63, 14), Prompt.Align.LEFT],     # right of <
+		["next_level", Vector2(Kit.FW - 25, 14), Prompt.Align.RIGHT], # left of >
 		["undo", Vector2(222, 131), Prompt.Align.CENTER],       # over ↶
 		["restart", Vector2(242, 131), Prompt.Align.CENTER],    # over ⟳
 	]
