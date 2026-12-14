@@ -8,6 +8,7 @@ extends Control
 ## used or lifted away: an empty slot.
 
 const Kit := preload("res://scripts/ui/pixel_kit.gd")
+const Prompt := preload("res://scripts/ui/prompt.gd")
 
 const SLOT := 20   ## a slot, art pixels
 const PAD := 3
@@ -39,6 +40,9 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	resized.connect(_rebuild_slots)
+	var g := Prompt.new("tool") # X / T, over the tray
+	add_child(g)
+	g.pin(Vector2(PAD + SLOT / 2.0, -6), Prompt.Align.CENTER)
 
 
 func set_state(t_tot: int, t_left: int, p_tot: int, p_left: int, armed_kind: String, can_interact: bool) -> void:

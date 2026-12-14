@@ -22,6 +22,7 @@ signal logged(type: String, data: Dictionary)   ## a playtest event (game.gd han
 const Rules := preload("res://scripts/core/rules.gd")
 const LevelData := preload("res://scripts/game/level_data.gd")
 const SoulView := preload("res://scripts/game/soul_view.gd")
+const Prompt := preload("res://scripts/ui/prompt.gd")
 const Strings := preload("res://scripts/ui/strings.gd")
 const Controls := preload("res://scripts/input/controls.gd")
 const Solver := preload("res://scripts/core/solver.gd")
@@ -47,6 +48,7 @@ const MUTED := Color("#8a8fa3")
 const ICON_UNDO := [[3, 2, 1, 1], [2, 3, 1, 1], [1, 4, 7, 1], [2, 5, 1, 1], [3, 6, 1, 1], [8, 5, 1, 3], [5, 8, 3, 1]]
 const ICON_RESTART := [[3, 1, 4, 1], [2, 2, 1, 1], [7, 2, 1, 1], [1, 3, 1, 4], [8, 1, 1, 3], [6, 3, 3, 1], [2, 7, 1, 1], [7, 7, 1, 1], [3, 8, 4, 1], [8, 6, 1, 1]]
 const ICON_BACK := [[6, 1, 2, 1], [5, 2, 2, 1], [4, 3, 2, 1], [3, 4, 2, 2], [4, 6, 2, 1], [5, 7, 2, 1], [6, 8, 2, 1]]
+const ICON_NEXT := [[2, 1, 2, 1], [3, 2, 2, 1], [4, 3, 2, 1], [5, 4, 2, 2], [4, 6, 2, 1], [3, 7, 2, 1], [2, 8, 2, 1]] ## ICON_BACK mirrored
 
 var data: LevelData
 var save                    ## save_data.gd
@@ -69,7 +71,7 @@ var _guide_cell := -1
 ## Keyboard / gamepad cursor. Shown once a key or pad button is used, hidden again by the mouse or a touch.
 var cursor_active := false
 var cursor := 0
-var pad_last := false       ## the last cursor input came from a gamepad (for the hints line)
+var pad_last := false       ## the last cursor input came from a gamepad
 var _dir := Vector2i.ZERO   ## direction held at the last frame
 var _repeat_at := 0.0       ## when a held direction steps again (seconds of play time)
 var _clock := 0.0
@@ -78,11 +80,10 @@ var _cursor_w := 0          ## board width the cursor index was made for
 var view: SoulView
 var auto_advance := true    ## a clear opens the next board by itself (tests turn it off for the card)
 var _back: Button
-var _picker: OptionButton   ## developer picker (editor runs only)
+var _next: Button          ## ▶ the next board (RB), mirror of ◀
 var _status: Label
 var _undo: Button
 var _restart: Button
-var _keys: Label
 var _overlay: Control
 var _ov_title: Label
 var _ov_chapter: Label
@@ -102,7 +103,6 @@ func _ready() -> void:
 func setup(level_data: LevelData, save_data) -> void:
 	data = level_data
 	save = save_data
-	_picker.visible = OS.has_feature("editor")
 	apply_language()
 
 
@@ -111,14 +111,10 @@ func apply_language() -> void:
 	_back.tooltip_text = Strings.t("back_to_list")
 	_undo.tooltip_text = Strings.t("undo")
 	_restart.tooltip_text = Strings.t("restart")
+	_next.tooltip_text = Strings.t("next")
 	_ov_retry.text = Strings.t("retry")
 	_ov_list.text = Strings.t("back_to_list")
-	_picker.clear()
-	for i in data.levels.size():
-		var d: Dictionary = data.levels[i]
-		_picker.add_item(data.label_of(d), i)
 	if index >= 0:
-		_picker.select(index)
 		_refresh()
 
 
@@ -154,7 +150,6 @@ func load_level(i: int, restarting := false) -> void:
 	var cy := mini(cursor / maxi(1, _cursor_w), board.h - 1) if _cursor_w > 0 else board.h / 2
 	cursor = cy * board.w + cx
 	_cursor_w = board.w
-	_picker.select(i)
 	view.show_sight = save.sight
 	view.set_chapter_mood(String(def.get("chapter", "")))
 	_refresh()
@@ -180,14 +175,21 @@ func leave() -> void:
 
 ## The previous / next painting that is open, in list order (LB/RB, Page Up/Down).
 func step_level(dir: int) -> void:
+	var i := _next_open(dir)
+	if i >= 0:
+		load_level(i)
+
+
+## The nearest board that is open, dir steps on from this one (-1 if none).
+func _next_open(dir := 1) -> int:
 	var i := index
 	for n in data.levels.size():
 		i += dir
 		if i < 0 or i >= data.levels.size():
-			return
+			return -1
 		if not data.is_locked(data.levels[i], save):
-			load_level(i)
-			return
+			return i
+	return -1
 
 
 func undo() -> void:
@@ -490,8 +492,7 @@ func _refresh() -> void:
 	view.set_armed_tool(armed_tool)
 	view.set_cursor(cursor if cursor_active and not won else -1)
 	view.set_guide(_guide())
-	var has_tools := board.tape > 0 or board.palette > 0
-	_keys.text = Strings.t(("keys_pad_tool" if pad_last else "keys_tool") if has_tools else ("keys_pad" if pad_last else "keys"))
+	_next.disabled = _next_open() < 0
 	_status.text = _note
 	if won:
 		return
@@ -683,17 +684,28 @@ func _build() -> void:
 	var stage := PixelStage.new(false)
 	add_child(stage)
 	var f := stage.frame
+	# each button carries its pad button / key beside it (prompt.gd), as Steam games do (2026-12-14)
 	_back = PixelStage.icon_button(Kit.ICON_BACK, func(): back_requested.emit())
-	_back.focus_mode = Control.FOCUS_NONE
 	_back.position = Vector2(6, 6)
-	f.add_child(_back)
+	_next = PixelStage.icon_button(ICON_NEXT, func(): step_level(1))
+	_next.position = Vector2(Kit.FW - 22, 6)
 	_undo = PixelStage.icon_button(ICON_UNDO, undo)
+	_undo.position = Vector2(214, 138)
 	_restart = PixelStage.icon_button(ICON_RESTART, restart)
-	for i in 2:
-		var b: Button = [_undo, _restart][i]
+	_restart.position = Vector2(234, 138)
+	for b in [_back, _next, _undo, _restart]:
 		b.focus_mode = Control.FOCUS_NONE
-		b.position = Vector2(214 + i * 20, 138)
 		f.add_child(b)
+	var prompts := [
+		["menu", Vector2(25, 14), Prompt.Align.LEFT],           # right of ◀
+		["next_level", Vector2(Kit.FW - 25, 14), Prompt.Align.RIGHT], # left of ▶
+		["undo", Vector2(222, 131), Prompt.Align.CENTER],       # over ↶
+		["restart", Vector2(242, 131), Prompt.Align.CENTER],    # over ⟳
+	]
+	for p in prompts:
+		var g := Prompt.new(p[0])
+		f.add_child(g)
+		g.pin(p[1], p[2])
 	_status = PixelStage.label("", true, NOTE)
 	_status.position = Vector2(28, 136)
 	_status.size = Vector2(180, 22)
@@ -701,39 +713,6 @@ func _build() -> void:
 	_status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	f.add_child(_status)
-
-	# the developer picker and the keyboard line stay in screen units (the keys line is a desktop help
-	# line, too long for the frame: Galmuri9 at two screen pixels a font pixel, under the picture)
-	var margin := MarginContainer.new()
-	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 8)
-	add_child(margin)
-	var col := VBoxContainer.new()
-	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	margin.add_child(col)
-	_picker = OptionButton.new()
-	_picker.focus_mode = Control.FOCUS_NONE
-	_picker.size_flags_horizontal = Control.SIZE_SHRINK_END
-	_picker.custom_minimum_size.x = 220
-	_picker.add_theme_font_size_override("font_size", 14)
-	_picker.item_selected.connect(func(i): load_level(_picker.get_item_id(i)))
-	col.add_child(_picker)
-	var middle := Control.new()
-	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	middle.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	col.add_child(middle)
-	_keys = _label(20, Color(MUTED.r, MUTED.g, MUTED.b, 0.7))
-	_keys.add_theme_font_override("font", Kit.FONT_SMALL)
-	_keys.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_keys.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	col.add_child(_keys)
-	# a phone (scaled-up small screen): the keyboard line only takes room from the board
-	var fit_keys := func(): _keys.visible = get_window().content_scale_factor <= 1.0
-	fit_keys.call()
-	get_tree().root.size_changed.connect(fit_keys)
 
 	# the result card: the cleared board stays visible through a dither
 	_overlay = Control.new()
