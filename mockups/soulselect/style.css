@@ -1,0 +1,7 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: #05060a; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+#frame { position: fixed; overflow: hidden; }
+canvas { position: absolute; left: 0; top: 0; image-rendering: pixelated; image-rendering: crisp-edges; cursor: pointer; }
+#help { position: fixed; left: 0; right: 0; bottom: 0; padding: 4px 10px; font: 12px/1.5 system-ui, sans-serif; color: #8a8fa8; background: #05060acc; }
+#help b { color: #e8c77a; }
+#help .nav { float: right; }
+#help .nav a { color: #7cc0ff; margin-left: 10px; text-decoration: none; }

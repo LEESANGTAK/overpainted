@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Select C — the diamonds kept, on their regions</title>
+<!-- 2026-12-16 select-screen mockup C: the list as the game has it now (each chapter a diamond of slabs, side by side,
+     sliding sideways, the D-pad along the diamond's lanes), with the number plates gone. The backdrop is the region of
+     the chapter in focus and dissolves to the next one as the focus crosses over. A freed stone's spirit stays hovering
+     over its slab; when a whole chapter is free its spirits leave their slabs and circle over the diamond.
+     Serve with `node tools/serve.mjs`, open /mockups/soulselect/c.html. -->
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="frame"><canvas id="cv"></canvas></div>
+<div id="help"></div>
+<script type="module">
+import * as K from './common.js';
+const { FW, FH, REGIONS, SPIRIT, px, dith } = K;
+const g = K.stage();
+const pr = K.progress('soulselect-c');
+document.getElementById('help').innerHTML = K.HELP('C 마름모 + 지역 배경', '↑↗ →↘ ↓↙ ←↖ 판의 줄을 따라 (게임과 같이) · 마름모 끝에서 옆 장');
+
+const HZ = 52, HW = 14, HH = 7, GAP = 14, MARGIN = 20;
+const scenes = REGIONS.map((R, r) => K.regionScene(R, FW, HZ, r * 1000, r + 1));
+// chapters as diamonds (3 columns up to 6 boards, else 4), side by side
+let x = MARGIN;
+const chapters = REGIONS.map((R, r) => {
+  const cols = R.n <= 6 ? 3 : 4, rows = Math.ceil(R.n / cols), w = (cols + rows) * HW + 8;
+  const ox = x + 4 + rows * HW, oy = Math.round(98 - (cols + rows) * HH / 2);
+  const cells = Array.from({ length: R.n }, (_, k) => { const u = k % cols, v = (k / cols) | 0; return { u, v, k, i: pr.first[r] + k, x: ox + (u - v) * HW, y: oy + (u + v + 1) * HH, ph: Math.random() * 6 }; });
+  const ch = { r, cols, rows, x0: x, w, cells, cx: x + w / 2, cy: oy + (cols + rows) * HH / 2 + HH }; x += w + GAP; return ch;
+});
+const WORLD = x - GAP + MARGIN;
+
+let focus = pr.firstOpen(), cam = 0, busy = false, bgFrom = -1, bgTo = pr.region(focus), bgK = 1;
+const born = {};
+const cellOf = i => { const r = pr.region(i); return chapters[r].cells[i - pr.first[r]]; };
+const camTarget = () => Math.max(0, Math.min(WORLD - FW, chapters[pr.region(focus)].cx - FW / 2));
+cam = camTarget();
+
+function setFocus(i) {
+  if (i < 0 || i >= pr.total) return;
+  const r = pr.region(i); if (r !== bgTo) { bgFrom = bgTo; bgTo = r; bgK = 0; }
+  focus = i;
+}
+// the lanes, as on the board: up = up-right (row - 1), right = down-right (column + 1), down = down-left (row + 1), left = up-left (column - 1)
+function step(d) {
+  const r = pr.region(focus), ch = chapters[r], c = cellOf(focus);
+  let u = c.u, v = c.v;
+  if (d === 'up') v--; else if (d === 'right') u++; else if (d === 'down') v++; else u--;
+  const k = v * ch.cols + u;
+  if (u >= 0 && v >= 0 && u < ch.cols && k < ch.cells.length) return setFocus(ch.cells[k].i);
+  // off the diamond's right or left side: the nearest slab of the neighbouring chapter
+  const nr = r + (d === 'right' || d === 'up' ? 1 : -1);
+  if ((d === 'right' || d === 'left') && nr >= 0 && nr < chapters.length) {
+    let best = null, bd = 1e9; for (const q of chapters[nr].cells) { const dd = Math.hypot(q.x - c.x, (q.y - c.y) * 2); if (dd < bd) { bd = dd; best = q; } }
+    setFocus(best.i);
+  }
+}
+
+function freeStone(i) {
+  const c = cellOf(i), R = REGIONS[pr.region(i)];
+  if (pr.has(i)) { K.strikeStump(c.x, c.y); return; }
+  busy = true;
+  K.strike(c.x, c.y, R.spirit, () => { pr.set(i, true); born[i] = K.now(); }, 16).then(() => { busy = false; if (pr.regionDone(pr.region(i))) K.sfx('clear', 0.7, 0.6); });
+}
+
+const poll = K.input({
+  dir(d) { if (!busy) step(d); },
+  ok() { if (!busy) freeStone(focus); },
+  prev() { const r = pr.region(focus); setFocus(pr.first[Math.max(0, r - 1)]); },
+  next() { const r = pr.region(focus); setFocus(pr.first[Math.min(chapters.length - 1, r + 1)]); },
+  undo() { pr.set(focus, false); },
+  reset() { pr.reset(); }, fill() { pr.clearAll(); }, empty() { pr.none(); },
+});
+
+const cv = document.getElementById('cv');
+const cellAt = (cx, cy) => { const [bx, by] = K.toBuf(cx, cy), wx = bx + Math.round(cam); let best = -1, bd = 1;
+  for (const ch of chapters) for (const c of ch.cells) { const e = Math.abs(wx - c.x) / HW + Math.abs(by - c.y) / HH; if (e < bd) { bd = e; best = c.i; } } return best; };
+cv.addEventListener('pointermove', e => { const i = cellAt(e.clientX, e.clientY); if (i >= 0 && !busy) setFocus(i); });
+cv.addEventListener('pointerdown', e => { const i = cellAt(e.clientX, e.clientY); if (i >= 0 && !busy) { setFocus(i); freeStone(i); } });
+
+// a freed spirit: hovering over its slab; a whole chapter free: its spirits circle over the diamond
+const ringK = chapters.map(ch => pr.regionDone(ch.r) ? 1 : 0);
+function wispPos(ch, c, t) {
+  const age = born[c.i] ? Math.min(1, (t - born[c.i]) / 1.0) : 1;
+  const hx = c.x + Math.sin(t * 0.9 + c.ph) * 2, hy = c.y - 15 - (1 - age) * 10 + Math.sin(t * 1.4 + c.ph * 2) * 2;
+  const a = ringK[ch.r]; if (a <= 0) return [hx, hy];
+  const n = ch.cells.length, ang = t * 0.5 + c.k / n * Math.PI * 2, rx = ch.cx + Math.cos(ang) * (ch.w * 0.42), ry = ch.cy - 40 + Math.sin(ang) * 8;
+  const e = a * a * (3 - 2 * a); return [hx + (rx - hx) * e, hy + (ry - hy) * e];
+}
+
+let last = K.now();
+function frame() {
+  const t = K.now(), dt = Math.min(0.05, t - last); last = t;
+  poll(dt);
+  cam += (camTarget() - cam) * Math.min(1, dt * 6);
+  // the backdrop: this chapter's region; on crossing over, the next one dissolves in (dither)
+  bgK = Math.min(1, bgK + dt * 2.2);
+  if (bgK >= 1 || bgFrom < 0) g.drawImage(scenes[bgTo], 0, 0);
+  else { g.drawImage(scenes[bgFrom], 0, 0); const sc = scenes[bgTo], d = sc.getContext('2d');
+    if (!sc._data) sc._data = d.getImageData(0, 0, FW, FH).data;
+    const D = sc._data; for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) if (dith(x, y, bgK)) { const i = (y * FW + x) * 4; g.fillStyle = `rgb(${D[i]},${D[i + 1]},${D[i + 2]})`; g.fillRect(x, y, 1, 1); } }
+  K.weather(REGIONS[bgTo], t, 0, FW, HZ, bgTo * 10);
+  const ox = Math.round(cam), [sx, sy] = K.shakeOffset(dt);
+  g.save(); g.translate(-ox + sx, sy);
+  for (const ch of chapters) {
+    if (ch.x0 + ch.w < ox - 10 || ch.x0 > ox + FW + 10) continue;
+    const R = REGIONS[ch.r], done = pr.regionDone(ch.r);
+    ringK[ch.r] = done ? Math.min(1, ringK[ch.r] + dt * 0.6) : 0;
+    // a shadow under the diamond so it sits on the ground of whatever region is behind
+    for (let j = -30; j <= 30; j++) for (let i = -ch.w / 2 - 6; i <= ch.w / 2 + 6; i++) { const e = Math.abs(i) / (ch.w / 2 + 6) + Math.abs(j) / ((ch.cols + ch.rows) * HH / 2 + 8); if (e < 1 && dith(ch.cx + i, ch.cy + j, (1 - e) * 0.9)) px(ch.cx + i, ch.cy + j, '#06070b'); }
+    const order = [...ch.cells].sort((a, b) => (a.u + a.v) - (b.u + b.v) || a.u - b.u);
+    for (const c of order) K.drawSlab(c.x, c.y);
+    for (const c of order) {
+      const hot = c.i === focus;
+      if (pr.has(c.i)) { K.glow(c.x, c.y, R.spirit, 0.35); K.drawStump(c.x, c.y); }
+      else { K.glow(c.x, c.y, R.spirit, 0.14 + 0.05 * Math.sin(t * 1.8 + c.ph)); K.drawCrystal(c.x, c.y, R.spirit, t, c.ph, hot ? 1 : 0); }
+      if (hot) K.ring(c.x, c.y, t);
+    }
+    for (const c of ch.cells) if (pr.has(c.i)) { const [x, y] = wispPos(ch, c, t); K.drawWisp(x, y, R.spirit, t, c.ph); }
+  }
+  K.drawFx(t, dt);
+  g.restore();
+  K.drawScreenFx(dt);
+  requestAnimationFrame(frame);
+}
+frame();
+</script>
+</body>
+</html>

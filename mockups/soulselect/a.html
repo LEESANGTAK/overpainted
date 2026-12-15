@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Select A — region map</title>
+<!-- 2026-12-16 select-screen mockup A: the regions side by side as one long land, a trail through it, a soulstone on a
+     slab at every board. Freeing a stone sends its spirit up into the region's sky as a star; the trail between two
+     freed stones glows with their light; a region with every spirit out gets an aurora. The camera follows the cursor.
+     Serve with `node tools/serve.mjs`, open /mockups/soulselect/a.html. -->
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="frame"><canvas id="cv"></canvas></div>
+<div id="help"></div>
+<script type="module">
+import * as K from './common.js';
+const { FW, FH, REGIONS, SPIRIT, px, dith } = K;
+const g = K.stage();
+const pr = K.progress('soulselect-a');
+document.getElementById('help').innerHTML = K.HELP('A 지역 지도', '←→ 길을 따라 앞뒤 · ↑↓ 가까운 돌');
+
+// ---- the land: each region at least a screen wide, wider when it has many boards
+const HZ = 62;
+const widths = REGIONS.map(r => Math.max(FW, r.n * 28 + 60));
+const world = K.worldStrip(widths, HZ);
+// the trail: one stone per board, left to right, swinging up and down the ground
+const nodes = [];
+REGIONS.forEach((R, r) => { for (let k = 0; k < R.n; k++) {
+  const x = world.starts[r] + 30 + Math.round(k * (widths[r] - 60) / (R.n - 1));
+  const y = Math.round(Math.max(84, Math.min(142, 112 + 24 * Math.sin(k * 1.25 + r * 2))));
+  nodes.push({ x, y, r, ci: R.spirit, ph: Math.random() * 6, star: [x + Math.round(Math.sin(k * 3.1 + r) * 9), 10 + ((k * 23 + r * 7) % 34)] });
+} });
+// the trail is drawn as a curve through the stones (catmull-rom, rasterised as points)
+const trail = [];
+for (let i = 0; i < nodes.length - 1; i++) {
+  const p0 = nodes[Math.max(0, i - 1)], p1 = nodes[i], p2 = nodes[i + 1], p3 = nodes[Math.min(nodes.length - 1, i + 2)];
+  const L = Math.hypot(p2.x - p1.x, p2.y - p1.y), seg = [];
+  for (let s = 0; s <= L; s++) { const t = s / L, t2 = t * t, t3 = t2 * t;
+    const x = 0.5 * (2 * p1.x + (-p0.x + p2.x) * t + (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 + (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3);
+    const y = 0.5 * (2 * p1.y + (-p0.y + p2.y) * t + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 + (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3);
+    seg.push([Math.round(x), Math.round(y)]); }
+  trail.push(seg);
+}
+
+let focus = pr.firstOpen(), cam = 0, busy = false, hover = -1;
+const flights = []; // spirits on their way up to become stars
+const camTarget = () => Math.max(0, Math.min(world.W - FW, nodes[focus].x - FW / 2));
+cam = camTarget();
+
+function freeStone(i) {
+  const n = nodes[i];
+  if (pr.has(i)) { K.strikeStump(n.x, n.y); return; }
+  busy = true;
+  K.strike(n.x, n.y, n.ci, () => pr.set(i, true), 30).then(() => {
+    flights.push({ i, t0: K.now(), from: [n.x, n.y - 34], to: n.star, dur: 1.1 });
+    busy = false;
+    if (pr.regionDone(n.r)) K.sfx('clear', 0.6, 1.2);
+  });
+}
+
+const poll = K.input({
+  dir(d) { if (busy) return;
+    if (d === 'right') focus = Math.min(nodes.length - 1, focus + 1);
+    else if (d === 'left') focus = Math.max(0, focus - 1);
+    else { const j = K.nearestToward([nodes[focus].x, nodes[focus].y], nodes.map(n => Math.abs(n.x - nodes[focus].x) < 60 ? [n.x, n.y] : null), d); if (j >= 0) focus = j; } },
+  ok() { if (!busy) freeStone(focus); },
+  prev() { const r = nodes[focus].r; focus = pr.first[Math.max(0, r - (focus === pr.first[r] ? 1 : 0))]; },
+  next() { const r = nodes[focus].r; if (r < REGIONS.length - 1) focus = pr.first[r + 1]; },
+  undo() { pr.set(focus, false); },
+  reset() { pr.reset(); focus = pr.firstOpen(); }, fill() { pr.clearAll(); }, empty() { pr.none(); focus = 0; },
+});
+
+const cv = document.getElementById('cv');
+const nodeAt = (cx, cy) => { const [bx, by] = K.toBuf(cx, cy), wx = bx + Math.round(cam); let best = -1, bd = 14;
+  nodes.forEach((n, i) => { const d = Math.hypot(wx - n.x, (by - (n.y - 5)) * 1.4); if (d < bd) { bd = d; best = i; } }); return best; };
+cv.addEventListener('pointermove', e => { hover = nodeAt(e.clientX, e.clientY); if (hover >= 0 && !busy) focus = hover; });
+cv.addEventListener('pointerdown', e => { const i = nodeAt(e.clientX, e.clientY); if (i >= 0 && !busy) { focus = i; freeStone(i); } });
+
+let last = K.now();
+function frame() {
+  const t = K.now(), dt = Math.min(0.05, t - last); last = t;
+  poll(dt);
+  cam += (camTarget() - cam) * Math.min(1, dt * 5);
+  const ox = Math.round(cam), [sx, sy] = K.shakeOffset(dt);
+  g.save(); g.translate(-ox + sx, sy);
+  g.drawImage(world.canvas, 0, 0);
+  // sky: a star for every freed spirit; an aurora over a region with all of them out
+  REGIONS.forEach((R, r) => {
+    const x0 = world.starts[r], x1 = x0 + widths[r];
+    if (x1 < ox - 8 || x0 > ox + FW + 8) return;
+    K.weather(R, t, x0, x1, HZ, r * 10);
+    if (pr.regionDone(r)) { const c = SPIRIT[R.spirit];
+      for (let x = Math.max(x0, ox); x < Math.min(x1, ox + FW); x++) { const yc = 22 + Math.sin(x * 0.045 + t * 0.6) * 6 + Math.sin(x * 0.11 - t * 0.9) * 2;
+        for (let y = yc - 7; y < yc + 9; y++) { const k = 1 - Math.abs(y - yc) / 8; if (dith(x, y | 0, k * 0.35 * (0.7 + 0.3 * Math.sin(x * 0.07 + t)))) px(x, y, k > 0.6 ? c[1] : c[0]); } } }
+  });
+  nodes.forEach((n, i) => { if (!pr.has(i) || flights.some(f => f.i === i)) return; const c = SPIRIT[n.ci], tw = Math.sin(t * 2.3 + n.ph * 3);
+    px(n.star[0], n.star[1], tw > 0.6 ? '#ffffff' : c[3]); if (tw > -0.2) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) px(n.star[0] + a, n.star[1] + b, c[2]); });
+  // the trail; between two freed stones it carries their light, flowing on toward the next stone
+  trail.forEach((seg, i) => {
+    if (seg[0][0] > ox + FW + 4 || seg[seg.length - 1][0] < ox - 4) return;
+    const lit = pr.has(i) && pr.has(i + 1), R = REGIONS[nodes[i].r], c = SPIRIT[nodes[i].ci];
+    seg.forEach(([x, y], s) => { for (let d = -1; d <= 1; d++) px(x, y + d, d ? R.speck[1] : R.far);
+      if (lit && dith(x, y, 0.5)) px(x, y, c[1]);
+      if (lit && ((s - t * 18) % 14 + 14) % 14 < 1.5) { px(x, y, c[3]); px(x, y - 1, c[2]); } });
+  });
+  // stones, back to front
+  const order = nodes.map((_, i) => i).filter(i => nodes[i].x > ox - 20 && nodes[i].x < ox + FW + 20).sort((a, b) => nodes[a].y - nodes[b].y);
+  for (const i of order) { const n = nodes[i], hot = i === focus;
+    K.drawSlab(n.x, n.y);
+    if (pr.has(i)) { K.glow(n.x, n.y, n.ci, 0.25); K.drawStump(n.x, n.y); }
+    else { K.glow(n.x, n.y, n.ci, 0.18 + 0.06 * Math.sin(t * 1.8 + n.ph)); K.drawCrystal(n.x, n.y, n.ci, t, n.ph, hot ? 1 : 0); }
+    if (hot) K.ring(n.x, n.y, t);
+  }
+  // spirits flying up to their place in the sky
+  for (let k = flights.length - 1; k >= 0; k--) { const f = flights[k], a = (t - f.t0) / f.dur;
+    if (a >= 1) { flights.splice(k, 1); K.burst(f.to[0], f.to[1], SPIRIT[nodes[f.i].ci].slice(1), 8, 30); continue; }
+    const e = a * a * (3 - 2 * a), x = f.from[0] + (f.to[0] - f.from[0]) * e + Math.sin(a * 9) * 4 * (1 - a), y = f.from[1] + (f.to[1] - f.from[1]) * e;
+    K.drawWisp(x, y, nodes[f.i].ci, t, 0, true); K.trail(x, y, nodes[f.i].ci, 30, dt); }
+  K.drawFx(t, dt);
+  g.restore();
+  K.drawScreenFx(dt);
+  requestAnimationFrame(frame);
+}
+frame();
+</script>
+</body>
+</html>
