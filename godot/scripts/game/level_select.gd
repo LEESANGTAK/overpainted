@@ -1,100 +1,105 @@
 extends Control
-## The list of boards (pixel art, 2026-12-13): each chapter is a small diamond of stone slabs in the night
-## clearing, one slab a board. A board not yet cleared holds its soulstone (the colour of its first stone);
-## a cleared one is an empty slab where the spirit's light lingers; a locked extra is a boulder. Focus is
-## the gold outline of the play screen's cursor; the line at the bottom names the board in focus. No chapter
-## or level names on the map (designer, 2026-12-10), only numbers.
-## The chapters run left to right: drag anywhere (a flick glides on), the wheel, or the D-pad and arrows.
+## The list of boards (2026-12-16, mockups/soulselect/b.html, the designer's pick): the shaman frees good
+## spirits from soulstones. Each chapter is a region, one screen of it, its boards' soulstones scattered
+## over the ground in play order, left to right. The region starts in the dark; every freed spirit stays,
+## drifting by its broken stone and lighting the ground round it, and the dark lifts a little with each
+## one. With every main board of the chapter cleared the spirits rise one by one into the sky and become
+## the region's constellation, which stays there. A locked extra is a boulder.
+##
+## A board cleared since the list was last on screen is freed here, in front of the player: the lightning
+## strikes its stone, the stone breaks and the spirit comes out (then the constellation, if that was the
+## last one). Wordless but for the board's number at the bottom, as before.
+##
+## Moving: the D-pad, arrows and stick go to the stone that lies that way on the screen; off the left or
+## right side to the region next door. LB / RB (Page Up / Down), the wheel and a sideways swipe change the
+## region; the small diamonds along the top are the regions (gold round this one, its colour when done).
+## A, Enter, a click or a tap opens the board.
 
 signal level_chosen(index: int)
 signal back_requested   ## to the title menu (the ◀ button, Esc / Menu)
+signal sound(name: String, pitch: float)
 
 const Strings := preload("res://scripts/ui/strings.gd")
 const LevelData := preload("res://scripts/game/level_data.gd")
-const Rules := preload("res://scripts/core/rules.gd")
 const Kit := preload("res://scripts/ui/pixel_kit.gd")
 const PixelStage := preload("res://scripts/ui/pixel_stage.gd")
 const Controls := preload("res://scripts/input/controls.gd")
+const Art := preload("res://scripts/game/region_art.gd")
+const DARK_SHADER := preload("res://scripts/game/select_dark.gdshader")
 
-const WHEEL_STEP := 18.0   ## art pixels the chapters move per wheel notch
-const DRAG_START := 10.0   ## screen pixels the pointer moves before a press becomes a drag (less is a tap)
-const FRICTION := 4.0      ## how fast a flick slows down (per second, exponential)
-const HW_ART := 14.0       ## a slab's half width and half height (ChapterMap.HW / HH)
-const HH_ART := 7.0
-const FLING_MIN := 6.0     ## art pixels per second below which the glide stops
+const FW := 256
+const FH := 160
+const SWIPE := 28.0      ## art pixels sideways a press must move to change the region (less is a tap)
+const LEAVE0 := 0.7      ## the ending: the first spirit leaves for the sky this long after it starts...
+const LEAVE_EVERY := 0.32  ## ...the next ones this much later each...
+const FLY := 1.4         ## ...and each one takes this long to get there
+const MAX_LIGHTS := 24
+const BOLT_CORE := Color("#f4fbff")
+const BOLT_GLOW := Color("#7cc0ff")
+const BOLT_DEEP := Color("#3a5fbf")
+const GLASS := [Color("#1e2030"), Color("#33374a"), Color("#555b72"), Color("#8a92aa")]
 
 var data: LevelData
 var save
+var rec_on := false  ## a playtest build that is recording (shows the REC mark)
+var pace := 1.0      ## scales the freeing and the ending (tests run them fast)
 
 var _stage: PixelStage
-var _row: HBoxContainer      ## the chapters, left to right
-var _scroll: ScrollContainer
+var _scene: Control      ## the region, its stones (under the dark)
+var _dark: ColorRect     ## the dark (select_dark.gdshader)
+var _top: Control        ## spirits, stars, lightning, the cursor (over the dark)
 var _rec: Label
 var _info: Label
 var _back: Button
-var _buttons := {}   ## level index -> LevelSlab
-var _stick := Vector2i.ZERO   ## the lane the stick holds (it moves the focus here, along the lanes)
+var _buttons := {}       ## level index -> StoneButton (every board; only this region's are shown)
+var _chapter_of := {}    ## level index -> chapter index
+var _spots := []         ## per chapter: [{i, k, main_k, x, y, ph}] in play order
+var _region := 0         ## the chapter on screen
+var _scenes := {}        ## chapter index -> {tex, mask}
+var _seen := {}          ## level id -> true: its spirit is out on screen (else its stone still stands)
+var _stars := {}         ## chapter id -> true: its constellation is in the sky
+var _end_at := {}        ## chapter index -> when its ending began (absent: long ago)
+var _born := {}          ## level index -> when its spirit came out here
+var _queue: Array[int] = []   ## boards cleared elsewhere, waiting to be freed on screen
+var _busy_until := 0.0
+var _events := []        ## {at, fn}
+var _popped := {}
+
+# effects (art pixels)
+var _parts := []
+var _bolts := []
+var _rises := []
+var _flash := 0.0
+var _shake := 0.0
+var _wipe := 0.0
+var _last := 0.0
+
+# input
+var _stick := Vector2i.ZERO
 var _stick_at := 0.0
-var _maps := []      ## per chapter: [columns, its slabs in order] (for the pad's focus moves)
-var rec_on := false  ## a playtest build that is recording (shows the REC mark)
-
 var _press := false
-var _dragging := false
 var _press_at := Vector2.ZERO
-var _pos := Vector2.ZERO      ## the scroll position as floats, art pixels
-var _vel := Vector2.ZERO      ## art pixels per second the chapters are moving
-var _last_move_ms := 0
+var _swiped := false
+
+# art
+var _cry := []
+var _cw := 11
+var _ch := 19
+var _sink := 8
+var _hole: ImageTexture
+var _stump: ImageTexture
+var _glows := {}
 
 
-## One chapter: a plate with its number and progress, over a diamond of slabs (its levels, row by row).
-class ChapterMap extends Control:
-	const HW := 14
-	const HH := 7
-	const PLATE := 14       ## the plate's height
-	const OVER := 12        ## room over the top slab for its stone
-	var columns := 3
-	var number := ""
-	var count := ""
-	var complete := false
-	var _rows := 1
-
-	func setup(n: int) -> void:
-		columns = 3 if n <= 6 else 4 # (as the ceramic wall: two rows mostly, three at most)
-		_rows = ceili(float(n) / columns)
-		# (one height for every chapter, so the plates line up: room for the widest diamond, 4 + 3)
-		custom_minimum_size = Vector2((columns + _rows) * HW + 8, PLATE + OVER + 7 * HH + 10)
-		size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		mouse_filter = Control.MOUSE_FILTER_PASS
-
-	## The middle of the top face of the k-th slab, in this control.
-	func cell_center(k: int) -> Vector2i:
-		var u := k % columns
-		var v := k / columns
-		var ox := 4 + _rows * HW
-		var oy := PLATE + OVER
-		return Vector2i(ox + (u - v) * HW, oy + (u + v + 1) * HH)
-
-	func _draw() -> void:
-		var f: Font = Kit.FONT_SMALL
-		var text := "%s  %s" % [number, count]
-		var w := int(f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, Kit.SIZE_SMALL).x) + 12
-		var r := Rect2(Vector2(roundi((size.x - w) / 2.0), 0), Vector2(w, 13))
-		draw_style_box(Kit.plate(), r)
-		draw_string(f, Vector2(r.position.x + 6, 10), number, HORIZONTAL_ALIGNMENT_LEFT, -1, Kit.SIZE_SMALL, Kit.GOLD)
-		var nw := f.get_string_size(number + "  ", HORIZONTAL_ALIGNMENT_LEFT, -1, Kit.SIZE_SMALL).x
-		draw_string(f, Vector2(r.position.x + 6 + nw, 10), count, HORIZONTAL_ALIGNMENT_LEFT, -1, Kit.SIZE_SMALL, Kit.INK if complete else Kit.DIM)
-
-
-## One board: a slab of the clearing, with its stone, its light, or a boulder.
-class LevelSlab extends Button:
-	const ANCHOR := Vector2(14, 19)   ## the middle of the slab's top face, in the button
+## One board: an invisible button over its stone (focus, mouse, the pad's A); the screen draws the stone.
+class StoneButton extends Button:
+	var level := -1
 	var cleared := false
 	var locked := false
-	var col := 0            ## the spirit of the board's first stone
 	var info := ""          ## the line at the bottom when this board is in focus
 
 	func _init() -> void:
-		custom_minimum_size = Vector2(28, 29)
+		custom_minimum_size = Vector2(24, 26)
 		size = custom_minimum_size
 		focus_mode = Control.FOCUS_ALL
 		flat = true
@@ -106,307 +111,166 @@ class LevelSlab extends Button:
 		add_theme_font_size_override("font_size", 1) # the text is for tests and screen readers only
 		for ck in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_disabled_color", "font_hover_pressed_color"]:
 			add_theme_color_override(ck, Color(0, 0, 0, 0))
-		for sig in [mouse_entered, mouse_exited, focus_entered, focus_exited]:
-			sig.connect(queue_redraw)
 
-	## A press counts on the slab's top face or on the stone standing on it, not on the corners of the rect.
-	func _has_point(p: Vector2) -> bool:
-		if not Rect2(Vector2.ZERO, size).has_point(p):
-			return false
-		var d := p - ANCHOR
-		if d.y < -HH_FACE:
-			return absf(d.x) <= 6.0 and d.y >= -STONE_H and not cleared # the stone standing on it
-		return absf(d.x) / 14.0 + absf(d.y) / 7.0 <= 1.1
 
-	const HH_FACE := 7.0
-	const STONE_H := 13.0
+static func _now() -> float:
+	return Time.get_ticks_usec() / 1_000_000.0
 
-	func _draw() -> void:
-		var hot := (is_hovered() or has_focus()) and not locked
-		var a := Vector2i(ANCHOR)
-		draw_texture(Kit.sprite("slab"), Vector2(a.x - 13, a.y - 7))
-		if cleared:
-			draw_texture(Kit.glow_icon(col), Vector2(a.x - 14, a.y - 7))
-		if locked:
-			var rock := Kit.sprite("rock")
-			draw_texture(rock, Vector2(a.x - (rock.get_width() >> 1), a.y + 3 - rock.get_height()))
-		elif not cleared:
-			draw_texture(Kit.stone_icon([col]), Vector2(a.x, a.y - (1 if hot else 0)) - Vector2(Kit.ICON_ANCHOR))
-		if hot:
-			draw_texture(Kit.diamond_ring(), Vector2(a.x - 14, a.y - 7))
-		if cleared and hot:
-			draw_texture(Kit.icon(Kit.ICON_CHECK, Kit.GOLD), Vector2(a.x - 5, a.y - 18))
+
+static func _dith(x: int, y: int, k: float) -> bool:
+	return Art.dith(x, y, k)
 
 
 func setup(level_data: LevelData, save_data) -> void:
 	data = level_data
 	save = save_data
+	# what is already free when the game starts is simply free: nothing to play
+	for d in data.levels:
+		if save.cleared(d.id):
+			_seen[d.id] = true
+	for ch in data.chapters:
+		if data.chapter_cleared(ch, save):
+			_stars[ch.id] = true
 	_build()
 
 
-## Rebuild the chapters (after a clear or a language change) and put focus on `focus_index`
-## (-1: the first level not yet cleared; -2: no focus, the list is not on screen).
+## Bring the list up to date (after a clear or a language change) and put focus on `focus_index`
+## (-1: the first board not yet cleared; -2: no focus, the list is not on screen).
 func refresh(focus_index := -1) -> void:
-	for child in _row.get_children():
-		_row.remove_child(child) # at once: old chapters must not count in the scroll length
-		child.queue_free()
-	_buttons.clear()
-	var maps := [] # per chapter: [columns, its slabs in order]
 	_rec.visible = save.tester != "" and rec_on
 	_rec.text = "%s · %s" % [Strings.t("rec"), save.tester]
 	_back.tooltip_text = Strings.t("to_menu")
 	_info.text = ""
-	for ch in data.chapters:
-		var mains := data.mains_of(ch)
-		var done := mains.filter(func(d): return save.cleared(d.id)).size()
-		var levels := []
-		for i in data.levels.size():
-			if data.levels[i].chapter == ch.id:
-				levels.append(i)
-		var m := ChapterMap.new()
-		m.setup(levels.size())
-		var slabs := []
-		m.number = str(data.chapter_number(ch))
-		m.count = "%d/%d" % [done, mains.size()]
-		m.complete = done == mains.size()
-		for k in levels.size():
-			var b := _level_button(levels[k], data.levels[levels[k]])
-			var c := m.cell_center(k)
-			b.position = Vector2(c) - LevelSlab.ANCHOR
-			m.add_child(b)
-			slabs.append(b)
-		_row.add_child(m)
-		maps.append([m.columns, slabs])
-	_link_focus(maps)
+	for i in _buttons:
+		_update_button(_buttons[i])
 	if focus_index == -2:
-		return # (not on screen: nothing to focus)
-	var target: Button = _buttons.get(focus_index, _first_open_button())
-	if target:
-		_focus_later.call_deferred(target)
+		return # (not on screen)
+	var target: int = focus_index if _buttons.has(focus_index) else _first_open()
+	_show_region(_chapter_of.get(target, 0), false)
+	_focus_later.call_deferred(_buttons.get(target))
 
 
-## D-pad / stick moves between slabs as the cursor does on the board, along the diamond's lanes:
-## up = up-right, right = down-right, down = down-left, left = up-left (controls.gd). Off the top-right or
-## bottom-right edge of a chapter goes on to the next chapter, off the other two back to the one before,
-## onto its slab nearest in height; a gap in a short last row keeps the focus where it is. (Godot's own
-## guess, by screen distance, jumped across chapters from the middle of a diamond.)
-func _link_focus(maps: Array) -> void:
-	_maps = maps
-	for ci in maps.size():
-		var cols: int = maps[ci][0]
-		var slabs: Array = maps[ci][1]
-		for k in slabs.size():
-			var b: Button = slabs[k]
-			var u := k % cols
-			var v := k / cols
-			var sides := [[SIDE_TOP, 0, -1], [SIDE_RIGHT, 1, 0], [SIDE_BOTTOM, 0, 1], [SIDE_LEFT, -1, 0]]
-			for sd in sides:
-				var nu: int = u + sd[1]
-				var nv: int = v + sd[2]
-				var target: Button = b
-				var rows := ceili(float(slabs.size()) / cols)
-				if nu >= 0 and nu < cols and nv >= 0 and nv < rows:
-					if nv * cols + nu < slabs.size():
-						target = slabs[nv * cols + nu]
-				else:
-					var to: int = ci + (1 if (sd[1] > 0 or sd[2] < 0) else -1)
-					if to >= 0 and to < maps.size():
-						target = _nearest_slab(maps[to], u + v, to > ci)
-				b.set_focus_neighbor(sd[0], b.get_path_to(target))
-			b.focus_next = b.get_path_to(slabs[k + 1] if k + 1 < slabs.size() else (maps[ci + 1][1][0] if ci + 1 < maps.size() else b))
-			b.focus_previous = b.get_path_to(slabs[k - 1] if k > 0 else (maps[ci - 1][1].back() if ci > 0 else b))
-
-
-## In a neighbouring chapter, the slab at about the same height (u + v), on the side facing us.
-func _nearest_slab(map: Array, height: int, from_left: bool) -> Button:
-	var cols: int = map[0]
-	var slabs: Array = map[1]
-	var xs := []
-	for k in slabs.size():
-		xs.append(k % cols - k / cols)
-	var edge: int = xs.min() if from_left else xs.max()
-	var best: Button = slabs[0]
-	var best_score := INF
-	for k in slabs.size():
-		var score := absf((k % cols + k / cols) - height) * HH_ART + absf(xs[k] - edge) * HW_ART * 0.5
-		if score < best_score:
-			best_score = score
-			best = slabs[k]
-	return best
+func _first_open() -> int:
+	for i in data.levels.size():
+		if not save.cleared(data.levels[i].id) and not data.is_locked(data.levels[i], save):
+			return i
+	return 0
 
 
 func _focus_later(b: Button) -> void:
-	if is_instance_valid(b) and b.is_inside_tree():
+	if is_instance_valid(b) and b.is_inside_tree() and b.visible:
 		b.grab_focus()
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if not is_visible_in_tree() or not event.is_pressed() or event.is_echo():
-		return
-	if event.is_action("menu") or event.is_action("ui_cancel"):
-		get_viewport().set_input_as_handled()
-		back_requested.emit()
-	elif event.is_action("prev_level") or event.is_action("next_level"):
-		# LB / RB: the first slab of the chapter before / after
-		get_viewport().set_input_as_handled()
-		var f := get_viewport().gui_get_focus_owner()
-		var at := 0
-		for ci in _maps.size():
-			if _maps[ci][1].has(f):
-				at = ci
-		var to := clampi(at + (1 if event.is_action("next_level") else -1), 0, _maps.size() - 1)
-		if not _maps.is_empty():
-			_maps[to][1][0].grab_focus()
-
-
-## Press and drag anywhere to slide the chapters; a tap still opens a level. Read in _input, before the
-## slabs (buttons) see the events, so a drag that starts on a slab moves the chapters instead of opening it.
-func _input(event: InputEvent) -> void:
-	if not is_visible_in_tree() or _scroll == null:
-		return
-	if event is InputEventJoypadMotion and (event.axis == JOY_AXIS_LEFT_X or event.axis == JOY_AXIS_LEFT_Y):
-		get_viewport().set_input_as_handled() # (read in _process, along the lanes, not as ui_up / ui_right)
-		return
-	var k := _stage.art_scale() # (event positions here are in this screen's units)
-	if k <= 0.0:
-		return
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		if event.pressed:
-			if _scroll.get_global_rect().has_point(event.position):
-				_press = true
-				_dragging = false
-				_press_at = event.position
-				_vel = Vector2.ZERO
-				_pos = Vector2(_scroll.scroll_horizontal, _scroll.scroll_vertical)
-		elif _press:
-			_press = false
-			if _dragging:
-				_dragging = false # (the release still reaches the slab, which forgot its press: no level opens)
-				if Time.get_ticks_msec() - _last_move_ms > 80:
-					_vel = Vector2.ZERO # held still before letting go: no glide
-	elif event is InputEventMouseMotion and _press:
-		if not _dragging and event.position.distance_to(_press_at) >= DRAG_START:
-			_dragging = true
-			_cancel_tile_press()
-		if _dragging:
-			var by: Vector2 = -event.relative / k
-			_slide(by)
-			var now := Time.get_ticks_msec()
-			var dt := maxf(0.004, (now - _last_move_ms) / 1000.0)
-			_vel = _vel.lerp(by / dt, 0.4) if now - _last_move_ms < 100 else by / dt
-			_last_move_ms = now
-			get_viewport().set_input_as_handled()
-
-
-func _process(delta: float) -> void:
-	_stick_step(delta)
-	if _press or _vel.length() < FLING_MIN:
-		return
-	_slide(_vel * delta)
-	_vel *= exp(-FRICTION * delta)
-	if _vel.length() < FLING_MIN:
-		_vel = Vector2.ZERO
-
-
-## The left stick moves the focus one slab along a lane, again while held (as on the board).
-func _stick_step(delta: float) -> void:
-	_stick_at -= delta
-	var d := Vector2i.ZERO
-	for pad in Input.get_connected_joypads():
-		var s := Vector2(Input.get_joy_axis(pad, JOY_AXIS_LEFT_X), Input.get_joy_axis(pad, JOY_AXIS_LEFT_Y))
-		if s.length() > Controls.STICK_DEAD:
-			d = Controls.stick_lane(s, _stick)
-			break
-	if d == Vector2i.ZERO or not is_visible_in_tree():
-		_stick = Vector2i.ZERO
-		return
-	if d == _stick and _stick_at > 0.0:
-		return
-	_stick_at = Controls.REPEAT_DELAY if d != _stick else Controls.REPEAT_EVERY
-	_stick = d
-	var f := get_viewport().gui_get_focus_owner()
-	if not (f is Button and _buttons.values().has(f)):
-		return
-	var side: int = {Vector2i(0, -1): SIDE_TOP, Vector2i(1, 0): SIDE_RIGHT, Vector2i(0, 1): SIDE_BOTTOM, Vector2i(-1, 0): SIDE_LEFT}[d]
-	var to := f.get_node_or_null(f.get_focus_neighbor(side))
-	if to is Control and to != f:
-		to.grab_focus()
-
-
-func _slide(by: Vector2) -> void:
-	var h := _scroll.get_h_scroll_bar()
-	_pos.x = clampf(_pos.x + by.x, 0.0, maxf(0.0, h.max_value - h.page))
-	_scroll.scroll_horizontal = roundi(_pos.x)
-	if by.x != 0.0 and (_pos.x <= 0.0 or _pos.x >= h.max_value - h.page):
-		_vel.x = 0.0 # at an end
-
-
-## The slab under the press must not open when the finger lifts after a drag: a disabled button forgets
-## the press it was holding.
-func _cancel_tile_press() -> void:
-	for b: Button in _buttons.values():
-		if b.is_pressed() or b.is_hovered():
-			var was := b.disabled
-			b.disabled = true
-			b.disabled = was
-			b.queue_redraw()
-
-
-func _on_scroll_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed:
-		var step := 0.0
-		if event.button_index == MOUSE_BUTTON_WHEEL_DOWN or event.button_index == MOUSE_BUTTON_WHEEL_RIGHT:
-			step = WHEEL_STEP
-		elif event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_LEFT:
-			step = -WHEEL_STEP
-		if step != 0.0:
-			_vel = Vector2.ZERO
-			_scroll.scroll_horizontal += int(step * (event.factor if event.factor > 0.0 else 1.0))
-			_scroll.accept_event()
-
-
-func _first_open_button() -> Button:
-	for i in data.levels.size():
-		if not save.cleared(data.levels[i].id) and not data.is_locked(data.levels[i], save):
-			return _buttons.get(i)
-	return _buttons.get(0)
-
-
-func _level_button(i: int, def: Dictionary) -> Button:
-	var b := LevelSlab.new()
-	var locked := data.is_locked(def, save)
+func _update_button(b: StoneButton) -> void:
+	var def: Dictionary = data.levels[b.level]
+	b.locked = data.is_locked(def, save)
+	b.cleared = save.cleared(def.id)
 	var title := data.label_of(def)
-	var cleared: bool = save.cleared(def.id)
-	var meta: String
-	if locked:
+	var meta := ""
+	if b.locked:
 		meta = Strings.t("locked")
 		var parent := data.index_of(String(def.get("parent", "")))
 		if parent >= 0:
 			meta = Strings.t("unlock_hint", {"name": data.label_of(data.levels[parent])})
-	elif cleared:
+	elif b.cleared:
 		meta = Strings.t("cleared")
-	else:
-		meta = ""
 	b.text = "%s\n%s" % [title, meta]
 	b.info = title if meta == "" else "%s · %s" % [title, meta]
 	b.tooltip_text = b.info
-	b.cleared = cleared
-	b.locked = locked
-	var bd := Rules.parse_level(def)
-	b.col = maxi(0, bd.under_color[0] if bd.init_hp[0] < 2 else bd.tile_color[0]) if bd != null and bd.n_tiles > 0 else 0
-	b.disabled = locked
-	b.pressed.connect(func(): level_chosen.emit(i))
-	b.focus_entered.connect(func(): _info.text = b.info)
-	b.mouse_entered.connect(func(): _info.text = b.info)
-	_buttons[i] = b
-	return b
+	b.disabled = b.locked
 
+
+## Show chapter r's region (with the dither wipe when moving from one to the next), and queue the boards
+## cleared there since it was last on screen to be freed in front of the player.
+func _show_region(r: int, wipe := true) -> void:
+	r = clampi(r, 0, data.chapters.size() - 1)
+	if r != _region and wipe:
+		_wipe = 1.0
+		sound.emit("tick", 1.0)
+	_region = r
+	for i in _buttons:
+		_buttons[i].visible = _chapter_of[i] == r
+	_queue.clear()
+	for s in _spots[r]:
+		var id: String = data.levels[s.i].id
+		if save.cleared(id) and not _seen.has(id):
+			_queue.append(s.i)
+
+
+func _go(r: int, from_side := 0) -> void:
+	if r < 0 or r >= data.chapters.size() or r == _region:
+		return
+	_show_region(r)
+	# come in at the near side: the left-most stone going right, the right-most going left
+	var sp: Array = _spots[r]
+	var s: Dictionary = sp[0] if from_side >= 0 else sp[sp.size() - 1]
+	if from_side == 0:
+		for t in sp:
+			if not save.cleared(data.levels[t.i].id) and not _buttons[t.i].locked:
+				s = t
+				break
+	_buttons[s.i].grab_focus()
+
+
+# ---------- building ----------
 
 func _build() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_stage = PixelStage.new()
+	_load_art()
+	_stage = PixelStage.new(false)
 	add_child(_stage)
 	var f := _stage.frame
+	_scene = Control.new()
+	_scene.size = Vector2(FW, FH)
+	_scene.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_scene.draw.connect(_draw_scene)
+	f.add_child(_scene)
+	_dark = ColorRect.new()
+	_dark.size = Vector2(FW, FH)
+	_dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var mat := ShaderMaterial.new()
+	mat.shader = DARK_SHADER
+	mat.set_shader_parameter("horizon", float(Art.HZ))
+	_dark.material = mat
+	f.add_child(_dark)
+	_top = Control.new()
+	_top.size = Vector2(FW, FH)
+	_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_top.draw.connect(_draw_top)
+	f.add_child(_top)
+
+	# the boards: the stones of each chapter scattered over its ground in a loose zig-zag, in play order
+	for ci in data.chapters.size():
+		var ch: Dictionary = data.chapters[ci]
+		var levels := []
+		for i in data.levels.size():
+			if data.levels[i].chapter == ch.id:
+				levels.append(i)
+		var n := levels.size()
+		var sp := []
+		var mk := 0
+		for k in n:
+			var x := roundi(30 + k * (FW - 60) / maxf(1.0, n - 1.0)) if n > 1 else FW / 2
+			var y := roundi(104 + (15 if k % 2 else -15) + 5 * sin(k * 0.9 + ci * 2)) # two loose rows: neighbours never overlap
+			var main: bool = not data.levels[levels[k]].get("extra", false)
+			sp.append({"i": levels[k], "k": k, "main_k": mk if main else -1, "x": x, "y": y, "ph": fmod(levels[k] * 2.399, TAU)})
+			if main:
+				mk += 1
+			_chapter_of[levels[k]] = ci
+			var b := StoneButton.new()
+			b.level = levels[k]
+			b.position = Vector2(x - 12, y - 19)
+			b.visible = false
+			var li: int = levels[k]
+			b.pressed.connect(func(): level_chosen.emit(li))
+			b.focus_entered.connect(func(): _info.text = b.info)
+			b.mouse_entered.connect(func():
+				if not _press and b.visible:
+					b.grab_focus())
+			f.add_child(b)
+			_buttons[levels[k]] = b
+		_spots.append(sp)
 
 	_back = PixelStage.icon_button(Kit.ICON_BACK, func(): back_requested.emit())
 	_back.focus_mode = Control.FOCUS_NONE
@@ -416,27 +280,675 @@ func _build() -> void:
 	_rec.position = Vector2(170, 9)
 	_rec.visible = false
 	f.add_child(_rec)
-
-	_scroll = ScrollContainer.new()
-	_scroll.position = Vector2(0, 24)
-	_scroll.size = Vector2(Kit.FW, 112)
-	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
-	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_scroll.follow_focus = true
-	_scroll.gui_input.connect(_on_scroll_input)
-	f.add_child(_scroll)
-	var wall := MarginContainer.new()
-	wall.add_theme_constant_override("margin_left", 14)
-	wall.add_theme_constant_override("margin_right", 14)
-	wall.custom_minimum_size.y = 112
-	_scroll.add_child(wall)
-	_row = HBoxContainer.new()
-	_row.add_theme_constant_override("separation", 12)
-	_row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	wall.add_child(_row)
-
 	_info = PixelStage.label("", true, Kit.INK)
-	_info.position = Vector2(0, 142)
-	_info.size = Vector2(Kit.FW, 12)
+	_info.position = Vector2(0, 146)
+	_info.size = Vector2(FW, 12)
 	_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	f.add_child(_info)
+	_last = _now()
+
+
+func _load_art() -> void:
+	_cry = Kit.crystal_map()
+	_ch = _cry.size()
+	_cw = _cry[0].size()
+	_sink = roundi(_ch * 0.4)
+	var hr := _cw / 2.0 + 2.5
+	# the hole a stone is driven into (21 x 9, centred), and what is left once its spirit is out:
+	# the crystal's foot in clear glass, broken off unevenly, with the stone's lip in front (21 x 16)
+	var hole := Image.create_empty(21, 9, false, Image.FORMAT_RGBA8)
+	for y in range(-4, 5):
+		for x in range(-10, 11):
+			var e := absf(x) / hr + absf(y) / (hr / 2.4)
+			if e <= 1.0:
+				hole.set_pixel(x + 10, y + 4, Kit.STONE_LO if e > 0.72 else Kit.HOLE)
+	_hole = Kit.texture(hole)
+	var st := Image.create_empty(21, 16, false, Image.FORMAT_RGBA8)
+	var ax := 10
+	var ay := 8 # the slab's face middle in the image
+	st.blit_rect(hole, Rect2i(0, 0, 21, 9), Vector2i(0, ay + 1 - 4))
+	var x0 := ax - (_cw >> 1)
+	var y0 := ay + 1 + _sink - _ch
+	for y in _ch:
+		for x in _cw:
+			var s: int = _cry[y][x]
+			var sy := y0 + y
+			if s == -1 or sy > ay + 2 or sy < ay - 1 - posmod(x * 7 + 3, 3) or sy < 0:
+				continue
+			st.set_pixel(x0 + x, sy, Kit.OUTLINE if s == -2 else GLASS[3 if s < 0 else s])
+	for x in range(-int(floor(hr)) + 1, int(floor(hr))):
+		st.set_pixel(ax + x, ay + 3, Kit.STONE_LO if absf(x) > hr - 3.0 else Kit.STONE_HI)
+	_stump = Kit.texture(st)
+
+
+func _scene_of(r: int) -> Dictionary:
+	if not _scenes.has(r):
+		var R := Art.region(r)
+		var im := Art.scene(R, r + 1)
+		_scenes[r] = {"tex": Kit.texture(im), "mask": Art.sky_mask(R, im)}
+	return _scenes[r]
+
+
+# ---------- time ----------
+
+func _process(delta: float) -> void:
+	if not is_visible_in_tree() or data == null:
+		return
+	var t := _now()
+	var dt := minf(0.05, t - _last)
+	_last = t
+	_stick_step(delta)
+	for e in _events.duplicate():
+		if t >= e.at:
+			_events.erase(e)
+			e.fn.call()
+	# boards cleared while away: freed one after another, once the wipe has cleared
+	if t >= _busy_until and _wipe < 0.3:
+		if not _queue.is_empty():
+			_free(_queue.pop_front())
+		else:
+			_maybe_end()
+	_tick_fx(t, dt)
+	_flash = maxf(0.0, _flash - dt * 4.0)
+	_shake = maxf(0.0, _shake - dt * 2.5)
+	_wipe = maxf(0.0, _wipe - dt * 2.4)
+	_update_dark(t)
+	_scene.queue_redraw()
+	_top.queue_redraw()
+
+
+func _later(delay: float, fn: Callable) -> void:
+	_events.append({"at": _now() + delay * pace, "fn": fn})
+
+
+func _spot_of(i: int) -> Dictionary:
+	for s in _spots[_chapter_of[i]]:
+		if s.i == i:
+			return s
+	return {}
+
+
+## The lightning frees a board's stone: bolt, flash, the stone breaks, the spirit comes out.
+func _free(i: int) -> void:
+	var s := _spot_of(i)
+	var R := Art.region(_region)
+	_busy_until = _now() + (0.75 if _queue.size() < 2 else 0.4) * pace # (many waiting: quicker)
+	sound.emit("s_bolt", 1.0)
+	_add_bolt(Vector2(s.x + randi_range(-35, 35), -4), Vector2(s.x, s.y - 6), 0.34, 4, 7)
+	_flash = 0.35
+	_shake = 0.5
+	_burst(Vector2(s.x, s.y - 4), [BOLT_CORE, BOLT_GLOW, BOLT_DEEP], 18, 80.0)
+	_later(0.09, func():
+		_shatter(s, R.spirit)
+		_seen[data.levels[i].id] = true
+		_born[i] = _now()
+		_rise(Vector2(s.x, s.y - 4), R.spirit, 22.0)
+		sound.emit("s_shatter", 1.0)
+		_later(0.1, func(): sound.emit("s_spirit", 1.0)))
+
+
+## Every main board of the chapter on screen free and shown: the spirits go up to make its constellation.
+func _maybe_end() -> void:
+	var ch: Dictionary = data.chapters[_region]
+	if _stars.has(ch.id) or not data.chapter_cleared(ch, save):
+		return
+	for d in data.mains_of(ch):
+		if not _seen.has(d.id):
+			return
+	_stars[ch.id] = true
+	_end_at[_region] = _now()
+	_busy_until = _now() + (LEAVE0 + 1.0) * pace
+	_later(0.6, func(): sound.emit("s_clear", 1.0))
+
+
+# ---------- what is where ----------
+
+## How far into its ending a chapter is (seconds), or -1 before it.
+func _ending(r: int, t: float) -> float:
+	if not _stars.has(data.chapters[r].id):
+		return -1.0
+	return (t - _end_at[r]) / pace if _end_at.has(r) else 1e9
+
+
+func _leave(k: int) -> float:
+	return LEAVE0 + k * LEAVE_EVERY
+
+
+## A freed spirit drifting by its stone.
+func _drift(s: Dictionary, t: float) -> Vector2:
+	var age := minf(1.0, (t - _born[s.i]) / 1.2) if _born.has(s.i) else 1.0
+	return Vector2(s.x + sin(t * 0.45 + s.ph) * 12.0, s.y - 14.0 - 16.0 * (1.0 - age) + sin(t * 0.8 + s.ph * 2.0) * 4.0)
+
+
+## Where a freed spirit is now, or null once it has become a star.
+func _spirit_pos(s: Dictionary, t: float, a: float, sh: Dictionary):
+	var from := _drift(s, t)
+	if s.main_k < 0 or a < _leave(s.main_k):
+		return from
+	var f := minf(1.0, (a - _leave(s.main_k)) / FLY)
+	if f >= 1.0:
+		return null
+	var e := f * f * (3.0 - 2.0 * f)
+	var to := Vector2(Art.star_at(sh, s.main_k))
+	return Vector2(from.x + (to.x - from.x) * e + sin(f * 7.0 + s.ph) * 6.0 * (1.0 - f), from.y + (to.y - from.y) * e)
+
+
+func _is_free(i: int) -> bool:
+	return _seen.has(data.levels[i].id) and save.cleared(data.levels[i].id)
+
+
+func _update_dark(t: float) -> void:
+	var sp: Array = _spots[_region]
+	var a := _ending(_region, t)
+	var mains := 0
+	var freed := 0
+	var lights := []
+	var sh := Art.shape(_region, data.mains_of(data.chapters[_region]).size())
+	for s in sp:
+		if s.main_k >= 0:
+			mains += 1
+		if _is_free(s.i):
+			if s.main_k >= 0:
+				freed += 1
+			var p = _spirit_pos(s, t, a, sh)
+			if p != null:
+				var grow := minf(1.0, (t - _born[s.i]) / 1.5) if _born.has(s.i) else 1.0
+				var near := maxf(0.0, 1.0 - (s.y - 14.0 - p.y) / 40.0)
+				lights.append(Vector4(p.x, p.y + 10.0, 30.0 + 6.0 * sin(t * 1.3 + s.ph), 0.9 * grow * near))
+		elif not _buttons[s.i].locked:
+			lights.append(Vector4(s.x, s.y - 4, 9.0, 0.6)) # a trapped spirit glows a little through its stone
+	var f := get_viewport().gui_get_focus_owner()
+	if f is StoneButton and f.visible:
+		var fs := _spot_of(f.level)
+		lights.append(Vector4(fs.x, fs.y - 2, 16.0, 0.5))
+	var base := 0.0 if a >= 0.0 else 0.8 * pow(1.0 - float(freed) / maxi(1, mains), 0.8)
+	lights.resize(mini(lights.size(), MAX_LIGHTS))
+	var n := lights.size()
+	while lights.size() < MAX_LIGHTS:
+		lights.append(Vector4.ZERO)
+	var m: ShaderMaterial = _dark.material
+	m.set_shader_parameter("lights", lights)
+	m.set_shader_parameter("n_lights", n)
+	m.set_shader_parameter("base", base)
+	_dark.position = Vector2(_sx(), _sy())
+
+
+var _shake_off := Vector2i.ZERO
+func _sx() -> int:
+	return _shake_off.x
+
+
+func _sy() -> int:
+	return _shake_off.y
+
+
+# ---------- drawing ----------
+
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Kit.LETTERBOX)
+
+
+func _px(ci: CanvasItem, x: float, y: float, col: Color) -> void:
+	ci.draw_rect(Rect2(floorf(x), floorf(y), 1, 1), col)
+
+
+func _draw_scene() -> void:
+	var t := _now()
+	var R := Art.region(_region)
+	var ci := R.spirit as int
+	_scene.draw_set_transform(Vector2(_shake_off))
+	_scene.draw_texture(_scene_of(_region).tex, Vector2.ZERO)
+	Art.weather(_scene, R, t)
+	var sp: Array = _spots[_region].duplicate()
+	sp.sort_custom(func(a, b): return a.y < b.y)
+	var slab := Kit.sprite("slab")
+	var slab_top := roundi(slab.get_height() * 0.42)
+	for s in sp:
+		var b: StoneButton = _buttons[s.i]
+		_scene.draw_texture(slab, Vector2(s.x - (slab.get_width() >> 1), s.y - slab_top))
+		if b.locked:
+			var rock := Kit.sprite("rock")
+			_scene.draw_texture(rock, Vector2(s.x - (rock.get_width() >> 1), s.y + 3 - rock.get_height()))
+		elif _is_free(s.i):
+			_scene.draw_texture(_glow(ci, 0.3), Vector2(s.x - 12, s.y - 5))
+			_scene.draw_texture(_stump, Vector2(s.x - 10, s.y - 8))
+		else:
+			_scene.draw_texture(_glow(ci, 0.16 + 0.05 * sin(t * 1.8 + s.ph)), Vector2(s.x - 12, s.y - 5))
+			_draw_crystal(s.x, s.y, ci, t, s.ph, 1 if b.has_focus() else 0)
+
+
+## A soulstone, its spirit swirling inside; (cx, cy) = the middle of its slab's top face.
+func _draw_crystal(cx: int, cy: int, ci: int, t: float, ph: float, lift: int) -> void:
+	var c: Array = Kit.SPIRIT[ci]
+	_scene.draw_texture(_hole, Vector2(cx - 10, cy + 1 - 4))
+	var x0 := cx - (_cw >> 1)
+	var y0 := cy + 1 + _sink - _ch - lift
+	for y in _ch:
+		if y0 + y > cy + 2:
+			break
+		for x in _cw:
+			var s: int = _cry[y][x]
+			if s == -1:
+				continue
+			var col: Color
+			if s == -2:
+				col = Kit.OUTLINE
+			elif s == -3:
+				col = Color.WHITE
+			else:
+				var n := sin(x * 1.1 + t * 2.2 + ph) * sin(y * 0.7 - t * 1.8 + ph * 1.7) + 0.5 * sin((x + y) * 0.9 + t * 3.0)
+				col = c[clampi(s + (1 if n > 0.55 else (-1 if n < -0.45 else 0)), 0, 3)]
+			_scene.draw_rect(Rect2(x0 + x, y0 + y, 1, 1), col)
+	var hr := _cw / 2.0 + 2.5
+	for x in range(-int(floor(hr)) + 1, int(floor(hr))):
+		_scene.draw_rect(Rect2(cx + x, cy + 3, 1, 1), Kit.STONE_LO if absf(x) > hr - 3.0 else Kit.STONE_HI)
+
+
+## A dithered pool of a spirit's light on the ground (25 x 11), kept by strength.
+func _glow(ci: int, k: float) -> ImageTexture:
+	var step := clampi(roundi(k * 20.0), 0, 20)
+	var key := ci * 100 + step
+	if not _glows.has(key):
+		var c: Array = Kit.SPIRIT[ci]
+		var im := Image.create_empty(25, 11, false, Image.FORMAT_RGBA8)
+		var kk := step / 20.0
+		for j in range(-5, 6):
+			for i in range(-12, 13):
+				var r := Vector2(i / 12.0, j / 5.5).length()
+				if r <= 1.0 and _dith(i + 12, j + 5, kk * (1.0 - r) * 1.6):
+					im.set_pixel(i + 12, j + 5, c[2] if r < 0.35 else c[1])
+		_glows[key] = Kit.texture(im)
+	return _glows[key]
+
+
+func _draw_top() -> void:
+	var t := _now()
+	var R := Art.region(_region)
+	var ci := R.spirit as int
+	var c: Array = Kit.SPIRIT[ci]
+	_top.draw_set_transform(Vector2(_shake_off))
+	var a := _ending(_region, t)
+	var sh := Art.shape(_region, data.mains_of(data.chapters[_region]).size())
+	if a >= 0.0:
+		_draw_constellation(sh, a, t, c)
+	# the freed spirits
+	for s in _spots[_region]:
+		if not _is_free(s.i):
+			continue
+		var p = _spirit_pos(s, t, a, sh)
+		if p == null:
+			var key := "%d:%d:%f" % [_region, s.main_k, _end_at.get(_region, 0.0)]
+			if a < 1e8 and not _popped.has(key):
+				_popped[key] = true
+				_burst(Vector2(Art.star_at(sh, s.main_k)), [c[3], c[2], c[1]], 8, 25.0)
+				sound.emit("s_spirit", 1.3)
+			continue
+		var flying: bool = s.main_k >= 0 and a >= _leave(s.main_k)
+		_draw_wisp(p, c, t, s.ph, flying)
+		if randf() < (30.0 if flying else 6.0) / 60.0:
+			_parts.append({"p": p + Vector2(randf_range(-1, 1), 1), "v": Vector2(randf_range(-2, 2), randf_range(3, 7)), "a": Vector2.ZERO, "t0": t, "life": randf_range(0.5, 0.9), "cols": [c[2], c[1], c[0]], "size": 1})
+	# lightning and particles
+	for p in _parts:
+		var k: float = (t - p.t0) / p.life
+		if p.get("blink", false) and k > 0.75 and int((t - p.t0) * 20.0) % 2:
+			continue
+		var cols: Array = p.cols
+		var sz: int = p.size
+		_top.draw_rect(Rect2(roundi(p.p.x - sz / 2.0), roundi(p.p.y - sz / 2.0), sz, sz), cols[mini(cols.size() - 1, int(k * cols.size()))])
+	for b in _bolts:
+		var age: float = t - b.t0
+		if age > b.life * 0.4 and int(age * 30.0) % 2:
+			continue
+		if b.thick and age < b.life * 0.6:
+			for off in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]:
+				_polyline(b.pts, BOLT_GLOW, off)
+		_polyline(b.pts, BOLT_CORE, Vector2i.ZERO)
+	# the cursor
+	var f := get_viewport().gui_get_focus_owner()
+	if f is StoneButton and f.visible:
+		var fs := _spot_of(f.level)
+		_top.draw_texture(Kit.diamond_ring(), Vector2(fs.x - 14, fs.y - 7))
+	_top.draw_set_transform(Vector2.ZERO)
+	# the regions along the top: gold round this one; its colour once all its spirits are out
+	var n := data.chapters.size()
+	for r in n:
+		var cx := FW / 2 + (r * 2 - (n - 1)) * 6
+		var full: bool = _stars.has(data.chapters[r].id)
+		var cc: Array = Kit.SPIRIT[Art.region(r).spirit]
+		var some := false
+		for d in data.mains_of(data.chapters[r]):
+			if save.cleared(d.id):
+				some = true
+				break
+		for j in range(-3, 4):
+			for i in range(-3, 4):
+				var e := absi(i) + absi(j)
+				if e > 3:
+					continue
+				var col: Color
+				if e == 3:
+					col = Kit.GOLD if r == _region else Color("#3a3c4a")
+				else:
+					col = (cc[3] if e < 1 else cc[2]) if full else (cc[0] if some else Color("#14151c"))
+				_px(_top, cx + i, 6 + j, col)
+	# a gold notch at a side with a region beyond it
+	var on := int(t * 2.0) % 2 == 0
+	for j in range(-3, 4):
+		for i in 4 - absi(j):
+			if _region < n - 1:
+				_px(_top, FW - 6 + i, 86 + j, Kit.GOLD if on else Color("#b8954a"))
+			if _region > 0:
+				_px(_top, 5 - i, 86 + j, Kit.GOLD if on else Color("#b8954a"))
+	if _wipe > 0.0:
+		_top.draw_texture_rect(Kit.shade_tile(clampi(roundi(_wipe * 16.0), 0, 16), Color("#05060a")), Rect2(0, 0, FW, FH), true)
+	if _flash > 0.0:
+		_top.draw_rect(Rect2(0, 0, FW, FH), Color(0.78, 0.86, 1.0, _flash))
+
+
+func _sky(x: int, y: int) -> bool:
+	if x < 0 or y < 0 or x >= FW or y >= FH:
+		return false
+	return _scene_of(_region).mask[y * FW + x] == 1
+
+
+func _spx(x: int, y: int, col: Color) -> void:
+	if _sky(x, y):
+		_top.draw_rect(Rect2(x, y, 1, 1), col)
+
+
+## The constellation: stars as the spirits arrive, then its lines drawn in one after another, dotted.
+func _draw_constellation(sh: Dictionary, a: float, t: float, c: Array) -> void:
+	var n: int = sh.pts.size()
+	var lines0 := _leave(n - 1) + FLY + 0.3
+	for e in sh.edges.size():
+		var k := clampf((a - lines0 - e * 0.22) / 0.3, 0.0, 1.0)
+		if k <= 0.0:
+			continue
+		var p0 := Art.star_at(sh, sh.edges[e][0])
+		var p1 := Art.star_at(sh, sh.edges[e][1])
+		var L := maxi(absi(p1.x - p0.x), absi(p1.y - p0.y))
+		var glint := fmod(t * 0.5 + e * 0.37, 1.0) * L
+		for i in range(2, L - 1):
+			if float(i) / L > k:
+				break
+			var x := roundi(p0.x + (p1.x - p0.x) * float(i) / L)
+			var y := roundi(p0.y + (p1.y - p0.y) * float(i) / L)
+			if i % 3 != 2:
+				_spx(x, y, c[1])
+			if absf(i - glint) < 1.0:
+				_spx(x, y, c[3])
+	for k in n:
+		var since := a - _leave(k) - FLY
+		if since < 0.0:
+			continue
+		var p := Art.star_at(sh, k)
+		var tw := sin(t * 2.1 + k * 1.7)
+		var big := k == 0 or k == n - 1
+		var pop := maxf(0.0, 1.0 - since / 0.4)
+		_spx(p.x, p.y, Color.WHITE if tw > 0.5 or pop > 0.0 else c[3])
+		if tw > -0.3 or big or pop > 0.0:
+			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				_spx(p.x + d.x, p.y + d.y, c[2])
+		if (big and tw > 0.3) or pop > 0.3:
+			for d in [Vector2i(2, 0), Vector2i(-2, 0), Vector2i(0, 2), Vector2i(0, -2)]:
+				_spx(p.x + d.x, p.y + d.y, c[1])
+
+
+## A freed spirit: a bright mote with a dithered halo, flickering (bigger while it flies to the sky).
+func _draw_wisp(p: Vector2, c: Array, t: float, ph: float, big: bool) -> void:
+	var x := roundi(p.x)
+	var y := roundi(p.y)
+	var R := 5.5 if big else 4.0
+	for j in range(-6, 7):
+		for i in range(-6, 7):
+			var r := Vector2(i, j).length()
+			if r > R or r < 1.5:
+				continue
+			if _dith(x + i, y + j, (1.0 - r / R) * 0.8):
+				_top.draw_rect(Rect2(x + i, y + j, 1, 1), c[1])
+	for d in [Vector2i(0, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1)]:
+		_top.draw_rect(Rect2(x + d.x, y + d.y, 1, 1), c[2])
+	if big:
+		for d in [Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1)]:
+			_top.draw_rect(Rect2(x + d.x, y + d.y, 1, 1), c[2])
+	_top.draw_rect(Rect2(x, y, 1, 1), Color.WHITE if sin(t * 9.0 + ph) > 0.7 else c[3])
+
+
+# ---------- effects ----------
+
+func _jagged(a: Vector2, b: Vector2, rough: float, depth: int) -> Array:
+	var pts := [a, b]
+	for d in depth:
+		var nx := [pts[0]]
+		for i in range(1, pts.size()):
+			var p: Vector2 = pts[i - 1]
+			var q: Vector2 = pts[i]
+			var L := maxf(1.0, p.distance_to(q))
+			var o := randf_range(-1.0, 1.0) * L * rough
+			nx.append((p + q) / 2.0 + Vector2(-(q.y - p.y), q.x - p.x) / L * o)
+			nx.append(q)
+		pts = nx
+		rough *= 0.9
+	return pts.map(func(v): return Vector2i(v.round()))
+
+
+func _add_bolt(a: Vector2, b: Vector2, life: float, branches: int, depth: int) -> void:
+	var t := _now()
+	var pts := _jagged(a, b, 0.13, depth)
+	_bolts.append({"pts": pts, "t0": t, "life": life * pace, "thick": true})
+	for k in branches:
+		var p: Vector2 = Vector2(pts[randi_range(3, pts.size() - 4)])
+		var ang := (b - a).angle() + randf_range(-0.9, 0.9)
+		var blen := a.distance_to(b) * randf_range(0.08, 0.23)
+		_bolts.append({"pts": _jagged(p, p + Vector2.from_angle(ang) * blen, 0.25, 3), "t0": t, "life": life * 0.6 * pace, "thick": false})
+
+
+func _polyline(pts: Array, col: Color, off: Vector2i) -> void:
+	for i in range(1, pts.size()):
+		_line(pts[i - 1] + off, pts[i] + off, col)
+
+
+func _line(p0: Vector2i, p1: Vector2i, col: Color) -> void:
+	var dx := absi(p1.x - p0.x)
+	var dy := -absi(p1.y - p0.y)
+	var sx := 1 if p0.x < p1.x else -1
+	var sy := 1 if p0.y < p1.y else -1
+	var e := dx + dy
+	var p := p0
+	for k in 3000:
+		_top.draw_rect(Rect2(p.x, p.y, 1, 1), col)
+		if p == p1:
+			break
+		var e2 := 2 * e
+		if e2 >= dy:
+			e += dy
+			p.x += sx
+		if e2 <= dx:
+			e += dx
+			p.y += sy
+
+
+func _burst(at: Vector2, cols: Array, n: int, sp: float) -> void:
+	for k in n:
+		var v := Vector2.from_angle(randf() * TAU) * sp * randf_range(0.3, 1.3)
+		_parts.append({"p": at, "v": v - Vector2(0, sp * 0.5), "a": Vector2(0, 180), "t0": _now(), "life": randf_range(0.4, 0.8), "cols": cols, "size": 1})
+
+
+## The stone's own pixels, in 2x2 chunks, thrown out and bouncing on the slab.
+func _shatter(s: Dictionary, ci: int) -> void:
+	var c: Array = Kit.SPIRIT[ci]
+	var x0: int = s.x - (_cw >> 1)
+	var y0: int = s.y + 1 + _sink - _ch
+	var t := _now()
+	for y in range(0, _ch, 2):
+		if y0 + y > s.y + 2:
+			break
+		for x in range(0, _cw, 2):
+			var v: int = _cry[y][x]
+			if v == -1:
+				continue
+			var col: Color = Kit.OUTLINE if v == -2 else (Color.WHITE if v == -3 else c[v])
+			var sp := randf_range(30.0, 80.0)
+			_parts.append({"p": Vector2(x0 + x + 1, y0 + y + 1), "v": Vector2((x0 + x - s.x) * 4.0 + randf_range(-20, 20), -sp + (y0 + y - s.y) * 2.0),
+				"a": Vector2(0, 260), "t0": t, "life": randf_range(1.0, 1.5), "cols": [col], "size": 2, "floor": s.y + 2 + randi_range(-2, 3), "blink": true})
+
+
+## A spirit leaving its stone: pixel smoke spiralling up, light to dark.
+func _rise(at: Vector2, ci: int, height: float) -> void:
+	var c: Array = Kit.SPIRIT[ci]
+	_rises.append({"p": at, "c": c, "t0": _now(), "dur": 1.0, "side": 1.0 if randf() < 0.5 else -1.0, "acc": 0.0, "h": height})
+	for k in 6:
+		_parts.append({"p": at + Vector2(randf_range(-3, 3), 0), "v": Vector2(randf_range(-5, 5), randf_range(-55, -25)), "a": Vector2.ZERO, "t0": _now(), "life": randf_range(1.4, 2.4), "cols": [c[3], c[2]], "size": 1, "curl": 30.0})
+
+
+func _tick_fx(t: float, dt: float) -> void:
+	for r in _rises.duplicate():
+		var k: float = (t - r.t0) / r.dur
+		if k >= 1.0:
+			_rises.erase(r)
+			continue
+		r.acc += dt * 40.0
+		var h: Vector2 = r.p + Vector2(cos(k * 9.0 * r.side) * 5.0 * (1.0 - k * 0.4), -k * r.h)
+		while r.acc >= 1.0:
+			r.acc -= 1.0
+			var c: Array = r.c
+			_parts.append({"p": h + Vector2(randf_range(-1.5, 1.5), 0), "v": Vector2(sin(k * 9.0) * 6.0 * r.side, randf_range(-18, -10)), "a": Vector2.ZERO, "t0": t,
+				"life": randf_range(0.8, 1.3), "cols": [c[3], c[2], c[2], c[1], c[0]], "size": 2 if randf() < 0.5 else 3, "curl": 25.0 * r.side})
+	var keep := []
+	for p in _parts:
+		var age: float = t - p.t0
+		if age >= p.life:
+			continue
+		p.v += p.a * dt
+		if p.has("curl"):
+			p.v.x += sin(age * 3.0 + p.t0) * p.curl * dt
+		p.p += p.v * dt
+		if p.has("floor") and p.p.y > p.floor and p.v.y > 0.0:
+			p.p.y = p.floor
+			p.v.y *= -0.3
+			p.v.x *= 0.5
+		keep.append(p)
+	_parts = keep
+	_bolts = _bolts.filter(func(b): return t < b.t0 + b.life)
+	_shake_off = Vector2i(roundi(randf_range(-0.5, 0.5) * _shake * 6.0), roundi(randf_range(-0.5, 0.5) * _shake * 4.0)) if _shake > 0.0 else Vector2i.ZERO
+
+
+# ---------- input ----------
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not is_visible_in_tree() or not event.is_pressed() or event.is_echo():
+		return
+	if event.is_action("menu") or event.is_action("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		back_requested.emit()
+	elif event.is_action("prev_level") or event.is_action("next_level"):
+		get_viewport().set_input_as_handled()
+		_go(_region + (1 if event.is_action("next_level") else -1))
+
+
+## Read before the buttons see the events: the D-pad / arrows (to the stone that way on the screen, not
+## Godot's own guess), the stick (in _process), the wheel and a sideways swipe (the region).
+func _input(event: InputEvent) -> void:
+	if not is_visible_in_tree() or data == null:
+		return
+	if event is InputEventJoypadMotion and (event.axis == JOY_AXIS_LEFT_X or event.axis == JOY_AXIS_LEFT_Y):
+		get_viewport().set_input_as_handled()
+		return
+	for d in ["cursor_up", "cursor_down", "cursor_left", "cursor_right"]:
+		if event.is_action_pressed(d, true):
+			get_viewport().set_input_as_handled()
+			_step(d.substr(7))
+			return
+	var k := _stage.art_scale()
+	if k <= 0.0:
+		return
+	if event is InputEventMouseButton:
+		if event.pressed and (event.button_index == MOUSE_BUTTON_WHEEL_DOWN or event.button_index == MOUSE_BUTTON_WHEEL_RIGHT):
+			_go(_region + 1)
+			get_viewport().set_input_as_handled()
+		elif event.pressed and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_LEFT):
+			_go(_region - 1)
+			get_viewport().set_input_as_handled()
+		elif event.button_index == MOUSE_BUTTON_LEFT:
+			if event.pressed:
+				_press = true
+				_swiped = false
+				_press_at = event.position
+			else:
+				_press = false
+				if _swiped:
+					_swiped = false # (the release still reaches the stone, which forgot its press: nothing opens)
+	elif event is InputEventMouseMotion and _press and not _swiped:
+		var dx: float = (event.position.x - _press_at.x) / k
+		if absf(dx) >= SWIPE:
+			_swiped = true
+			_cancel_presses()
+			_go(_region + (1 if dx < 0.0 else -1), 1 if dx < 0.0 else -1)
+			get_viewport().set_input_as_handled()
+
+
+## To the stone that lies that way on the screen (within 60 degrees, nearest first); none: off the side to
+## the region next door.
+func _step(dir: String) -> void:
+	var f := get_viewport().gui_get_focus_owner()
+	if not (f is StoneButton and f.visible):
+		_go_first()
+		return
+	var from := _spot_of(f.level)
+	var v: Vector2 = {"up": Vector2(0, -1), "down": Vector2(0, 1), "left": Vector2(-1, 0), "right": Vector2(1, 0)}[dir]
+	var best := -1
+	var best_score := INF
+	for s in _spots[_region]:
+		var d := Vector2(s.x - from.x, s.y - from.y)
+		var L := d.length()
+		if L < 1.0:
+			continue
+		var cosv := d.dot(v) / L
+		if cosv < 0.5:
+			continue
+		var score := L / (cosv * cosv)
+		if score < best_score:
+			best_score = score
+			best = s.i
+	if best >= 0:
+		_buttons[best].grab_focus()
+		sound.emit("tick", 1.4)
+	elif dir == "right":
+		_go(_region + 1, 1)
+	elif dir == "left":
+		_go(_region - 1, -1)
+
+
+func _go_first() -> void:
+	for s in _spots[_region]:
+		if _buttons[s.i].visible:
+			_buttons[s.i].grab_focus()
+			return
+
+
+## The left stick: the same steps as the D-pad, by the way it leans (again while held).
+func _stick_step(delta: float) -> void:
+	_stick_at -= delta
+	var d := Vector2i.ZERO
+	for pad in Input.get_connected_joypads():
+		var s := Vector2(Input.get_joy_axis(pad, JOY_AXIS_LEFT_X), Input.get_joy_axis(pad, JOY_AXIS_LEFT_Y))
+		if s.length() > Controls.STICK_DEAD:
+			d = Vector2i(signi(roundi(s.x)), 0) if absf(s.x) > absf(s.y) else Vector2i(0, signi(roundi(s.y)))
+			break
+	if d == Vector2i.ZERO:
+		_stick = Vector2i.ZERO
+		return
+	if d == _stick and _stick_at > 0.0:
+		return
+	_stick_at = Controls.REPEAT_DELAY if d != _stick else Controls.REPEAT_EVERY
+	_stick = d
+	_step({Vector2i(0, -1): "up", Vector2i(0, 1): "down", Vector2i(-1, 0): "left", Vector2i(1, 0): "right"}[d])
+
+
+## The stone under a swipe must not open when the finger lifts: a disabled button forgets its press.
+func _cancel_presses() -> void:
+	for b: StoneButton in _buttons.values():
+		if b.is_pressed() or b.is_hovered():
+			var was := b.disabled
+			b.disabled = true
+			b.disabled = was

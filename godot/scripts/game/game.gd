@@ -83,6 +83,7 @@ func _ready() -> void:
 	menu.play_requested.connect(_play_from_menu)
 	menu.settings_changed.connect(_on_settings_changed)
 	menu.sound.connect(sfx.play)
+	select.sound.connect(sfx.play)
 	play.sound.connect(sfx.play)
 	play.logged.connect(_on_logged)
 	select.rec_on = playlog.enabled

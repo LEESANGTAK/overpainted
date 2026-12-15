@@ -34,12 +34,34 @@ func _run() -> void:
 			game.menu.close_options()
 			continue
 		if item == "list":
+			# two boards cleared since the list was last seen: they are freed on screen, one after the other
 			game.save.record("t-row", 1)
 			game.save.record("p-02", 4)
 			game.show_list()
-			await process_frame
-			await process_frame
+			await create_timer(0.15).timeout
+			root.get_texture().get_image().save_png(out.path_join("list-strike.png"))
+			await create_timer(2.5).timeout
 			root.get_texture().get_image().save_png(out.path_join("list.png"))
+			continue
+		if item.begins_with("end:"): # every main board of chapter n (1-based) cleared: its constellation forms
+			var n := int(item.substr(4)) - 1
+			var ch: Dictionary = game.data.chapters[n]
+			for d in game.data.mains_of(ch):
+				game.save.record(d.id, int(d.get("par", 1)))
+			game.show_list()
+			game.select.refresh(game.data.index_of(game.data.mains_of(ch)[0].id))
+			var waited := 0.0
+			for at in [[1.4, "a"], [6.0, "b"], [12.0, "c"]]:
+				await create_timer(at[0] - waited).timeout
+				waited = at[0]
+				root.get_texture().get_image().save_png(out.path_join("end%d-%s.png" % [n + 1, at[1]]))
+			continue
+		if item.begins_with("region:"): # the list on chapter n (1-based), as it is
+			var n := int(item.substr(7)) - 1
+			game.show_list()
+			game.select.refresh(game.data.index_of(game.data.mains_of(game.data.chapters[n])[0].id))
+			await create_timer(0.8).timeout
+			root.get_texture().get_image().save_png(out.path_join("region%d.png" % (n + 1)))
 			continue
 		if item.begins_with("armed:"): # a level with a tool, the tool armed
 			var aid: String = item.substr(6)

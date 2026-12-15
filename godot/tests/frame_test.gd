@@ -116,63 +116,43 @@ func _run() -> void:
 	var first_button: Button = game.select._buttons[0]
 	_check(first_button.text.contains(Strings.t("cleared")), "the list does not mark it restored: %s" % first_button.text)
 
-	# the wall of sample boards: the wheel over a tile moves it sideways, and the D-pad crosses from one
-	# chapter's board to the next
+	# the list (2026-12-16): one region on screen at a time. The D-pad goes to the stone that lies that way,
+	# off the right side to the next region; LB goes back; a sideways swipe changes the region and opens
+	# nothing; a tap on a stone opens its board
 	var sel: Control = game.select
-	var scroll: ScrollContainer = sel._scroll
+	sel.pace = 0.1
 	await _frames(3)
-	var before := scroll.scroll_horizontal
-	var wheel := InputEventMouseButton.new()
-	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
-	wheel.pressed = true
-	wheel.position = root.get_final_transform() * (first_button.get_global_rect().get_center())
-	wheel.global_position = wheel.position
-	Input.parse_input_event(wheel)
-	Input.flush_buffered_events()
-	await _frames()
-	_check(scroll.scroll_horizontal > before, "the wheel over a tile did not move the wall sideways (%d)" % scroll.scroll_horizontal)
-	scroll.scroll_horizontal = 0
-	var ch0: Dictionary = game.data.chapters[0]
-	var last_of_row := -1
-	for i in game.data.levels.size():
-		if game.data.levels[i].chapter == ch0.id and sel._buttons[i].get_index() == sel._buttons[i].get_parent().columns - 1:
-			last_of_row = i # the last tile of the first row
-	sel._buttons[last_of_row].grab_focus()
+	_check(sel._region == 0, "the list did not open on the first chapter's region (%d)" % sel._region)
+	_check(not sel._buttons[sel._spots[1][0].i].visible, "a board of the next region is on screen")
+	var right_most: Dictionary = sel._spots[0][0]
+	for st in sel._spots[0]:
+		if st.x > right_most.x:
+			right_most = st
+	sel._buttons[right_most.i].grab_focus()
 	await _frames()
 	await _button(JOY_BUTTON_DPAD_RIGHT)
 	var owner: Control = root.gui_get_focus_owner()
 	var landed = sel._buttons.find_key(owner)
-	_check(landed != null and game.data.levels[landed].chapter == game.data.chapters[1].id,
-		"the D-pad did not cross to the next chapter's board (%s)" % str(landed))
-	_check(scroll.scroll_horizontal > 0 or owner.get_global_rect().end.x <= scroll.get_global_rect().end.x, "the wall did not follow the focus")
-	# drag anywhere: a press on a tile that moves slides the wall and opens nothing; a flick glides on;
-	# a tap still opens the level
-	sel.refresh(0)
+	_check(landed != null and game.data.levels[landed].chapter == game.data.chapters[1].id and sel._region == 1,
+		"the D-pad off the right side did not go to the next region's board (%s)" % str(landed))
+	await _button(JOY_BUTTON_LEFT_SHOULDER)
+	_check(sel._region == 0 and sel._buttons.find_key(root.gui_get_focus_owner()) != null, "LB did not go back to the first region")
 	await _frames(3)
-	scroll.scroll_horizontal = 0
-	var tile: Button = sel._buttons[1]
-	var at := tile.get_global_rect().get_center()
+	var at: Vector2 = sel._buttons[1].get_global_rect().get_center()
 	await _mouse_button(at, true)
 	for k in 6:
 		await _mouse_motion(at - Vector2(40.0 * (k + 1), 0), Vector2(-40, 0))
-	var dragged := scroll.scroll_horizontal
-	# (the list is laid out in art pixels: 240 px of finger is 240 / scale of them)
-	_check(dragged * sel._stage.art_scale() >= 200, "dragging the wall did not slide it (%d)" % dragged)
 	await _mouse_button(at - Vector2(240, 0), false)
-	await _frames(10)
-	_check(not play.visible, "the tile under a drag opened its level")
-	_check(scroll.scroll_horizontal > dragged, "a flick did not glide on (%d after %d)" % [scroll.scroll_horizontal, dragged])
-	await create_timer(1.5).timeout
-	var resting := scroll.scroll_horizontal
 	await _frames(5)
-	_check(scroll.scroll_horizontal == resting, "the glide never stopped")
-	scroll.scroll_horizontal = 0
+	_check(not play.visible, "the stone under a swipe opened its board")
+	_check(sel._region == 1, "a swipe did not move to the next region (%d)" % sel._region)
+	sel.refresh(0)
 	await _frames(3)
 	at = sel._buttons[0].get_global_rect().get_center()
 	await _mouse_button(at, true)
 	await _mouse_button(at, false)
 	await _frames()
-	_check(play.visible and play.index == 0, "a tap on a tile did not open its level")
+	_check(play.visible and play.index == 0, "a tap on a stone did not open its board")
 	game.show_list()
 	sel.refresh(0)
 	await _frames()

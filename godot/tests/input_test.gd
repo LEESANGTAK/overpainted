@@ -286,24 +286,25 @@ func _run() -> void:
 			_fail("%s: the pad cursor stayed on under touch" % def.id)
 		tap_levels += 1
 
-	# ---- the list of boards: the D-pad moves along the lanes, RB to the next chapter ----
+	# ---- the list of boards: the D-pad goes to the stone that lies that way, off the side to the next
+	# region; RB to the next region ----
 	game.show_list()
 	await _frames(4)
 	var sel = game.select
 	var by_name := {}
 	for i in sel._buttons:
-		by_name[sel.data.label_of(sel.data.levels[i])] = sel._buttons[i]
-	var steps := [["1-1", JOY_BUTTON_DPAD_RIGHT, "1-2"], ["1-1", JOY_BUTTON_DPAD_DOWN, "1-5"],
-		["1-4", JOY_BUTTON_DPAD_RIGHT, "2-4"], ["2-1", JOY_BUTTON_DPAD_LEFT, "1-1"],
-		["2-3", JOY_BUTTON_DPAD_DOWN, "2-3"], ["1-6", JOY_BUTTON_RIGHT_SHOULDER, "2-1"]]
+		by_name[sel.data.label_of(sel.data.levels[i])] = i
+	var steps := [["1-1", JOY_BUTTON_DPAD_RIGHT, "1-3"], ["1-1", JOY_BUTTON_DPAD_DOWN, "1-2"],
+		["1-10", JOY_BUTTON_DPAD_RIGHT, "2-1"], ["2-1", JOY_BUTTON_DPAD_LEFT, "1-10"],
+		["1-1", JOY_BUTTON_DPAD_UP, "1-1"], ["1-6", JOY_BUTTON_RIGHT_SHOULDER, "2-1"]]
 	for st in steps:
 		if not by_name.has(st[0]):
 			continue
-		by_name[st[0]].grab_focus()
+		sel.refresh(by_name[st[0]]) # (its region on screen, focus on it)
 		await _frames()
 		await _button(st[1])
 		var f = root.gui_get_focus_owner()
-		if f != by_name.get(st[2]):
+		if f != sel._buttons.get(by_name.get(st[2], -1)):
 			_fail("list: from %s, pad button %d went to %s, not %s" % [st[0], st[1], f.info if f and "info" in f else f, st[2]])
 
 	print("gamepad: %d paintings in a row · touch: %d paintings · %d failures" % [pad_levels, tap_levels, _failures])
