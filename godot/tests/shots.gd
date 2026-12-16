@@ -51,7 +51,7 @@ func _run() -> void:
 			game.show_list()
 			game.select.refresh(game.data.index_of(game.data.mains_of(ch)[0].id))
 			var waited := 0.0
-			for at in [[1.4, "a"], [6.0, "b"], [12.0, "c"]]:
+			for at in [[1.4, "a"], [6.0, "b"], [12.0, "c"], [20.0, "d"]]:
 				await create_timer(at[0] - waited).timeout
 				waited = at[0]
 				root.get_texture().get_image().save_png(out.path_join("end%d-%s.png" % [n + 1, at[1]]))

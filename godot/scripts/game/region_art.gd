@@ -5,13 +5,13 @@ extends RefCounted
 ##
 ## The backdrops are drawn in code as stand-ins (sky bands, two silhouettes, the ground; all ordered dither)
 ## until they are painted with pixelbanana. The demo's five chapters have five kinds; later chapters reuse
-## them with another seed for now. The constellations are rough shapes (a stag, a heron, a peak, an eye, a
-## bird), to be redrawn as each region's guardian spirit.
+## them with another seed for now. The constellations are each region's guardian spirit (see SHAPES).
 
 const FW := 256
 const FH := 160
 const HZ := 58           ## the horizon, art pixels from the top
 const SIL := 0.5         ## the silhouettes at half height: the sky is where the ending plays
+const SIL_SNOW := 0.32   ## the snow peaks lower still, under the owl
 const BAYER := [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
 
 const REGIONS := [
@@ -27,17 +27,19 @@ const REGIONS := [
 		"ground": ["#2a1a1c", "#362220", "#422a24", "#4e3428"], "speck": ["#5e4030", "#1e1214"], "stars": true},
 ]
 
-## Constellations: points in a box over the clearing (u, v in 0..1), the k-th main board's spirit becomes
-## the k-th star; edges are the lines drawn between them.
+## Constellations, each region's guardian spirit (designer's picks, 2026-12-16, from mockups/soulselect/shapes.html):
+## forest stag, marsh leaping koi, snow owl, cave bat, canyon eagle. Points are art pixels on the 256x160 screen
+## (each fits y 12..33, the stag 12..35 over the low treeline: below the chapter markers, above the skylines); the k-th main board's spirit becomes the k-th star,
+## and edges are the lines drawn between them. Star counts match the demo chapters' main boards (10, 5, 4, 5, 6).
 const SHAPES := [
-	{"pts": [[0.16, 0.02], [0.3, 0.16], [0.44, 0.0], [0.33, 0.36], [0.44, 0.56], [0.72, 0.5], [0.9, 0.38], [0.82, 0.98], [0.44, 0.98], [0.62, 0.7]],
-		"edges": [[0, 1], [2, 1], [1, 3], [3, 4], [4, 5], [5, 6], [5, 9], [9, 7], [4, 8]]},
-	{"pts": [[0.0, 0.24], [0.22, 0.14], [0.36, 0.5], [0.7, 0.46], [0.64, 1.0]], "edges": [[0, 1], [1, 2], [2, 3], [3, 4]]},
-	{"pts": [[0.0, 0.85], [0.32, 0.05], [0.62, 0.0], [1.0, 0.8]], "edges": [[0, 1], [1, 2], [2, 3], [3, 0]]},
-	{"pts": [[0.0, 0.5], [0.35, 0.05], [0.65, 0.05], [1.0, 0.5], [0.5, 0.95]], "edges": [[0, 1], [1, 2], [2, 3], [3, 4], [4, 0]]},
-	{"pts": [[0.0, 0.1], [0.25, 0.45], [0.5, 0.5], [0.75, 0.45], [1.0, 0.1], [0.5, 1.0]], "edges": [[0, 1], [1, 2], [2, 3], [3, 4], [2, 5]]},
+	{"pts": [[100, 14], [114, 12], [108, 22], [97, 25], [122, 28], [150, 26], [159, 22], [124, 35], [150, 35], [121, 15]],
+		"edges": [[0, 2], [1, 2], [9, 1], [2, 3], [2, 4], [4, 5], [5, 6], [4, 7], [5, 8]]},
+	{"pts": [[98, 33], [114, 16], [136, 21], [150, 12], [152, 28]], "edges": [[0, 1], [1, 2], [2, 3], [3, 4], [4, 2]]},
+	{"pts": [[114, 12], [142, 12], [128, 21], [128, 33]], "edges": [[0, 2], [2, 1], [0, 3], [1, 3]]},
+	{"pts": [[94, 25], [112, 16], [128, 29], [144, 16], [162, 25]], "edges": [[0, 1], [1, 2], [2, 3], [3, 4], [0, 2], [2, 4]]},
+	{"pts": [[94, 12], [116, 20], [128, 14], [140, 20], [162, 12], [128, 33]], "edges": [[0, 1], [1, 2], [2, 3], [3, 4], [1, 5], [3, 5]]},
 ]
-const BOX := Rect2(62, 13, 132, 26)   ## where a constellation sits, art pixels
+const BOX := Rect2(62, 8, 132, 24)    ## where the stand-in arc sits (chapters without a shape yet), art pixels
 
 
 static func dith(x: int, y: int, k: float) -> bool:
@@ -59,7 +61,8 @@ static func shape(chapter_index: int, n: int) -> Dictionary:
 	var edges := []
 	for k in n:
 		var u := float(k) / maxf(1.0, n - 1.0)
-		pts.append([u, 0.5 - 0.45 * sin(u * PI) + (0.12 if k % 2 else -0.12)])
+		var v := 0.5 - 0.45 * sin(u * PI) + (0.12 if k % 2 else -0.12)
+		pts.append([roundi(BOX.position.x + u * BOX.size.x), roundi(BOX.position.y + v * BOX.size.y)])
 		if k > 0:
 			edges.append([k - 1, k])
 	return {"pts": pts, "edges": edges}
@@ -67,7 +70,7 @@ static func shape(chapter_index: int, n: int) -> Dictionary:
 
 static func star_at(sh: Dictionary, k: int) -> Vector2i:
 	var p: Array = sh.pts[k]
-	return Vector2i(roundi(BOX.position.x + p[0] * BOX.size.x), roundi(BOX.position.y + p[1] * BOX.size.y))
+	return Vector2i(p[0], p[1])
 
 
 static func _noise(x: float, s: float) -> float:
@@ -160,7 +163,7 @@ static func scene(R: Dictionary, seed_n: int) -> Image:
 	for layer in 2:
 		for i in FW:
 			var X := x0 + i
-			var h := roundi(_silhouette(R.kind, X, layer, s) * (0.75 if layer else 1.0) * SIL)
+			var h := roundi(_silhouette(R.kind, X, layer, s) * (0.75 if layer else 1.0) * (SIL_SNOW if R.kind == "snow" else SIL))
 			var top := HZ - h + (3 if layer else 0)
 			for y in range(maxi(0, top), HZ + (3 if layer else 1)):
 				im.set_pixel(i, y, mid if layer else far)

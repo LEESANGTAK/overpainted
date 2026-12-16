@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Select B — guardian constellations, candidates</title>
+<!-- 2026-12-16: each region's constellation redrawn as its guardian spirit, two candidates per demo region, shown
+     finished over the region's stand-in backdrop at x2. Star counts = the region's main boards in godot/data/levels.json
+     (forest 10, marsh 5, snow 4, cave 5, canyon 6): the k-th board's spirit is the k-th star.
+     Points are art pixels on the 256x160 screen (the sky is about y 3..34 over the half-height skylines).
+     Serve with `node tools/serve.mjs`, open /mockups/soulselect/shapes.html. -->
+<style>
+  body { margin: 0; background: #050608; color: #b8c0d8; font: 14px/1.4 system-ui, sans-serif; padding: 16px; }
+  h1 { font-size: 16px; font-weight: 600; margin: 0 0 4px; }
+  p { margin: 0 0 14px; color: #7a8298; }
+  .row { display: flex; gap: 16px; margin-bottom: 18px; align-items: flex-start; flex-wrap: wrap; }
+  .row > .name { width: 90px; padding-top: 6px; font-weight: 600; }
+  figure { margin: 0; }
+  canvas { width: min(512px, 100%); image-rendering: pixelated; display: block; }
+  body.crop canvas { width: min(768px, 100%); }
+  figure { flex: 1 1 300px; max-width: 768px; }
+  figcaption { padding-top: 4px; }
+</style>
+</head>
+<body>
+<h1>지역별 수호 정령 별자리 — 후보</h1>
+<p>2026-12-16 결정: 숲 A · 늪 B · 설원 B · 동굴 A · 협곡 A (godot/scripts/game/region_art.gd에 옮김, y 12..33에 맞춤).</p>
+<p>별 하나 = 그 지역 본 보드 하나의 정령. 배경은 아직 임시 그림. <a href="?crop" style="color:#8ab">하늘만 크게</a> · <a href="?" style="color:#8ab">전체 화면</a></p>
+<div id="rows"></div>
+<script type="module">
+import { FW, FH, REGIONS, SPIRIT, regionScene } from './common.js';
+
+// edges join star indices; the order of pts is the order the spirits arrive in (the boards' order)
+const C = {
+  forest: [
+    { name: 'A 사슴 (고개 든 수사슴, 뿔 세 갈래)', pts: [[100, 14], [114, 12], [108, 22], [97, 25], [122, 28], [150, 26], [159, 22], [124, 35], [150, 35], [121, 15]],
+      edges: [[0, 2], [1, 2], [9, 1], [2, 3], [2, 4], [4, 5], [5, 6], [4, 7], [5, 8]] },
+    { name: 'B 곰 (걷는 곰, 윤곽 한 바퀴)', pts: [[94, 21], [104, 14], [108, 8], [120, 10], [140, 12], [158, 17], [156, 32], [138, 24], [116, 32], [106, 24]],
+      edges: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8], [8, 9], [9, 0]] },
+  ],
+  marsh: [
+    { name: 'A 왜가리 (서 있는, S자 목)', pts: [[94, 14], [110, 8], [106, 20], [134, 20], [128, 34]],
+      edges: [[0, 1], [1, 2], [2, 3], [3, 4]] },
+    { name: 'B 잉어 (뛰어오르는, 꼬리 삼각)', pts: [[98, 33], [114, 16], [136, 21], [150, 12], [152, 28]],
+      edges: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 2]] },
+  ],
+  snow: [
+    { name: 'A 고래 꼬리 (물 위로 든 꼬리)', pts: [[106, 6], [128, 15], [150, 6], [128, 32]],
+      edges: [[0, 1], [1, 2], [1, 3]] },
+    { name: 'B 흰 부엉이 (귀깃 둘, 부리, 발)', pts: [[114, 12], [142, 12], [128, 21], [128, 33]],
+      edges: [[0, 2], [2, 1], [0, 3], [1, 3]] },
+  ],
+  cave: [
+    { name: 'A 박쥐 (날개 편)', pts: [[94, 25], [112, 16], [128, 29], [144, 16], [162, 25]],
+      edges: [[0, 1], [1, 2], [2, 3], [3, 4], [0, 2], [2, 4]] },
+    { name: 'B 뱀 (S자로 기는)', pts: [[96, 26], [110, 11], [127, 24], [143, 10], [160, 18]],
+      edges: [[0, 1], [1, 2], [2, 3], [3, 4]] },
+  ],
+  canyon: [
+    { name: 'A 독수리 (날개 편, 꼬리)', pts: [[94, 12], [116, 20], [128, 14], [140, 20], [162, 12], [128, 33]],
+      edges: [[0, 1], [1, 2], [2, 3], [3, 4], [1, 5], [3, 5]] },
+    { name: 'B 도마뱀 (기는, 다리 둘)', pts: [[96, 16], [112, 19], [134, 21], [162, 12], [106, 30], [140, 31]],
+      edges: [[0, 1], [1, 2], [2, 3], [1, 4], [2, 5]] },
+  ],
+};
+const KO = { forest: '숲 (10)', marsh: '늪 (5)', snow: '설원 (4)', cave: '동굴 (5)', canyon: '협곡 (6)' };
+const N = { forest: 10, marsh: 5, snow: 4, cave: 5, canyon: 6 };
+
+const HZ = 58, panels = [], CROP = new URLSearchParams(location.search).has('crop'); // ?crop: only the sky, larger
+if (CROP) document.body.classList.add('crop');
+const rows = document.getElementById('rows');
+REGIONS.forEach((R, r) => {
+  const row = document.createElement('div'); row.className = 'row';
+  row.innerHTML = `<div class="name">${KO[R.kind]}</div>`;
+  const bg = regionScene(R, FW, HZ, r * 1000, r + 1, 0.5);
+  const sky = bg.getContext('2d').getImageData(0, 0, FW, FH).data;
+  const isSky = (x, y) => { const i = (y * FW + x) * 4, h = '#' + [0, 1, 2].map(j => sky[i + j].toString(16).padStart(2, '0')).join(''); return y < HZ && h !== R.far && h !== R.mid && h !== R.farHi; }; // in front of the sky, behind the skylines
+  for (const sh of C[R.kind]) {
+    if (sh.pts.length !== N[R.kind]) console.warn(R.kind, sh.name, 'has', sh.pts.length, 'stars, needs', N[R.kind]);
+    const fig = document.createElement('figure'), cv = document.createElement('canvas');
+    cv.width = CROP ? 96 : FW; cv.height = CROP ? 40 : FH;
+    fig.append(cv); fig.insertAdjacentHTML('beforeend', `<figcaption>${sh.name}</figcaption>`);
+    row.append(fig);
+    panels.push({ g: cv.getContext('2d'), bg, sh, c: SPIRIT[R.spirit], isSky });
+  }
+  rows.append(row);
+});
+
+function draw(p, t) {
+  const { g, bg, sh, c, isSky } = p;
+  g.setTransform(1, 0, 0, 1, CROP ? -80 : 0, 0);
+  g.drawImage(bg, 0, 0);
+  const px = (x, y, col) => { if (x >= 0 && y >= 0 && x < FW && y < FH && isSky(x, y)) { g.fillStyle = col; g.fillRect(x, y, 1, 1); } };
+  sh.edges.forEach(([a, b], e) => { // dotted, as in level_select.gd, with a glint running along
+    const [x0, y0] = sh.pts[a], [x1, y1] = sh.pts[b], L = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)), glint = (t * 0.5 + e * 0.37) % 1 * L;
+    for (let i = 2; i < L - 1; i++) {
+      const x = Math.round(x0 + (x1 - x0) * i / L), y = Math.round(y0 + (y1 - y0) * i / L);
+      if (i % 3 !== 2) px(x, y, c[1]);
+      if (Math.abs(i - glint) < 1) px(x, y, c[3]);
+    }
+  });
+  const n = sh.pts.length;
+  sh.pts.forEach(([x, y], k) => {
+    const tw = Math.sin(t * 2.1 + k * 1.7), big = k === 0 || k === n - 1;
+    px(x, y, tw > 0.5 ? '#ffffff' : c[3]);
+    if (tw > -0.3 || big) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) px(x + dx, y + dy, c[2]);
+    if (big && tw > 0.3) for (const [dx, dy] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) px(x + dx, y + dy, c[1]);
+  });
+}
+const loop = () => { const t = performance.now() / 1000; panels.forEach(p => draw(p, t)); requestAnimationFrame(loop); };
+loop();
+</script>
+</body>
+</html>
