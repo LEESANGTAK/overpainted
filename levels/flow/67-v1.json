@@ -1,0 +1,1379 @@
+{
+  "source": "levels/prototype.json (tools/export-godot.mjs; do not edit by hand)",
+  "demo": [
+    "solvent",
+    "shield",
+    "coat",
+    "under",
+    "mix"
+  ],
+  "chapters": [
+    {
+      "id": "solvent",
+      "name": "Pairs",
+      "ko": {
+        "name": "짝"
+      }
+    },
+    {
+      "id": "shield",
+      "name": "Across",
+      "ko": {
+        "name": "건너편"
+      }
+    },
+    {
+      "id": "coat",
+      "name": "Stacked",
+      "ko": {
+        "name": "포개기"
+      }
+    },
+    {
+      "id": "under",
+      "name": "Underneath",
+      "ko": {
+        "name": "밑장"
+      }
+    },
+    {
+      "id": "mix",
+      "name": "Half and Half",
+      "ko": {
+        "name": "반반"
+      }
+    },
+    {
+      "id": "palette",
+      "name": "The Kiln",
+      "ko": {
+        "name": "가마"
+      }
+    },
+    {
+      "id": "tape",
+      "name": "Stones",
+      "ko": {
+        "name": "돌"
+      }
+    },
+    {
+      "id": "orig",
+      "name": "Keepers",
+      "ko": {
+        "name": "남길 것"
+      }
+    },
+    {
+      "id": "together",
+      "name": "Mosaic",
+      "ko": {
+        "name": "모자이크"
+      }
+    },
+    {
+      "id": "attic2",
+      "name": "The Tiled Wall",
+      "ko": {
+        "name": "타일 벽"
+      }
+    }
+  ],
+  "levels": [
+    {
+      "id": "t-row",
+      "chapter": "solvent",
+      "name": "Side by Side",
+      "rows": [
+        "...",
+        "B.B",
+        "..."
+      ],
+      "par": 1,
+      "guide": true,
+      "ko": {
+        "name": "나란히"
+      }
+    },
+    {
+      "id": "t-col",
+      "chapter": "solvent",
+      "name": "One Above",
+      "rows": [
+        "A..",
+        "...",
+        "A.."
+      ],
+      "par": 1,
+      "guide": true,
+      "ko": {
+        "name": "위아래"
+      }
+    },
+    {
+      "id": "p-02",
+      "chapter": "solvent",
+      "name": "The Cross",
+      "rows": [
+        "..A..",
+        "B...B",
+        ".....",
+        ".....",
+        "..A.."
+      ],
+      "par": 1,
+      "ko": {
+        "name": "십자"
+      }
+    },
+    {
+      "id": "p-alone",
+      "chapter": "solvent",
+      "name": "Left Alone",
+      "rows": [
+        "A.A",
+        ".A.",
+        "A.."
+      ],
+      "par": 2,
+      "ko": {
+        "name": "외톨이"
+      }
+    },
+    {
+      "id": "t-six",
+      "chapter": "solvent",
+      "name": "Six",
+      "rows": [
+        "....",
+        "A..B",
+        "B...",
+        "AAA."
+      ],
+      "par": 3,
+      "ko": {
+        "name": "여섯"
+      }
+    },
+    {
+      "id": "p-03",
+      "chapter": "solvent",
+      "name": "Fragment 3",
+      "rows": [
+        ".A..A",
+        "A.A.B",
+        ".....",
+        "..BAA"
+      ],
+      "par": 4,
+      "ko": {
+        "name": "조각 3"
+      }
+    },
+    {
+      "id": "p-pair",
+      "chapter": "solvent",
+      "name": "Fragment 4",
+      "rows": [
+        "BA...",
+        ".B...",
+        "..BBA",
+        "...AA"
+      ],
+      "par": 4,
+      "ko": {
+        "name": "조각 4"
+      }
+    },
+    {
+      "id": "t-third",
+      "chapter": "solvent",
+      "name": "A Third Colour",
+      "rows": [
+        "..B..",
+        "A....",
+        ".B.B.",
+        "CACB."
+      ],
+      "par": 4,
+      "ko": {
+        "name": "세 번째 색"
+      }
+    },
+    {
+      "id": "p-05",
+      "chapter": "solvent",
+      "name": "Fragment 5",
+      "rows": [
+        "..C.C",
+        "...CC",
+        "..CB.",
+        "CBB.A",
+        ".BA.."
+      ],
+      "par": 6,
+      "ko": {
+        "name": "조각 5"
+      }
+    },
+    {
+      "id": "p-06",
+      "chapter": "solvent",
+      "name": "Fragment 6",
+      "rows": [
+        "AB...",
+        "A..A.",
+        "B...A",
+        "AB.C.",
+        ".C.AA"
+      ],
+      "par": 5,
+      "ko": {
+        "name": "조각 6"
+      }
+    },
+    {
+      "id": "p-order",
+      "chapter": "shield",
+      "name": "Not Yet",
+      "rows": [
+        ".BBC.",
+        "..B..",
+        ".A.A.",
+        ".BC.C",
+        "....."
+      ],
+      "par": 4,
+      "ko": {
+        "name": "아직 아니야"
+      }
+    },
+    {
+      "id": "p-reach",
+      "chapter": "shield",
+      "name": "All the Way",
+      "rows": [
+        "BC...",
+        ".B...",
+        "..A..",
+        "AC...",
+        "..A.."
+      ],
+      "par": 3,
+      "ko": {
+        "name": "끝까지"
+      }
+    },
+    {
+      "id": "p-apart",
+      "chapter": "shield",
+      "name": "Fragment 7",
+      "rows": [
+        "B.C..",
+        "..B.A",
+        ".A.BA",
+        "#...A",
+        "B.C.."
+      ],
+      "par": 5,
+      "ko": {
+        "name": "조각 7"
+      }
+    },
+    {
+      "id": "p-08",
+      "chapter": "shield",
+      "name": "Fragment 8",
+      "rows": [
+        "#.A.AA",
+        "C.....",
+        ".C.#B.",
+        "B.CBB.",
+        "AB..C#",
+        "...B.."
+      ],
+      "par": 7,
+      "ko": {
+        "name": "조각 8"
+      }
+    },
+    {
+      "id": "p-hold",
+      "chapter": "shield",
+      "name": "All at Once",
+      "rows": [
+        ".CAA.",
+        "AA.A.",
+        "C...C",
+        "CCAA."
+      ],
+      "par": 4,
+      "ko": {
+        "name": "한꺼번에"
+      }
+    },
+    {
+      "id": "p-twice",
+      "chapter": "coat",
+      "name": "Twice",
+      "rows": [
+        "aAAA",
+        "....",
+        "...A"
+      ],
+      "par": 3,
+      "ko": {
+        "name": "두 번"
+      }
+    },
+    {
+      "id": "p-count",
+      "chapter": "coat",
+      "name": "Count the Coats",
+      "rows": [
+        "B...",
+        "..bB",
+        "...B",
+        "..B."
+      ],
+      "par": 3,
+      "ko": {
+        "name": "겹을 세라"
+      }
+    },
+    {
+      "id": "p-thin",
+      "chapter": "coat",
+      "name": "One Coat Left",
+      "rows": [
+        "AC...",
+        ".a.A.",
+        "....B",
+        "CB...",
+        "CC..."
+      ],
+      "par": 5,
+      "ko": {
+        "name": "한 겹 남았다"
+      }
+    },
+    {
+      "id": "p-09",
+      "chapter": "coat",
+      "name": "Fragment 9",
+      "rows": [
+        "..B...",
+        "....C.",
+        "...C.a",
+        ".B.C..",
+        ".C...C",
+        "bbBBAA"
+      ],
+      "par": 7,
+      "ko": {
+        "name": "조각 9"
+      }
+    },
+    {
+      "id": "p-10",
+      "chapter": "coat",
+      "name": "Fragment 10",
+      "rows": [
+        ".BC..B",
+        "Ac.C.A",
+        "...CA.",
+        ".ab...",
+        "...C..",
+        "..B.B."
+      ],
+      "par": 8,
+      "extra": true,
+      "parent": "p-09",
+      "ko": {
+        "name": "조각 10"
+      }
+    },
+    {
+      "id": "p-under",
+      "chapter": "under",
+      "name": "Underneath",
+      "rows": [
+        ".AbA.",
+        "....A",
+        "..C.C",
+        "B...."
+      ],
+      "under": [
+        "..A..",
+        ".....",
+        ".....",
+        "....."
+      ],
+      "par": 4,
+      "ko": {
+        "name": "밑칠"
+      }
+    },
+    {
+      "id": "p-onemore",
+      "chapter": "under",
+      "name": "One More Below",
+      "rows": [
+        "AAa.",
+        "...B",
+        "..B.",
+        "...A"
+      ],
+      "under": [
+        "..B.",
+        "....",
+        "....",
+        "...."
+      ],
+      "par": 3,
+      "ko": {
+        "name": "하나 더, 아래에"
+      }
+    },
+    {
+      "id": "p-peel",
+      "chapter": "under",
+      "name": "Peel Together",
+      "rows": [
+        "A.B.A",
+        "..C.c",
+        "..A.B",
+        "..B..",
+        "...Cc"
+      ],
+      "under": [
+        ".....",
+        "....A",
+        ".....",
+        ".....",
+        "....B"
+      ],
+      "par": 6,
+      "ko": {
+        "name": "함께 벗기기"
+      }
+    },
+    {
+      "id": "p-turn",
+      "chapter": "under",
+      "name": "Turncoat",
+      "rows": [
+        "A....",
+        "..BAa",
+        "..bB.",
+        ".C..A"
+      ],
+      "under": [
+        ".....",
+        "....B",
+        "..C..",
+        "....."
+      ],
+      "par": 5,
+      "ko": {
+        "name": "변절자"
+      }
+    },
+    {
+      "id": "p-toosoon",
+      "chapter": "under",
+      "name": "Too Soon to Peel",
+      "rows": [
+        "..C..",
+        "...B.",
+        "A...b",
+        ".cACC"
+      ],
+      "under": [
+        ".....",
+        ".....",
+        "....A",
+        ".A..."
+      ],
+      "par": 5,
+      "ko": {
+        "name": "벗기기엔 이르다"
+      }
+    },
+    {
+      "id": "p-mix1",
+      "chapter": "mix",
+      "name": "Both Sides",
+      "rows": [
+        ".AA.",
+        "..AB",
+        "..A."
+      ],
+      "mix": [
+        "..B.",
+        "....",
+        "...."
+      ],
+      "par": 2,
+      "ko": {
+        "name": "양쪽 다"
+      }
+    },
+    {
+      "id": "p-mix2",
+      "chapter": "mix",
+      "name": "One Too Many",
+      "rows": [
+        "A...",
+        "..B.",
+        "A..A",
+        "..B."
+      ],
+      "mix": [
+        "....",
+        "....",
+        "B...",
+        "...."
+      ],
+      "par": 2,
+      "ko": {
+        "name": "하나 더 많이"
+      }
+    },
+    {
+      "id": "p-mix3",
+      "chapter": "mix",
+      "name": "Pick a Side",
+      "rows": [
+        "B..A",
+        ".AAA",
+        "B..."
+      ],
+      "mix": [
+        "....",
+        ".B..",
+        "...."
+      ],
+      "par": 3,
+      "ko": {
+        "name": "편 고르기"
+      }
+    },
+    {
+      "id": "p-mix4",
+      "chapter": "mix",
+      "name": "Two Mixes",
+      "rows": [
+        ".BB..",
+        "..B.A",
+        "...AA"
+      ],
+      "mix": [
+        ".....",
+        "....B",
+        "....B"
+      ],
+      "par": 3,
+      "ko": {
+        "name": "두 혼색"
+      }
+    },
+    {
+      "id": "p-mix5",
+      "chapter": "mix",
+      "name": "Not Each Other",
+      "rows": [
+        "....",
+        "AAB.",
+        ".ABB",
+        ".BA."
+      ],
+      "mix": [
+        "....",
+        "....",
+        "....",
+        ".AB."
+      ],
+      "par": 3,
+      "ko": {
+        "name": "서로가 아니다"
+      }
+    },
+    {
+      "id": "p-mixbelow",
+      "chapter": "mix",
+      "name": "Beneath the Mix",
+      "rows": [
+        ".B.A.",
+        "B..Ac",
+        "AC.A.",
+        "....."
+      ],
+      "under": [
+        ".....",
+        "....A",
+        ".....",
+        "....."
+      ],
+      "mix": [
+        "...C.",
+        ".....",
+        ".....",
+        "....."
+      ],
+      "par": 4,
+      "ko": {
+        "name": "섞인 색 아래"
+      }
+    },
+    {
+      "id": "p-palette1",
+      "chapter": "palette",
+      "name": "Taken to Mix",
+      "rows": [
+        "B..",
+        "BA.",
+        "A.B"
+      ],
+      "palette": 1,
+      "par": 3,
+      "ko": {
+        "name": "덜어 와 섞기"
+      }
+    },
+    {
+      "id": "p-palette2",
+      "chapter": "palette",
+      "name": "Three Pigments",
+      "rows": [
+        "..BC",
+        "A.CB",
+        "...A"
+      ],
+      "palette": 1,
+      "par": 3,
+      "ko": {
+        "name": "세 가지 물감"
+      }
+    },
+    {
+      "id": "p-palette3",
+      "chapter": "palette",
+      "name": "Strike First",
+      "rows": [
+        "AA..",
+        "A.B.",
+        "..BB"
+      ],
+      "palette": 1,
+      "par": 3,
+      "ko": {
+        "name": "먼저 치고 섞기"
+      }
+    },
+    {
+      "id": "p-scraped",
+      "chapter": "palette",
+      "name": "Scraped Together",
+      "rows": [
+        ".CCa.",
+        "...B.",
+        "A..C.",
+        ".B.A."
+      ],
+      "under": [
+        "...B.",
+        ".....",
+        ".....",
+        "....."
+      ],
+      "palette": 1,
+      "par": 4,
+      "ko": {
+        "name": "긁어모은 색"
+      }
+    },
+    {
+      "id": "p-halfcol",
+      "chapter": "palette",
+      "name": "Half a Colour",
+      "rows": [
+        "B...",
+        "AC.B",
+        "..C.",
+        "AA.C"
+      ],
+      "mix": [
+        "....",
+        "....",
+        "..B.",
+        "...."
+      ],
+      "palette": 1,
+      "par": 4,
+      "ko": {
+        "name": "반쪽의 색"
+      }
+    },
+    {
+      "id": "p-palette4",
+      "chapter": "palette",
+      "name": "From the Top Coat",
+      "rows": [
+        "A..B",
+        "aA.B",
+        "...B"
+      ],
+      "palette": 1,
+      "par": 4,
+      "ko": {
+        "name": "위 겹을 덜어"
+      }
+    },
+    {
+      "id": "p-mask",
+      "chapter": "tape",
+      "name": "Masking",
+      "rows": [
+        "..BB",
+        "B..B",
+        "...."
+      ],
+      "tape": 1,
+      "par": 3,
+      "ko": {
+        "name": "가리기"
+      }
+    },
+    {
+      "id": "p-after",
+      "chapter": "tape",
+      "name": "Not First",
+      "rows": [
+        "AAB.",
+        "AB.A",
+        "...."
+      ],
+      "tape": 1,
+      "par": 4,
+      "ko": {
+        "name": "먼저가 아니다"
+      }
+    },
+    {
+      "id": "p-inplace",
+      "chapter": "tape",
+      "name": "In Its Place",
+      "rows": [
+        "..BB",
+        ".ACB",
+        "..A.",
+        "C.B."
+      ],
+      "tape": 1,
+      "par": 5,
+      "ko": {
+        "name": "그 자리에"
+      }
+    },
+    {
+      "id": "p-behindtape",
+      "chapter": "tape",
+      "name": "Behind the Tape",
+      "rows": [
+        ".CB.A",
+        ".aBC.",
+        "..C..",
+        ".....",
+        ".B.C."
+      ],
+      "under": [
+        ".....",
+        ".B...",
+        ".....",
+        ".....",
+        "....."
+      ],
+      "mix": [
+        ".....",
+        ".....",
+        "..A..",
+        ".....",
+        "....."
+      ],
+      "tape": 1,
+      "par": 6,
+      "ko": {
+        "name": "테이프 뒤"
+      }
+    },
+    {
+      "id": "p-mixmask",
+      "chapter": "tape",
+      "name": "Mix, Then Mask",
+      "rows": [
+        "AA.C",
+        "C...",
+        ".BBB",
+        "...."
+      ],
+      "tape": 1,
+      "palette": 1,
+      "par": 5,
+      "ko": {
+        "name": "섞고, 가리고"
+      }
+    },
+    {
+      "id": "p-waitcoat",
+      "chapter": "tape",
+      "name": "Wait for the Coat",
+      "rows": [
+        "...CB",
+        "..A.A",
+        ".B..C",
+        "..aCC"
+      ],
+      "tape": 1,
+      "par": 6,
+      "ko": {
+        "name": "두 겹을 기다려"
+      }
+    },
+    {
+      "id": "p-orig1",
+      "chapter": "orig",
+      "name": "Not Yours to Lift",
+      "rows": [
+        "A.A",
+        "..A",
+        "AAA"
+      ],
+      "orig": [
+        "...",
+        "..o",
+        "..."
+      ],
+      "par": 2,
+      "ko": {
+        "name": "손대지 말 것"
+      }
+    },
+    {
+      "id": "p-orig2",
+      "chapter": "orig",
+      "name": "Out of Its Sight",
+      "rows": [
+        "BBB.",
+        "A...",
+        "BA.A",
+        "B.AB"
+      ],
+      "orig": [
+        "o...",
+        "....",
+        "....",
+        "...o"
+      ],
+      "par": 3,
+      "ko": {
+        "name": "원본의 눈 밖에서"
+      }
+    },
+    {
+      "id": "p-orig3",
+      "chapter": "orig",
+      "name": "Seven and One",
+      "rows": [
+        "A.A.",
+        "..AA",
+        "..AA",
+        "A.A."
+      ],
+      "orig": [
+        "....",
+        "...o",
+        "....",
+        "...."
+      ],
+      "par": 3,
+      "ko": {
+        "name": "일곱과 하나"
+      }
+    },
+    {
+      "id": "p-orig4",
+      "chapter": "orig",
+      "name": "The Red You Can't Borrow",
+      "rows": [
+        "...B",
+        "A.BA",
+        ".B.B",
+        "..B."
+      ],
+      "orig": [
+        "....",
+        "o...",
+        "....",
+        "...."
+      ],
+      "palette": 1,
+      "par": 3,
+      "ko": {
+        "name": "빌릴 수 없는 빨강"
+      }
+    },
+    {
+      "id": "p-twoover",
+      "chapter": "orig",
+      "name": "Two Coats Over",
+      "rows": [
+        ".a..B",
+        "AAA..",
+        "BA..B",
+        "....A"
+      ],
+      "orig": [
+        ".....",
+        ".....",
+        "o....",
+        "....."
+      ],
+      "par": 4,
+      "ko": {
+        "name": "두 겹 위"
+      }
+    },
+    {
+      "id": "p-orig5",
+      "chapter": "orig",
+      "name": "Close Its Eyes",
+      "rows": [
+        ".BA.",
+        "..BA",
+        "B.BB",
+        "..A."
+      ],
+      "orig": [
+        ".o..",
+        "....",
+        "....",
+        "...."
+      ],
+      "tape": 1,
+      "par": 4,
+      "ko": {
+        "name": "원본의 눈을 가리고"
+      }
+    },
+    {
+      "id": "p-chain",
+      "chapter": "together",
+      "name": "Chain",
+      "rows": [
+        "B.C..",
+        ".B...",
+        "AC..A",
+        "B..A.",
+        "C.C.."
+      ],
+      "par": 4,
+      "ko": {
+        "name": "사슬"
+      }
+    },
+    {
+      "id": "p-hiding",
+      "chapter": "together",
+      "name": "One Is Hiding",
+      "rows": [
+        ".A.B",
+        "a..A",
+        ".A..",
+        ".Bc."
+      ],
+      "under": [
+        "....",
+        "C...",
+        "....",
+        "..A."
+      ],
+      "tape": 1,
+      "par": 5,
+      "ko": {
+        "name": "하나는 숨어 있다"
+      }
+    },
+    {
+      "id": "p-sameside",
+      "chapter": "together",
+      "name": "Same Side",
+      "rows": [
+        "..BA",
+        "...A",
+        "BA..",
+        "..Bb"
+      ],
+      "mix": [
+        "....",
+        "...B",
+        "....",
+        "..A."
+      ],
+      "par": 4,
+      "ko": {
+        "name": "같은 편"
+      }
+    },
+    {
+      "id": "p-guard",
+      "chapter": "together",
+      "name": "The Mix Stands Guard",
+      "rows": [
+        "A.B.",
+        ".BBB",
+        "A...",
+        "AB.."
+      ],
+      "mix": [
+        "....",
+        "..A.",
+        "....",
+        ".A.."
+      ],
+      "orig": [
+        "....",
+        "...o",
+        "....",
+        "...."
+      ],
+      "par": 3,
+      "ko": {
+        "name": "혼색이 지키는 것"
+      }
+    },
+    {
+      "id": "p-third",
+      "chapter": "together",
+      "name": "The Third Beneath",
+      "rows": [
+        "...B.",
+        ".A...",
+        ".cA.C",
+        ".CA..",
+        "A..bC"
+      ],
+      "under": [
+        ".....",
+        ".....",
+        ".B...",
+        ".....",
+        "...A."
+      ],
+      "par": 5,
+      "ko": {
+        "name": "세 번째는 아래에"
+      }
+    },
+    {
+      "id": "p-beside",
+      "chapter": "together",
+      "name": "Beside the Original",
+      "rows": [
+        "...Ba",
+        "....A",
+        "A.B.B",
+        "..BB."
+      ],
+      "orig": [
+        ".....",
+        "....o",
+        ".....",
+        "....."
+      ],
+      "palette": 1,
+      "par": 4,
+      "ko": {
+        "name": "원본 곁에서"
+      }
+    },
+    {
+      "id": "p-redshare",
+      "chapter": "together",
+      "name": "Save One for Red",
+      "rows": [
+        "BA..",
+        "B...",
+        "BB.A",
+        "ABB."
+      ],
+      "mix": [
+        ".B..",
+        "....",
+        "...B",
+        "...."
+      ],
+      "tape": 1,
+      "par": 5,
+      "ko": {
+        "name": "빨강 몫"
+      }
+    },
+    {
+      "id": "p-allways",
+      "chapter": "together",
+      "name": "Every Way at Once",
+      "rows": [
+        "A..A.",
+        ".C...",
+        "B.CBB",
+        "..c..",
+        "..CA."
+      ],
+      "under": [
+        ".....",
+        ".....",
+        ".....",
+        "..B..",
+        "....."
+      ],
+      "mix": [
+        "...B.",
+        ".....",
+        ".....",
+        ".....",
+        "....."
+      ],
+      "tape": 1,
+      "par": 6,
+      "ko": {
+        "name": "모든 수법"
+      }
+    },
+    {
+      "id": "p-11",
+      "chapter": "together",
+      "name": "Large Canvas I",
+      "rows": [
+        ".AB#.A.",
+        "..CC.A.",
+        "Cb.aB.D",
+        "#......",
+        ".DDABD.",
+        "C.B...."
+      ],
+      "par": 10,
+      "extra": true,
+      "parent": "p-redshare",
+      "ko": {
+        "name": "큰 화폭 I"
+      }
+    },
+    {
+      "id": "p-12",
+      "chapter": "together",
+      "name": "Large Canvas II",
+      "rows": [
+        "..Cd#A.",
+        "A.....A",
+        "BC.....",
+        "....C#A",
+        "DCADD.B",
+        "cDA...."
+      ],
+      "par": 10,
+      "extra": true,
+      "parent": "p-11",
+      "ko": {
+        "name": "큰 화폭 II"
+      }
+    },
+    {
+      "id": "p-dustsheet",
+      "chapter": "attic2",
+      "name": "Dust Sheet",
+      "rows": [
+        "..AB",
+        "BA.B",
+        "a.A.",
+        ".BB."
+      ],
+      "under": [
+        "....",
+        "....",
+        "B...",
+        "...."
+      ],
+      "orig": [
+        "....",
+        "....",
+        "....",
+        ".o.."
+      ],
+      "par": 4,
+      "ko": {
+        "name": "먼지 덮개"
+      }
+    },
+    {
+      "id": "p-coathook",
+      "chapter": "attic2",
+      "name": "The Coat on the Hook",
+      "rows": [
+        "..B.",
+        "AAB.",
+        "A.BB",
+        "b.B."
+      ],
+      "orig": [
+        "....",
+        "o...",
+        "....",
+        "...."
+      ],
+      "par": 4,
+      "ko": {
+        "name": "걸려 있는 외투"
+      }
+    },
+    {
+      "id": "p-foldedcorner",
+      "chapter": "attic2",
+      "name": "The Folded Corner",
+      "rows": [
+        ".....",
+        ".B.C.",
+        ".aCA.",
+        ".B.C.",
+        "C.A.A"
+      ],
+      "orig": [
+        ".....",
+        ".....",
+        ".....",
+        ".....",
+        "..o.."
+      ],
+      "tape": 1,
+      "par": 6,
+      "ko": {
+        "name": "접힌 모서리"
+      }
+    },
+    {
+      "id": "p-floorboard",
+      "chapter": "attic2",
+      "name": "Under the Floorboard",
+      "rows": [
+        ".a...",
+        "ABBAA",
+        "B...A",
+        "..A.."
+      ],
+      "under": [
+        ".B...",
+        ".....",
+        ".....",
+        "....."
+      ],
+      "orig": [
+        ".....",
+        "....o",
+        ".....",
+        "....."
+      ],
+      "par": 4,
+      "ko": {
+        "name": "마룻장 밑"
+      }
+    },
+    {
+      "id": "p-twodown",
+      "chapter": "attic2",
+      "name": "Two Colours Down",
+      "rows": [
+        ".bBB",
+        "BA.A",
+        ".BA.",
+        ".A.."
+      ],
+      "under": [
+        ".A..",
+        "....",
+        "....",
+        "...."
+      ],
+      "mix": [
+        "....",
+        "....",
+        "....",
+        ".B.."
+      ],
+      "par": 4,
+      "ko": {
+        "name": "아래의 두 색"
+      }
+    },
+    {
+      "id": "p-athand",
+      "chapter": "attic2",
+      "name": "What Was at Hand",
+      "rows": [
+        ".B...",
+        ".A.BB",
+        ".C.A.",
+        "CA..."
+      ],
+      "mix": [
+        ".....",
+        ".....",
+        "...C.",
+        "....."
+      ],
+      "palette": 1,
+      "par": 4,
+      "ko": {
+        "name": "손에 닿는 대로"
+      }
+    },
+    {
+      "id": "p-lasttube",
+      "chapter": "attic2",
+      "name": "The Last Tube",
+      "rows": [
+        "CBB.",
+        ".CB.",
+        ".A..",
+        "Ab.A"
+      ],
+      "under": [
+        "....",
+        "....",
+        "....",
+        ".C.."
+      ],
+      "palette": 1,
+      "par": 5,
+      "ko": {
+        "name": "마지막 튜브"
+      }
+    },
+    {
+      "id": "p-maskedtwice",
+      "chapter": "attic2",
+      "name": "Masked Twice",
+      "rows": [
+        "ABB.",
+        "BBA.",
+        "A.A.",
+        "..A."
+      ],
+      "tape": 1,
+      "palette": 1,
+      "par": 6,
+      "ko": {
+        "name": "두 번 가린 곳"
+      }
+    }
+  ]
+}

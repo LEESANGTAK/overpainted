@@ -1,0 +1,101 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>빛이 만나는 자리 · 67판의 흐름</title>
+<style>
+*{box-sizing:border-box}body{background:#0b1422;color:#ebf1ec;margin:4vw auto;padding:0 4vw;max-width:1380px;font:16px/1.7 system-ui,sans-serif}h1{font-size:clamp(24px,4vw,42px);margin:0}small,b,a{color:#f2ce85}p{color:#bccad9;margin:8px 0 18px}section{background:#132236;border:1px solid #293e55;padding:18px;border-radius:12px;margin:20px 0}button,select{color:inherit;background:#20354b;border:1px solid #405875;padding:8px;border-radius:5px;font:inherit;cursor:pointer}button:hover,button.on{color:#142333;background:#f2ce85}.scroll{overflow:auto}#plot{display:flex;min-width:930px;gap:2px;margin:18px 0 6px}#plot button{flex:1;position:relative;height:180px;padding:0;border:none;border-radius:2px}i{display:block;position:absolute;bottom:0;width:100%;background:#78d8be;border-radius:2px}#plot button:nth-child(2n) i{background:#8bb9ee}#plot button:hover i,#plot button.on i{background:#ffb657}#chapters{display:flex;min-width:930px;gap:2px;color:#bdccdc;font-size:13px;text-align:center}#chapters span{background:#20354b}table{border-collapse:collapse;text-align:right;width:100%;white-space:nowrap;font-variant-numeric:tabular-nums}td,th{padding:6px 12px;border-bottom:1px solid #2b4158}th{color:#afd1e8}td:first-child,td:nth-child(2){text-align:left}td:nth-child(2){color:#9fb6c9}tr:hover,tr.on{background:#213953}td button{font-size:14px;padding:2px 8px}#card{min-height:64px;color:#eaf3fc}label{display:inline-block;margin:4px}em{color:#7ee4cc;font-style:normal}
+</style>
+<small>WHERE LIGHTS MEET　 /　7e6ce61　 /　2026.12.19</small>
+<h1>64개 메인 퍼즐의 흐름</h1>
+<p>메인 64판 중 <b>49판</b>은 첫 선택지가 둘 이상이지만 풀이가 남는 첫 수는 하나다. <b>46판</b>은 최단 풀이 순서가 하나뿐이다. 같은 결과를 내는 칸은 한 수로 센다.</p>
+<section><label>세로축 <select id="metric"><option value="6">계속 둘 수 있는 오답 첫 수</option><option value="4">첫 수 전체</option><option value="3">안전한 첫 수</option><option value="2">최소 행동 수</option><option value="7">무작위 선택 부담 (비트)</option></select></label> <small id="range"></small>
+<div class="scroll"><div id="plot"></div><div id="chapters"><span style="flex:10">1 짝</span><span style="flex:5">2 건너편</span><span style="flex:4">3 포개기</span><span style="flex:5">4 밑장</span><span style="flex:6">5 반반</span><span style="flex:6">6 가마</span><span style="flex:6">7 돌</span><span style="flex:6">8 남길 것</span><span style="flex:8">9 모자이크</span><span style="flex:8">10 타일 벽</span></div></div>
+<p>왼쪽부터 진행 순서다. 막대를 선택하면 판별 수치가 표시된다. Extra 3판은 아래 표에만 포함했다.</p><div id="card"></div></section>
+<h2>첫 수를 고른 뒤</h2><p><em>안전</em>은 끝까지 풀 수 있는 첫 수다. <em>즉시 실패</em>는 보호 대상이 깨지거나 유효 타격과 팔레트 사용이 모두 사라지는 오답이다. <em>계속 가능</em>은 이미 풀 수 없지만 유효 타격이나 팔레트 사용이 남은 오답이다. 세 수의 합은 전체 첫 수와 같다. 도구는 첫 수 중 돌·팔레트 사용 수다.</p>
+<p>비트는 매번 서로 다른 유효 행동을 균등하게 고를 때 완주 확률에 −log₂를 취한 값이다. 1비트가 늘면 이 모형의 확률은 절반이 된다. 실제 난이도나 사람의 성공률로 해석하지 않는다. 특히 돌을 아무 빈칸에 놓는 경우도 센다.</p>
+<label>표 필터 <select id="filter"><option>전체</option><option>안전한 첫 수 1개 · 선택지 2개 이상</option><option>계속 가능한 오답 5개 이상</option><option>도구 사용 가능</option><option>Extra</option></select></label> <small id="count"></small>
+<div class="scroll"><table><thead><tr><th>판</th><th>ID</th><th>최소수</th><th>전체</th><th>안전</th><th>즉시실패</th><th>계속가능</th><th>도구</th><th>최단풀이수</th><th>비트</th></tr></thead><tbody id="body"><tr data-n="1-1"><td><button>1-1</button></td><td>t-row</td><td>1</td><td>1</td><td>1</td><td>0</td><td>0</td><td>0</td><td>1</td><td>0</td></tr>
+<tr data-n="1-2"><td><button>1-2</button></td><td>t-col</td><td>1</td><td>1</td><td>1</td><td>0</td><td>0</td><td>0</td><td>1</td><td>0</td></tr>
+<tr data-n="1-3"><td><button>1-3</button></td><td>p-02</td><td>1</td><td>3</td><td>3</td><td>0</td><td>0</td><td>0</td><td>1</td><td>0</td></tr>
+<tr data-n="1-4"><td><button>1-4</button></td><td>p-alone</td><td>2</td><td>5</td><td>3</td><td>2</td><td>0</td><td>0</td><td>3</td><td>0.74</td></tr>
+<tr data-n="1-5"><td><button>1-5</button></td><td>t-six</td><td>3</td><td>3</td><td>2</td><td>0</td><td>1</td><td>0</td><td>3</td><td>1.17</td></tr>
+<tr data-n="1-6"><td><button>1-6</button></td><td>p-03</td><td>4</td><td>5</td><td>2</td><td>0</td><td>3</td><td>0</td><td>8</td><td>1.97</td></tr>
+<tr data-n="1-7"><td><button>1-7</button></td><td>p-pair</td><td>4</td><td>5</td><td>3</td><td>0</td><td>2</td><td>0</td><td>5</td><td>3.03</td></tr>
+<tr data-n="1-8"><td><button>1-8</button></td><td>t-third</td><td>4</td><td>3</td><td>1</td><td>0</td><td>2</td><td>0</td><td>1</td><td>1.58</td></tr>
+<tr data-n="1-9"><td><button>1-9</button></td><td>p-05</td><td>6</td><td>7</td><td>3</td><td>0</td><td>4</td><td>0</td><td>71</td><td>4.7</td></tr>
+<tr data-n="1-10"><td><button>1-10</button></td><td>p-06</td><td>5</td><td>5</td><td>2</td><td>0</td><td>3</td><td>0</td><td>31</td><td>4.73</td></tr>
+<tr data-n="2-1"><td><button>2-1</button></td><td>p-order</td><td>4</td><td>4</td><td>1</td><td>0</td><td>3</td><td>0</td><td>2</td><td>4.75</td></tr>
+<tr data-n="2-2"><td><button>2-2</button></td><td>p-reach</td><td>3</td><td>4</td><td>1</td><td>0</td><td>3</td><td>0</td><td>1</td><td>5.58</td></tr>
+<tr data-n="2-3"><td><button>2-3</button></td><td>p-apart</td><td>5</td><td>3</td><td>1</td><td>0</td><td>2</td><td>0</td><td>1</td><td>6.34</td></tr>
+<tr data-n="2-4"><td><button>2-4</button></td><td>p-08</td><td>7</td><td>8</td><td>3</td><td>0</td><td>5</td><td>0</td><td>114</td><td>6.98</td></tr>
+<tr data-n="2-5"><td><button>2-5</button></td><td>p-hold</td><td>4</td><td>4</td><td>1</td><td>0</td><td>3</td><td>0</td><td>2</td><td>3.9</td></tr>
+<tr data-n="3-1"><td><button>3-1</button></td><td>p-twice</td><td>3</td><td>4</td><td>1</td><td>2</td><td>1</td><td>0</td><td>1</td><td>2</td></tr>
+<tr data-n="3-2"><td><button>3-2</button></td><td>p-count</td><td>3</td><td>6</td><td>1</td><td>0</td><td>5</td><td>0</td><td>1</td><td>4.17</td></tr>
+<tr data-n="3-3"><td><button>3-3</button></td><td>p-thin</td><td>5</td><td>3</td><td>3</td><td>0</td><td>0</td><td>0</td><td>9</td><td>1.63</td></tr>
+<tr data-n="3-4"><td><button>3-4</button></td><td>p-09</td><td>7</td><td>12</td><td>4</td><td>0</td><td>8</td><td>0</td><td>35</td><td>7.88</td></tr>
+<tr data-n="E1"><td><button>E1</button></td><td>p-10</td><td>8</td><td>10</td><td>6</td><td>0</td><td>4</td><td>0</td><td>5085</td><td>7.91</td></tr>
+<tr data-n="4-1"><td><button>4-1</button></td><td>p-under</td><td>4</td><td>3</td><td>1</td><td>0</td><td>2</td><td>0</td><td>1</td><td>4.75</td></tr>
+<tr data-n="4-2"><td><button>4-2</button></td><td>p-onemore</td><td>3</td><td>3</td><td>1</td><td>0</td><td>2</td><td>0</td><td>1</td><td>4.17</td></tr>
+<tr data-n="4-3"><td><button>4-3</button></td><td>p-peel</td><td>6</td><td>3</td><td>1</td><td>0</td><td>2</td><td>0</td><td>3</td><td>4.02</td></tr>
+<tr data-n="4-4"><td><button>4-4</button></td><td>p-turn</td><td>5</td><td>3</td><td>1</td><td>0</td><td>2</td><td>0</td><td>1</td><td>2.58</td></tr>
+<tr data-n="4-5"><td><button>4-5</button></td><td>p-toosoon</td><td>5</td><td>3</td><td>1</td><td>0</td><td>2</td><td>0</td><td>1</td><td>4.75</td></tr>
+<tr data-n="5-1"><td><button>5-1</button></td><td>p-mix1</td><td>2</td><td>3</td><td>1</td><td>0</td><td>2</td><td>0</td><td>1</td><td>2.58</td></tr>
+<tr data-n="5-2"><td><button>5-2</button></td><td>p-mix2</td><td>2</td><td>5</td><td>1</td><td>2</td><td>2</td><td>0</td><td>1</td><td>3.91</td></tr>
+<tr data-n="5-3"><td><button>5-3</button></td><td>p-mix3</td><td>3</td><td>4</td><td>1</td><td>1</td><td>2</td><td>0</td><td>1</td><td>4</td></tr>
+<tr data-n="5-4"><td><button>5-4</button></td><td>p-mix4</td><td>3</td><td>3</td><td>1</td><td>0</td><td>2</td><td>0</td><td>1</td><td>2.58</td></tr>
+<tr data-n="5-5"><td><button>5-5</button></td><td>p-mix5</td><td>3</td><td>4</td><td>1</td><td>0</td><td>3</td><td>0</td><td>1</td><td>5.17</td></tr>
+<tr data-n="5-6"><td><button>5-6</button></td><td>p-mixbelow</td><td>4</td><td>2</td><td>1</td><td>0</td><td>1</td><td>0</td><td>1</td><td>6.58</td></tr>
+<tr data-n="6-1"><td><button>6-1</button></td><td>p-palette1</td><td>3</td><td>5</td><td>1</td><td>0</td><td>4</td><td>3</td><td>1</td><td>4.32</td></tr>
+<tr data-n="6-2"><td><button>6-2</button></td><td>p-palette2</td><td>3</td><td>4</td><td>1</td><td>1</td><td>2</td><td>3</td><td>1</td><td>4.58</td></tr>
+<tr data-n="6-3"><td><button>6-3</button></td><td>p-palette3</td><td>3</td><td>7</td><td>1</td><td>0</td><td>6</td><td>5</td><td>1</td><td>7.13</td></tr>
+<tr data-n="6-4"><td><button>6-4</button></td><td>p-scraped</td><td>4</td><td>9</td><td>2</td><td>0</td><td>7</td><td>6</td><td>2</td><td>6.64</td></tr>
+<tr data-n="6-5"><td><button>6-5</button></td><td>p-halfcol</td><td>4</td><td>11</td><td>2</td><td>0</td><td>9</td><td>4</td><td>4</td><td>6.63</td></tr>
+<tr data-n="6-6"><td><button>6-6</button></td><td>p-palette4</td><td>4</td><td>6</td><td>1</td><td>0</td><td>5</td><td>5</td><td>1</td><td>6.58</td></tr>
+<tr data-n="7-1"><td><button>7-1</button></td><td>p-mask</td><td>3</td><td>11</td><td>1</td><td>3</td><td>7</td><td>8</td><td>1</td><td>4.46</td></tr>
+<tr data-n="7-2"><td><button>7-2</button></td><td>p-after</td><td>4</td><td>7</td><td>1</td><td>1</td><td>5</td><td>6</td><td>1</td><td>7.27</td></tr>
+<tr data-n="7-3"><td><button>7-3</button></td><td>p-inplace</td><td>5</td><td>10</td><td>1</td><td>0</td><td>9</td><td>8</td><td>2</td><td>8.73</td></tr>
+<tr data-n="7-4"><td><button>7-4</button></td><td>p-behindtape</td><td>6</td><td>21</td><td>1</td><td>0</td><td>20</td><td>16</td><td>1</td><td>6.39</td></tr>
+<tr data-n="7-5"><td><button>7-5</button></td><td>p-mixmask</td><td>5</td><td>13</td><td>1</td><td>0</td><td>12</td><td>12</td><td>3</td><td>10.29</td></tr>
+<tr data-n="7-6"><td><button>7-6</button></td><td>p-waitcoat</td><td>6</td><td>14</td><td>1</td><td>0</td><td>13</td><td>11</td><td>1</td><td>11.71</td></tr>
+<tr data-n="8-1"><td><button>8-1</button></td><td>p-orig1</td><td>2</td><td>3</td><td>1</td><td>2</td><td>0</td><td>0</td><td>1</td><td>2.58</td></tr>
+<tr data-n="8-2"><td><button>8-2</button></td><td>p-orig2</td><td>3</td><td>5</td><td>1</td><td>0</td><td>4</td><td>0</td><td>1</td><td>5.91</td></tr>
+<tr data-n="8-3"><td><button>8-3</button></td><td>p-orig3</td><td>3</td><td>6</td><td>1</td><td>1</td><td>4</td><td>0</td><td>1</td><td>5.58</td></tr>
+<tr data-n="8-4"><td><button>8-4</button></td><td>p-orig4</td><td>3</td><td>10</td><td>1</td><td>4</td><td>5</td><td>4</td><td>1</td><td>8.13</td></tr>
+<tr data-n="8-5"><td><button>8-5</button></td><td>p-twoover</td><td>4</td><td>6</td><td>2</td><td>0</td><td>4</td><td>0</td><td>2</td><td>6.58</td></tr>
+<tr data-n="8-6"><td><button>8-6</button></td><td>p-orig5</td><td>4</td><td>13</td><td>1</td><td>3</td><td>9</td><td>8</td><td>1</td><td>8.29</td></tr>
+<tr data-n="9-1"><td><button>9-1</button></td><td>p-chain</td><td>4</td><td>5</td><td>1</td><td>0</td><td>4</td><td>0</td><td>1</td><td>8.23</td></tr>
+<tr data-n="9-2"><td><button>9-2</button></td><td>p-hiding</td><td>5</td><td>14</td><td>1</td><td>0</td><td>13</td><td>9</td><td>1</td><td>5.81</td></tr>
+<tr data-n="9-3"><td><button>9-3</button></td><td>p-sameside</td><td>4</td><td>8</td><td>1</td><td>0</td><td>7</td><td>0</td><td>1</td><td>6.58</td></tr>
+<tr data-n="9-4"><td><button>9-4</button></td><td>p-guard</td><td>3</td><td>7</td><td>1</td><td>2</td><td>4</td><td>0</td><td>1</td><td>7.61</td></tr>
+<tr data-n="9-5"><td><button>9-5</button></td><td>p-third</td><td>5</td><td>5</td><td>1</td><td>0</td><td>4</td><td>0</td><td>1</td><td>8.23</td></tr>
+<tr data-n="9-6"><td><button>9-6</button></td><td>p-beside</td><td>4</td><td>10</td><td>1</td><td>3</td><td>6</td><td>5</td><td>1</td><td>10.32</td></tr>
+<tr data-n="9-7"><td><button>9-7</button></td><td>p-redshare</td><td>5</td><td>14</td><td>1</td><td>0</td><td>13</td><td>7</td><td>1</td><td>12.8</td></tr>
+<tr data-n="9-8"><td><button>9-8</button></td><td>p-allways</td><td>6</td><td>21</td><td>1</td><td>0</td><td>20</td><td>15</td><td>2</td><td>16.8</td></tr>
+<tr data-n="E2"><td><button>E2</button></td><td>p-11</td><td>10</td><td>5</td><td>2</td><td>0</td><td>3</td><td>0</td><td>56</td><td>10.92</td></tr>
+<tr data-n="E3"><td><button>E3</button></td><td>p-12</td><td>10</td><td>11</td><td>2</td><td>0</td><td>9</td><td>0</td><td>224</td><td>10.96</td></tr>
+<tr data-n="10-1"><td><button>10-1</button></td><td>p-dustsheet</td><td>4</td><td>4</td><td>1</td><td>0</td><td>3</td><td>0</td><td>1</td><td>9.34</td></tr>
+<tr data-n="10-2"><td><button>10-2</button></td><td>p-coathook</td><td>4</td><td>5</td><td>1</td><td>0</td><td>4</td><td>0</td><td>1</td><td>7.23</td></tr>
+<tr data-n="10-3"><td><button>10-3</button></td><td>p-foldedcorner</td><td>6</td><td>19</td><td>1</td><td>1</td><td>17</td><td>15</td><td>1</td><td>11.15</td></tr>
+<tr data-n="10-4"><td><button>10-4</button></td><td>p-floorboard</td><td>4</td><td>8</td><td>1</td><td>1</td><td>6</td><td>0</td><td>1</td><td>10.64</td></tr>
+<tr data-n="10-5"><td><button>10-5</button></td><td>p-twodown</td><td>4</td><td>7</td><td>1</td><td>0</td><td>6</td><td>0</td><td>1</td><td>10.52</td></tr>
+<tr data-n="10-6"><td><button>10-6</button></td><td>p-athand</td><td>4</td><td>11</td><td>1</td><td>0</td><td>10</td><td>6</td><td>1</td><td>11.27</td></tr>
+<tr data-n="10-7"><td><button>10-7</button></td><td>p-lasttube</td><td>5</td><td>10</td><td>1</td><td>0</td><td>9</td><td>6</td><td>1</td><td>12.95</td></tr>
+<tr data-n="10-8"><td><button>10-8</button></td><td>p-maskedtwice</td><td>6</td><td>11</td><td>1</td><td>0</td><td>10</td><td>9</td><td>1</td><td>14.02</td></tr></tbody></table></div>
+<script>
+const $=id=>document.getElementById(id), rows=[...$('body').rows], main=rows.filter(r=>!r.dataset.n.startsWith('E')), val=(r,k)=>+r.cells[k].textContent;
+let selected='1-9';
+function pick(r){
+ selected=r.dataset.n;
+ $('card').innerHTML='<b>'+selected+'　'+r.cells[1].textContent+'</b>　최소 '+val(r,2)+'수 · 첫 수 '+val(r,3)+'개 중 도구 '+val(r,7)+'개<br>안전 '+val(r,4)+'개　/　즉시 실패 '+val(r,5)+'개　/　이미 막혔지만 계속 가능 '+val(r,6)+'개';
+ for(let el of document.querySelectorAll('[data-n]'))el.classList.toggle('on',el.dataset.n===selected)
+}
+function plot(){
+ const k=({2:2,3:4,4:3,6:6,7:9})[$('metric').value],max=Math.max(...main.map(r=>val(r,k)));
+ $('range').textContent='0 – '+max;
+ $('plot').replaceChildren(...main.map(r=>{let b=document.createElement('button');b.dataset.n=r.dataset.n;b.title=r.dataset.n+' · '+val(r,k);b.setAttribute('aria-label',b.title);b.innerHTML='<i style="height:'+100*val(r,k)/max+'%"></i>';b.onclick=()=>pick(r);b.onfocus=b.onclick;return b}));
+ pick(rows.find(r=>r.dataset.n===selected))
+}
+function filter(){
+ let n=0;for(let r of rows){r.hidden=![true,val(r,4)===1&&val(r,3)>1,val(r,6)>=5,val(r,7)>0,!main.includes(r)][$('filter').selectedIndex];if(!r.hidden)n++}
+ $('count').textContent=n+'판'
+}
+for(let r of rows)r.querySelector('button').onclick=()=>{pick(r);$('card').scrollIntoView({block:'center'})};
+$('metric').onchange=plot;$('filter').onchange=filter;plot();filter();
+</script></html>
