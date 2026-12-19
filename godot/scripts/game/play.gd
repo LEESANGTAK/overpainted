@@ -13,6 +13,7 @@ extends Control
 ## light, quick game). Undoing back past the blunder, restarting or winning calms it again.
 
 signal back_requested   ## the player wants the list of paintings
+signal region_reward(focus_index: int, completed: bool)
 signal title_requested  ## the pause menu's Title
 signal settings_changed ## the pause menu changed a setting (save.* already written)
 signal level_opened     ## a painting was opened (from the result card, LB/RB, ...)
@@ -86,6 +87,10 @@ var auto_advance := true    ## a clear opens the next board by itself (tests tur
 var _back: Button
 var _prev: Button          ## < the board before (LB), beside the menu button
 var _next: Button          ## > the next board (RB), top right
+var _prompts := {}
+var _compact := false
+var _tap: Prompt
+var _tap_label: Label
 var _status: Label
 var _undo: Button
 var _restart: Button
@@ -114,7 +119,8 @@ func setup(level_data: LevelData, save_data) -> void:
 
 ## Re-label everything after a language change (or at start).
 func apply_language() -> void:
-	_back.tooltip_text = Strings.t("back_to_list")
+	_back.tooltip_text = Strings.t("pause")
+	_tap_label.text = Strings.t("tap")
 	_undo.tooltip_text = Strings.t("undo")
 	_restart.tooltip_text = Strings.t("restart")
 	_next.tooltip_text = Strings.t("next")
@@ -444,6 +450,7 @@ func _win() -> void:
 	var strikes := history.size()
 	var par: int = int(def.get("par", -1))
 	var ch := data.chapter_of(def)
+	var first_cross: bool = def.id == "p-02" and not save.cleared(def.id)
 	var chapter_was_done := data.chapter_cleared(ch, save)
 	save.record(def.id, strikes)
 	logged.emit("win", {"strikes": strikes, "par": par if par >= 0 else null, "hints": hints})
@@ -454,6 +461,8 @@ func _win() -> void:
 	var chapter_just_done: bool = not def.get("extra", false) and not chapter_was_done and data.chapter_cleared(ch, save)
 	_ov_chapter.visible = chapter_just_done
 	if chapter_just_done:
+		save.pending_grove.append(ch.id)
+		save.save_file()
 		logged.emit("chapter_clear", {"chapter": ch.id})
 	_ov_chapter.text = Strings.t("chapter_done", {"n": data.chapter_number(ch), "name": Strings.field(ch, "name")})
 	var extras := data.extras_of(def)
@@ -469,8 +478,8 @@ func _win() -> void:
 		_ov_next.text = Strings.t("next_chapter", {"name": Strings.field(next_ch, "name")}) if next_ch != ch else Strings.t("next")
 	# a wave of light crosses the cleared board, then the next board opens
 	view.play_restore()
-	if auto_advance and _next_index >= 0:
-		_advance(chapter_just_done)
+	if auto_advance and (_next_index >= 0 or chapter_just_done):
+		_advance(chapter_just_done, first_cross)
 		return
 	if reveal_seconds > 0.0:
 		var seq := _win_seq
@@ -482,19 +491,19 @@ func _win() -> void:
 
 
 ## The clear (mockup 4, in place of the ceramic truck): the last stones break, the light runs over the board,
-## and after a moment the next board is wiped in. A chapter just finished says so on the status line meanwhile.
-func _advance(chapter_just_done: bool) -> void:
+## Visit the region once after the opening lesson and on every new constellation.
+func _advance(chapter_just_done: bool, first_cross: bool) -> void:
 	var seq := _win_seq
-	if chapter_just_done:
-		_note = _ov_chapter.text
-		_refresh()
 	while view.is_busy() and is_inside_tree(): # the last stones are still standing
 		await get_tree().process_frame
 	await get_tree().create_timer(advance_seconds * view.pace).timeout
 	if seq != _win_seq or not won or not is_visible_in_tree():
 		return # undone or left meanwhile
 	_note = ""
-	load_level(_next_index)
+	if chapter_just_done or first_cross:
+		region_reward.emit(index if chapter_just_done else _next_index, chapter_just_done)
+	else:
+		load_level(_next_index)
 
 
 func _refresh() -> void:
@@ -503,6 +512,8 @@ func _refresh() -> void:
 	view.set_armed_tool(armed_tool)
 	view.set_cursor(cursor if cursor_active and not won else -1)
 	view.set_guide(_guide())
+	_undo.disabled = history.is_empty()
+	_restart.disabled = history.is_empty() and armed_tool == ""
 	_next.disabled = _next_open() < 0
 	_prev.disabled = _next_open(-1) < 0
 	_status.text = _note
@@ -624,8 +635,29 @@ func _show_cursor(from_pad: bool) -> bool:
 	return true
 
 
+## On the Deck the pad glyph is the button. Keep the action symbol beside it.
+## Pointer input restores the larger, framed hit targets.
+func _layout_prompts(compact: bool) -> void:
+	_compact = compact
+	for b in [_back, _prev, _next, _undo, _restart]:
+		b.flat = compact
+	_prompts.menu.available = not compact
+	_undo.position.x = 199 if compact else 214
+	_prompts.undo.pin(Vector2(191, 146) if compact else Vector2(222, 131), Prompt.Align.CENTER)
+	_prompts.restart.pin(Vector2(226, 146) if compact else Vector2(242, 131), Prompt.Align.CENTER)
+	_status.size.x = 176 if compact else 202
+
+
 func _process(delta: float) -> void:
 	_clock += delta
+	if _compact != (Prompt.pad and not Prompt.pointer):
+		_layout_prompts(not _compact)
+	_undo.visible = not _compact or not _undo.disabled
+	_restart.visible = not _compact or not _restart.disabled
+	_tap.available = cursor_active and not won and not turned and _status.text.is_empty() and armed_tool == ""
+	_tap_label.position.x = _tap.size.x + 4
+	var width := _tap_label.position.x + _tap_label.get_minimum_size().x
+	_tap.pin(Vector2(roundf((Kit.FW - width) * 0.5), 146))
 	if board == null or not is_visible_in_tree() or _overlay.visible or _pause.visible:
 		_dir = Vector2i.ZERO
 		return # on the result card, Godot's own focus moves between its buttons
@@ -715,19 +747,26 @@ func _build() -> void:
 		b.focus_mode = Control.FOCUS_NONE
 		f.add_child(b)
 	var prompts := [
-		["prev_level", Vector2(25, 14), Prompt.Align.LEFT],     # right of <
-		["menu", Vector2(Kit.FW - 25, 34), Prompt.Align.RIGHT], # left of ≡ (under >)
-		["next_level", Vector2(Kit.FW - 25, 14), Prompt.Align.RIGHT], # left of >
-		["undo", Vector2(222, 131), Prompt.Align.CENTER],       # over ↶
-		["restart", Vector2(242, 131), Prompt.Align.CENTER],    # over ⟳
+		["prev_level", Vector2(25, 14), Prompt.Align.LEFT, _prev],     # right of <
+		["menu", Vector2(Kit.FW - 25, 34), Prompt.Align.RIGHT, _back], # left of ≡ (under >)
+		["next_level", Vector2(Kit.FW - 25, 14), Prompt.Align.RIGHT, _next], # left of >
+		["undo", Vector2(222, 131), Prompt.Align.CENTER, _undo],       # over ↶
+		["restart", Vector2(242, 131), Prompt.Align.CENTER, _restart],    # over ⟳
 	]
 	for p in prompts:
 		var g := Prompt.new(p[0])
+		_prompts[p[0]] = g
+		g.target = p[3]
 		f.add_child(g)
 		g.pin(p[1], p[2])
+	_tap = Prompt.new("strike")
+	f.add_child(_tap)
+	_tap_label = PixelStage.label("", true, Kit.INK)
+	_tap_label.position = Vector2(5, 0)
+	_tap.add_child(_tap_label)
 	_status = PixelStage.label("", true, NOTE)
-	_status.position = Vector2(28, 136)
-	_status.size = Vector2(180, 22)
+	_status.position = Vector2(6, 129)
+	_status.size = Vector2(202, 30)
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

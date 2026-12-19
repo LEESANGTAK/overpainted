@@ -100,9 +100,9 @@
       "chapter": "solvent",
       "name": "One Above",
       "rows": [
-        ".A.",
+        "A..",
         "...",
-        ".A."
+        "A.."
       ],
       "guide": true,
       "ko": {
@@ -124,8 +124,8 @@
       "name": "The Cross",
       "rows": [
         "..A..",
-        ".....",
         "B...B",
+        ".....",
         ".....",
         "..A.."
       ],
@@ -140,8 +140,7 @@
       },
       "ko": {
         "name": "십자"
-      },
-      "guide": true
+      }
     },
     {
       "id": "p-alone",

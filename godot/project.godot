@@ -10,8 +10,8 @@ config_version=5
 
 [application]
 
-config/name="The Overpainted"
-config/description="Clack (딸깍): strike an empty cell, matching tiles come off."
+config/name="Where Lights Meet"
+config/description="Free the spirits hidden in the stones and return them to the stars."
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"

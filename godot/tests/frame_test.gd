@@ -84,6 +84,14 @@ func _solve(play: Control) -> void:
 		await play._on_cell_pressed(m.cell)
 
 
+func _wait_for_region() -> void:
+	for i in 600:
+		if game.select.visible:
+			break
+		await process_frame
+	await _frames(3)
+
+
 func _run() -> void:
 	SaveData.path_override = "user://test_frame_save.json"
 	var save_file := ProjectSettings.globalize_path(SaveData.path_override)
@@ -96,6 +104,21 @@ func _run() -> void:
 
 	# the menu first; A on Play opens the first board not yet cleared (with a fresh save: the first one)
 	_check(game.menu.visible and not game.select.visible and not play.visible, "the game does not start on the menu")
+	_check(game.menu._intro.visible, "missing launch logo")
+	await _button(JOY_BUTTON_A)
+	_check(game.menu.visible and not game.menu._intro.visible, "skip also triggered Play")
+	var grove = game.menu._view
+	for cell in [1, 4]:
+		var point: Vector2 = grove.center_of(cell)
+		await _mouse_button(point, true)
+		await _mouse_button(point, false)
+		_check(grove.interactive == (cell == 1), "title should accept the empty center only")
+	_check(grove.hp.count(0) == grove.hp.size() and game.save.best.is_empty(), "title strike must free both pairs without saving")
+	game.menu._restart.timeout.emit()
+	await _button(JOY_BUTTON_DPAD_UP)
+	await _button(JOY_BUTTON_A)
+	_check(game.menu.visible and not grove.interactive, "pad could not strike title center")
+	await _button(JOY_BUTTON_DPAD_DOWN)
 	await _button(JOY_BUTTON_A)
 	await _frames()
 	_check(play.visible and play.index == 0 and not game.select.visible, "A on Play did not open the first board")
@@ -157,6 +180,21 @@ func _run() -> void:
 	sel.refresh(0)
 	await _frames()
 
+	# First cross visits the lit stones, with the next puzzle already selected.
+	play.auto_advance = true
+	var cross: int = game.data.index_of("p-02")
+	game.open_level(cross)
+	await _solve(play)
+	await _wait_for_region()
+	_check(sel.visible and root.gui_get_focus_owner() == sel._buttons[game.data.next_main(cross)], "cross did not focus next puzzle on region map")
+	await _button(JOY_BUTTON_A)
+	_check(play.visible and play.index == game.data.next_main(cross), "A did not continue from first reward")
+	await _button(JOY_BUTTON_DPAD_LEFT)
+	_check(play._compact and not play._undo.visible, "pad HUD should hide empty undo")
+	await _mouse_motion(Vector2(400, 300), Vector2(20, 20))
+	_check(not play._compact and play._undo.visible, "pointer did not restore button targets")
+	play.auto_advance = false
+
 	# an extra is locked until its parent is restored, and the parent's card offers it
 	var data: LevelData = game.data
 	var extra_i := -1
@@ -181,8 +219,14 @@ func _run() -> void:
 	var mains: Array = data.mains_of(ch)
 	for d in mains.slice(0, mains.size() - 1):
 		game.save.record(d.id, int(d.par))
+	play.auto_advance = true
 	game.open_level(data.index_of(mains[-1].id))
 	await _solve(play)
+	await _wait_for_region()
+	_check(sel.visible and root.gui_get_focus_owner() == sel._onward, "constellation did not offer next region")
+	await _button(JOY_BUTTON_A)
+	_check(sel._region == 1 and not sel._onward.visible, "next region button failed")
+	play.auto_advance = false
 	_check(play._ov_chapter.visible, "no chapter-done line after the chapter's last painting")
 	game.open_level(data.index_of(mains[-1].id))
 	await _solve(play)
@@ -203,16 +247,59 @@ func _run() -> void:
 
 	# settings (in the menu's options): language and sight preview, kept across a restart
 	game.show_menu()
+	_check(game.save.pending_grove == [ch.id], "title should celebrate each chapter only once")
+	_check(not game.menu._intro.visible, "logo replayed on menu return")
 	game.menu.open_options()
 	var was: String = Strings.lang
 	game.menu._lang.pressed.emit()
 	_check(Strings.lang != was, "the language button did not switch")
+	_check(game.menu._wordmark.title == Strings.t("title"), "the logo kept the old language")
+	_check(game.menu._wordmark._latin.visible == (Strings.lang == "en"), "incorrect logo variant")
 	_check(play._undo.tooltip_text == Strings.t("undo"), "the play screen kept the old language")
 	_check(not game.save.sight and not play.view.show_sight, "sight preview is on by default")
 	game.menu._sight.toggled.emit(true)
 	await _start_game()
+	_check(game.menu._grove._age >= 0.0, "interrupted celebration was lost")
+	game.menu._intro._process(4.0)
+	game.menu._grove._process(2.5)
+	_check(game.menu._grove._flight(1.0) == Vector2(320, 54), "stag missed center")
+	_check(game.menu._grove._deer != null and not game.save.pending_grove.is_empty(), "missing stag pose")
+	game.menu._grove._process(4.3)
+	_check(game.save.pending_grove.is_empty(), "finished celebration still pending")
 	_check(Strings.lang != was, "the language was not kept across a restart")
 	_check(game.save.sight, "sight preview on was not kept")
+	# Queue all remaining demo spirits and check their distinct constellations.
+	for i in range(1, 5):
+		var region = game.data.chapters[i]
+		for level in game.data.mains_of(region):
+			game.save.best[level.id] = 1
+		game.save.pending_grove.append(region.id)
+	game.show_menu()
+	var sky = game.menu._grove
+	for i in range(1, 5):
+		_check(sky._animal != null and sky._animal.region == i, "wrong guardian for region %d" % i)
+		_check(sky._flight(1.0) == Vector2(320, 54), "spirit missed center")
+		sky._process(6.7)
+	_check(game.save.pending_grove.is_empty() and sky._signs.size() == 4, "guardian queue did not finish")
+	var all_regions := LevelData.new(false)
+	var complete := SaveData.new()
+	for level in all_regions.levels:
+		complete.best[level.id] = 1
+	sky.refresh(all_regions, complete)
+	var fixed: Dictionary = sky._signs.duplicate(true)
+	_check(fixed.size() == 9 and sky._sky.get_shader_parameter("stag"), "full sky missing signs")
+	sky._process(16.0)
+	sky.refresh(all_regions, complete)
+	_check(fixed == sky._signs, "constellation positions changed")
+	for id in fixed:
+		for point in fixed[id].points:
+			_check(Rect2(4, 4, 632, 98).has_point(point), "star outside the sky at %s" % point)
+			_check(absf(point.x - 320) > 48, "star inside guardian space")
+			for other in fixed:
+				if other != id:
+					for q in fixed[other].points:
+						_check(point.distance_to(q) > 10.0, "two constellations touch")
+	game.menu.refresh()
 	game.open_level(0)
 	_check(game.play.view.show_sight, "the board does not preview lines of sight")
 	_check(game.save.cleared(data.levels[0].id), "the records were not kept across a restart")

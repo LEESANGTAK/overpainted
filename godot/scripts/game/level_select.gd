@@ -49,6 +49,7 @@ var _scene: Control      ## the region, its stones (under the dark)
 var _dark: ColorRect     ## the dark (select_dark.gdshader)
 var _top: Control        ## spirits, stars, lightning, the cursor (over the dark)
 var _rec: Label
+var _onward: Button
 var _info: Label
 var _back: Button
 var _buttons := {}       ## level index -> StoneButton (every board; only this region's are shown)
@@ -150,6 +151,16 @@ func refresh(focus_index := -1) -> void:
 	_focus_later.call_deferred(_buttons.get(target))
 
 
+## Keep the new constellation on screen until the player chooses to leave.
+func offer_next_region() -> void:
+	if _region + 1 >= data.chapters.size():
+		return
+	_info.hide()
+	_onward.text = Strings.t("onward") + " >"
+	_onward.show()
+	_focus_later.call_deferred(_onward)
+
+
 func _first_open() -> int:
 	for i in data.levels.size():
 		if not save.cleared(data.levels[i].id) and not data.is_locked(data.levels[i], save):
@@ -189,6 +200,8 @@ func _show_region(r: int, wipe := true) -> void:
 		_wipe = 1.0
 		sound.emit("tick", 1.0)
 	_region = r
+	_onward.hide()
+	_info.show()
 	for i in _buttons:
 		_buttons[i].visible = _chapter_of[i] == r
 	_queue.clear()
@@ -266,7 +279,7 @@ func _build() -> void:
 			b.pressed.connect(func(): level_chosen.emit(li))
 			b.focus_entered.connect(func(): _info.text = b.info)
 			b.mouse_entered.connect(func():
-				if not _press and b.visible:
+				if not _press and b.visible and not _onward.visible:
 					b.grab_focus())
 			f.add_child(b)
 			_buttons[levels[k]] = b
@@ -285,6 +298,12 @@ func _build() -> void:
 	_info.size = Vector2(FW, 12)
 	_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	f.add_child(_info)
+	_onward = Button.new()
+	_onward.position = Vector2(76, 139)
+	_onward.size = Vector2(104, 18)
+	_onward.pressed.connect(func(): _go(_region + 1))
+	_onward.hide()
+	f.add_child(_onward)
 	_last = _now()
 
 
@@ -891,6 +910,12 @@ func _input(event: InputEvent) -> void:
 ## the region next door.
 func _step(dir: String) -> void:
 	var f := get_viewport().gui_get_focus_owner()
+	if f == _onward and dir == "right":
+		_go(_region + 1)
+		return
+	if _onward.visible and dir == "down" and (f == _onward or (f is StoneButton and _spot_of(f.level).y > 104)):
+		_onward.grab_focus()
+		return
 	if not (f is StoneButton and f.visible):
 		_go_first()
 		return

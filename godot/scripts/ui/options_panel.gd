@@ -95,6 +95,7 @@ func _on_reset() -> void:
 		return
 	_reset_armed = false
 	save.best.clear()
+	save.pending_grove.clear()
 	save.save_file()
 	reset_note.text = Strings.t("reset_done")
 	reset_note.show()

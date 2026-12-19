@@ -1,4 +1,4 @@
-# The Overpainted — Godot game
+# Where Lights Meet · 빛이 만나는 자리 — Godot game
 
 The game players get. Levels are designed in the web prototype and the Node tools at the repo root,
 then handed over here; see [docs/godot-port.md](../docs/godot-port.md) for the plan.

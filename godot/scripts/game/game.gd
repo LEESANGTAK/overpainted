@@ -43,8 +43,7 @@ func _ready() -> void:
 	save = SaveData.new()
 	save.load_file()
 	Strings.lang = save.lang if save.lang in ["ko", "en"] else Strings.system_lang()
-	# the title (2026-12-07). config/name stays "The Overpainted" so saves stay where they are
-	DisplayServer.window_set_title("딸깍 · Clack")
+	DisplayServer.window_set_title(Strings.t("title"))
 	data = LevelData.new(OS.has_feature("demo"))
 
 	playlog = Playlog.new()
@@ -73,8 +72,12 @@ func _ready() -> void:
 		return
 	play.setup(data, save)
 	select.setup(data, save)
-	menu.setup(save)
+	menu.setup(save, data)
 	play.back_requested.connect(show_list)
+	play.region_reward.connect(func(i: int, completed: bool):
+		show_list(i)
+		if completed:
+			select.offer_next_region())
 	play.title_requested.connect(show_menu)
 	play.settings_changed.connect(_on_settings_changed)
 	play.level_opened.connect(_show_play)
@@ -96,6 +99,7 @@ func _ready() -> void:
 		save.sound = not save.sound
 		_on_settings_changed())
 	show_menu()
+	menu.begin_intro()
 	_ready_done = true
 	if playlog.enabled:
 		_start_session()
@@ -192,20 +196,22 @@ func show_menu() -> void:
 	select.hide()
 	menu.refresh()
 	menu.show()
+	menu.arrive()
 	menu.focus()
 	_flash_transition(0.28)
 
 
-func show_list() -> void:
+func show_list(focus_index := -1) -> void:
 	play.leave()
 	play.hide()
 	menu.hide()
 	select.show()
-	select.refresh(play.index)
+	select.refresh(play.index if focus_index < 0 else focus_index)
 	_flash_transition(0.28)
 
 
 func _on_settings_changed() -> void:
+	DisplayServer.window_set_title(Strings.t("title"))
 	save.save_file()
 	music.set_muted(not save.sound)
 	sfx.set_muted(not save.sound)

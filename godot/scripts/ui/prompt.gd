@@ -1,6 +1,5 @@
 extends TextureRect
-## A button prompt beside an on-screen button, as Steam games show them (designer, 2026-12-14): the pad's
-## button while a pad is in use, the keyboard key after a key press or a mouse move. Drawn in art pixels
+## Input-aware prompts in art pixels
 ## (a 3x5 letter font of our own, so it stays on the grid at any whole-number scale); monochrome like the
 ## Steam Deck's own buttons, so it never reads as a spirit's colour.
 ##
@@ -39,9 +38,13 @@ const RIM := Color("#8a8fa3")      ## its rim (Kit.DIM)
 const MARK := Color("#e8e4d8")     ## the letter (Kit.INK)
 
 static var pad := false            ## the last input came from a pad (shared by every prompt)
+static var pointer := true
+static var touched := false
 static var _known := false
 static var _cache := {}
 
+var target: Button
+var available := true
 var action := ""
 var align := Align.LEFT
 var _at := Vector2.ZERO
@@ -56,10 +59,12 @@ func _init(act := "") -> void:
 	if not _known:
 		_known = true
 		pad = Input.get_connected_joypads().size() > 0
+		pointer = not pad
 
 
 func _ready() -> void:
 	_apply()
+	modulate.a = 0.0
 
 
 ## Hang the prompt on `at` (art pixels in the parent), `al` = which of its edges sits there; it is
@@ -71,25 +76,34 @@ func pin(at: Vector2, al := Align.LEFT) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	var p = _device_of(event)
-	if p != null:
-		pad = p
+	# A touch also sends an emulated mouse event. Don't let it bring back keycaps.
+	if event is InputEventScreenTouch:
+		touched = true
+		pointer = true
+	elif (event is InputEventJoypadButton and event.pressed) or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.5):
+		pad = true
+		pointer = false
+		touched = false
+	elif event is InputEventKey and event.pressed:
+		pad = false
+		pointer = false
+		touched = false
+	elif event.device != InputEvent.DEVICE_ID_EMULATION and ((event is InputEventMouseButton and event.pressed) or (event is InputEventMouseMotion and event.relative.length() > 2.0)):
+		pointer = true
+		touched = false
+		# Deck trackpads can send mouse motion between pad inputs.
+		if event is InputEventMouseButton and Input.get_connected_joypads().is_empty():
+			pad = false
+
+
+func _process(delta: float) -> void:
+	if not is_visible_in_tree():
+		return
 	if _shown != int(pad):
 		_apply()
-
-
-static func _device_of(event: InputEvent):
-	if event is InputEventJoypadButton and event.pressed:
-		return true
-	if event is InputEventJoypadMotion and absf(event.axis_value) > 0.5:
-		return true
-	if event is InputEventKey and event.pressed:
-		return false
-	if event is InputEventMouseButton and event.pressed:
-		return false
-	if event is InputEventMouseMotion and event.relative.length() > 2.0:
-		return false
-	return null
+	var hover := target != null and target.is_hovered() and not touched and not pad
+	var show_prompt := available and (not pointer or hover) and (target == null or not target.disabled)
+	modulate.a = move_toward(modulate.a, 1.0 if show_prompt else 0.0, delta * 8.0)
 
 
 func _apply() -> void:

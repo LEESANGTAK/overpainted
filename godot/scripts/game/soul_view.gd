@@ -69,9 +69,7 @@ var show_sight := true    ## light the lanes a strike would run along, under the
 var cursor := -1          ## the keyboard / gamepad cursor's cell, -1 when the mouse or touch is in use
 var pace := 1.0           ## scales a strike's timing (tests run it fast)
 var armed_tool := ""      ## "", "tape", or "palette"
-## The title screen's toy (main_menu.gd): the stones themselves are pressed (cell_pressed), and play_toy
-## brings the lightning down on one without breaking it.
-var toy := false
+var _scenery: Control
 var board_shift := Vector2i.ZERO   ## moves the board on the screen (art pixels), e.g. up to leave room for a menu
 
 var _hover := -1
@@ -310,6 +308,14 @@ func _shade_img(n: int) -> Image:
 
 # ---------- layout ----------
 
+func set_scenery(layer: Control, shadow: Image) -> void:
+	_scenery = layer
+	add_child(layer)
+	move_child(layer, 0)
+	_backdrop = shadow
+	_layout()
+
+
 func _layout() -> void:
 	if not is_inside_tree():
 		return
@@ -324,6 +330,9 @@ func _layout() -> void:
 	_disp_pos = (((size - disp) / 2.0) * s).round() / s
 	_screen.position = _disp_pos
 	_screen.size = disp
+	if _scenery:
+		_scenery.position = _disp_pos
+		_scenery.scale = disp / _scenery.size
 	_flash_rect.position = _disp_pos
 	_flash_rect.size = disp
 	if _tray != null and board != null:
@@ -578,7 +587,7 @@ func _strike(c: int, hits: Array) -> void:
 	var w := board.w
 	_cue(0.0, "s_bolt", 1.0 if hit else 0.92)
 	_cue(0.05, "s_fork")
-	_add_bolt(x + roundi((randf() - 0.5) * FW * 0.3), -4, x, y, 0.34, 0.13, 7, true, 4)
+	_add_bolt(x + roundi((randf() - 0.5) * FW * 0.3), 34 if _scenery else -4, x, y, 0.34, 0.13, 7, true, 4)
 	_flash = 0.16 if hit else 0.08 # the light below does most of it now
 	_light(x, y - 4, 1.0 if hit else 0.75, 58.0, 0.42, BOLT_GLOW)
 	_shake = maxf(_shake, 0.5 if hit else 0.3)
@@ -681,27 +690,6 @@ func _break(hits: Array) -> void:
 		_cue(0.15, "s_spirit")
 
 
-## The title's toy: the lightning comes down on the stone in cell c; it shudders and glows, and stays.
-func play_toy(c: int) -> void:
-	if board == null or c < 0 or c >= _objs.size() or _objs[c] == null:
-		return
-	var o: Dictionary = _objs[c]
-	var at := _center(c)
-	var top := at.y - _ch + _sink + 1
-	_cue(0.0, "s_bolt", 1.12 + 0.04 * (c % 4))
-	_add_bolt(at.x + roundi((randf() - 0.5) * 50.0), -4, at.x, top, 0.3, 0.13, 6, true, 2)
-	_light(at.x, at.y - 6, 0.9, 40.0, 0.45, BOLT_GLOW)
-	_flash = 0.08
-	_shake = maxf(_shake, 0.25)
-	o.jolt = 0.6
-	_burst(at.x, top, [BOLT_CORE, BOLT_GLOW, BOLT_DEEP], 12, 60)
-	if o.kind == "crystal":
-		var col: Array = SPIRIT[o.cols[0]]
-		for i in 8:
-			_spawn({"x": at.x + (randf() - 0.5) * 8.0, "y": at.y - 6, "vx": (randf() - 0.5) * 12.0, "vy": -18.0 - randf() * 22.0,
-				"life": 0.9 + randf() * 0.6, "cols": [col[3], col[2], col[1]], "curl": 20.0})
-
-
 ## The board is cleared: a wave of light runs over the slabs, then the bright "done".
 func play_restore() -> void:
 	_restore_t0 = _now()
@@ -769,7 +757,7 @@ func _render(t: float, dt: float) -> void:
 	_draw_forks(t)
 	_draw_bolts(t)
 	if _dry > 0.01:
-		_img.blend_rect(_shade_img(int(round(_dry * 8.0))), Rect2i(0, 0, FW, FH), Vector2i.ZERO)
+		_img.blend_rect(_shade_img(int(round(_dry * 4.0))), Rect2i(0, 0, FW, FH), Vector2i.ZERO)
 	render_usec = Time.get_ticks_usec() - t_us
 	var wipe := 1.0 - (t - _wipe_t0) / WIPE
 	if wipe > 0.0:
@@ -1014,11 +1002,7 @@ func _draw_marks(t: float) -> void:
 				_put(at.x - (rows[r] >> 1) + i, at.y - 14 + bob + r, BOLT_CORE)
 		for r in 3:
 			_put(at.x, at.y - 17 + bob + r, BOLT_CORE)
-	if toy:
-		var c := _held if _held >= 0 else _hover
-		if c >= 0 and c < _objs.size() and _objs[c] != null:
-			_outline(c, GOLD)
-	if cursor >= 0 and cursor < _objs.size() and fmod(t, 1.0) < 0.75:
+	if cursor >= 0 and cursor < _objs.size():
 		_outline(cursor, GOLD)
 
 
@@ -1374,9 +1358,6 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _hold(c: int) -> void:
-	if toy:
-		_held = c if c >= 0 and board != null and _objs[c] != null else -1
-		return
 	if armed_tool != "":
 		_held = c if (c >= 0 and interactive and board != null) else -1
 		return
