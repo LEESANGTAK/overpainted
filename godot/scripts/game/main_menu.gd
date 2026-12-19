@@ -87,8 +87,72 @@ func close_options() -> void:
 	_panel.shut()
 
 
+class LightButton extends Button:
+	const GOLD := Color("#efd08a")
+	const LIT := Color("#fff5cf")
+	var _time := 0.0
+	var _light := 0.0
+	var _halo := GradientTexture2D.new()
+
+	func _init() -> void:
+		var empty := StyleBoxEmpty.new()
+		for state in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+			add_theme_stylebox_override(state, empty)
+		add_theme_color_override("font_color", GOLD)
+		add_theme_color_override("font_hover_color", GOLD)
+		add_theme_color_override("font_focus_color", LIT)
+		for state in ["font_pressed_color", "font_hover_pressed_color"]:
+			add_theme_color_override(state, Color("#ffb844"))
+		_halo.fill = GradientTexture2D.FILL_RADIAL
+		_halo.fill_from = Vector2(0.5, 0.5)
+		_halo.fill_to = Vector2(1, 0.5)
+		_halo.gradient = Gradient.new()
+		_halo.gradient.colors = PackedColorArray([Color("#ffac36"), Color("#ffac3600")])
+		focus_entered.connect(func():
+			add_theme_color_override("font_hover_color", LIT)
+			set_process(true)
+		)
+		focus_exited.connect(func(): add_theme_color_override("font_hover_color", GOLD))
+		set_process(false)
+
+	func _gui_input(event: InputEvent) -> void:
+		# A stationary pointer must not compete with keyboard or pad focus.
+		if event is InputEventMouseMotion and not event.relative.is_zero_approx() and not has_focus():
+			grab_focus()
+
+	func _process(delta: float) -> void:
+		_time += delta
+		_light = move_toward(_light, 1.0 if has_focus() else 0.0, delta * 7.0)
+		queue_redraw()
+		if _light == 0.0:
+			set_process(false)
+
+	func _draw() -> void:
+		if _light <= 0.0:
+			return
+		var center := (size * 0.5).round()
+		var pulse := 0.5 + 0.5 * sin(_time * 2.4)
+		draw_texture_rect(_halo, Rect2(center - Vector2(32, 10), Vector2(64, 20)),
+				false, Color(1, 1, 1, _light * (0.14 + 0.06 * pulse)))
+		if not has_focus():
+			return
+		for side: int in [-1, 1]:
+			var star := center + Vector2(side * 29, 0)
+			draw_texture_rect(_halo, Rect2(star - Vector2(7, 7), Vector2(14, 14)),
+					false, Color(1, 1, 1, 0.45 + 0.25 * pulse))
+			var amber := Color("#ffbd48")
+			draw_rect(Rect2(star - Vector2(3, 0), Vector2(7, 1)), amber)
+			draw_rect(Rect2(star - Vector2(0, 3), Vector2(1, 7)), amber)
+			draw_rect(Rect2(star - Vector2.ONE, Vector2(3, 3)), LIT)
+			for i in 12:
+				var phase := i * 2.4 + side + _time * (0.8 + 0.12 * (i % 4))
+				var angle := sin(phase * 0.47) * 1.03
+				var mote := center + Vector2(side * (41 + i % 6) * cos(angle), 10 * sin(angle))
+				draw_rect(Rect2(mote.round(), Vector2.ONE), Color(1, 0.76, 0.32, 0.5 + 0.5 * sin(phase)))
+
+
 func _menu_button(on_press: Callable) -> Button:
-	var b := Button.new()
+	var b := LightButton.new()
 	b.custom_minimum_size = Vector2(BUTTON_W, 18)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	b.pressed.connect(on_press)
