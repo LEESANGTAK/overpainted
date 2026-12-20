@@ -18,6 +18,14 @@ const Flow = (() => {
   }
   const hardJump=(a,i)=>i>0 && a[i].bits-a[i-1].bits>=3;
   const forced=l=>l.total>1&&l.safe===1;
+  function swapPair(levels,[a,b]){
+    const i=levels.findIndex(l=>l.id===a),j=levels.findIndex(l=>l.id===b);
+    if(i<0||j<0||levels[i].chapter!==levels[j].chapter) throw Error('비교할 판을 확인하세요.');
+    [levels[i],levels[j]]=[levels[j],levels[i]];
+  }
+  function peakRise(list){
+    return Math.max(0,...list.slice(1).map((l,i)=>l.bits-list[i].bits)).toFixed(2);
+  }
   function longest(list){
     let max=0,run=0;
     for(const l of list){run=forced(l)?run+1:0;max=Math.max(max,run)}
@@ -87,5 +95,5 @@ const Flow = (() => {
     }
     return plan;
   }
-  return {roles,tags,mains,order,hardJump,forced,longest,estimate,signature,samples,median,validate};
+  return {roles,tags,mains,order,hardJump,forced,longest,estimate,signature,samples,median,validate,swapPair,peakRise};
 })();

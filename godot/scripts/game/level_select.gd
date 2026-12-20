@@ -4,7 +4,7 @@ extends Control
 ## over the ground in play order, left to right. The region starts in the dark; every freed spirit stays,
 ## drifting by its broken stone and lighting the ground round it, and the dark lifts a little with each
 ## one. With every main board of the chapter cleared the spirits rise one by one into the sky and become
-## the region's constellation, which stays there. A locked extra is a boulder.
+## the region's constellation, which stays there. Winged charms mark optional side paths.
 ##
 ## A board cleared since the list was last on screen is freed here, in front of the player: the lightning
 ## strikes its stone, the stone breaks and the spirit comes out (then the constellation, if that was the
@@ -51,10 +51,11 @@ var _top: Control        ## spirits, stars, lightning, the cursor (over the dark
 var _rec: Label
 var _onward: Button
 var _info: Label
+var _side_label: Label
 var _back: Button
 var _buttons := {}       ## level index -> StoneButton (every board; only this region's are shown)
 var _chapter_of := {}    ## level index -> chapter index
-var _spots := []         ## per chapter: [{i, k, main_k, x, y, ph}] in play order
+var _spots := []         ## per chapter: [{i, parent, main_k, x, y, ph}] in play order
 var _region := 0         ## the chapter on screen
 var _scenes := {}        ## chapter index -> {tex, mask}
 var _seen := {}          ## level id -> true: its spirit is out on screen (else its stone still stands)
@@ -142,6 +143,7 @@ func refresh(focus_index := -1) -> void:
 	_rec.visible = save.tester != "" and rec_on
 	_rec.text = "%s · %s" % [Strings.t("rec"), save.tester]
 	_back.tooltip_text = Strings.t("to_menu")
+	_side_label.text = Strings.t("side_path")
 	_info.text = ""
 	for i in _buttons:
 		_update_button(_buttons[i])
@@ -164,7 +166,7 @@ func offer_next_region() -> void:
 
 func _first_open() -> int:
 	for i in data.levels.size():
-		if not save.cleared(data.levels[i].id) and not data.is_locked(data.levels[i], save):
+		if not data.levels[i].get("extra", false) and not save.cleared(data.levels[i].id):
 			return i
 	return 0
 
@@ -187,6 +189,8 @@ func _update_button(b: StoneButton) -> void:
 			meta = Strings.t("unlock_hint", {"name": data.label_of(data.levels[parent])})
 	elif b.cleared:
 		meta = Strings.t("cleared")
+	elif def.get("extra", false):
+		meta = Strings.t("optional")
 	b.text = "%s\n%s" % [title, meta]
 	b.info = title if meta == "" else "%s · %s" % [title, meta]
 	b.tooltip_text = b.info
@@ -203,13 +207,20 @@ func _show_region(r: int, wipe := true) -> void:
 	_region = r
 	_onward.hide()
 	_info.show()
+	_side_label.hide()
+	var branch_x := []
 	for i in _buttons:
 		_buttons[i].visible = _chapter_of[i] == r
 	_queue.clear()
 	for s in _spots[r]:
+		if s.main_k < 0:
+			branch_x.append(s.x)
 		var id: String = data.levels[s.i].id
 		if save.cleared(id) and not _seen.has(id):
 			_queue.append(s.i)
+	if not branch_x.is_empty():
+		_side_label.position = Vector2((branch_x.min() + branch_x.max()) / 2 - 35, 37)
+		_side_label.show()
 
 
 func _go(r: int, from_side := 0) -> void:
@@ -217,7 +228,7 @@ func _go(r: int, from_side := 0) -> void:
 		return
 	_show_region(r)
 	# come in at the near side: the left-most stone going right, the right-most going left
-	var sp: Array = _spots[r]
+	var sp: Array = _spots[r].filter(func(t): return t.main_k >= 0)
 	var s: Dictionary = sp[0] if from_side >= 0 else sp[sp.size() - 1]
 	if from_side == 0:
 		for t in sp:
@@ -261,14 +272,25 @@ func _build() -> void:
 		for i in data.levels.size():
 			if data.levels[i].chapter == ch.id:
 				levels.append(i)
-		var n := levels.size()
+		var n := data.mains_of(ch).size()
 		var sp := []
+		var by_id := {}
 		var mk := 0
-		for k in n:
-			var x := roundi(30 + k * (FW - 60) / maxf(1.0, n - 1.0)) if n > 1 else FW / 2
-			var y := roundi(104 + (15 if k % 2 else -15) + 5 * sin(k * 0.9 + ci * 2)) # two loose rows: neighbours never overlap
-			var main: bool = not data.levels[levels[k]].get("extra", false)
-			sp.append({"i": levels[k], "k": k, "main_k": mk if main else -1, "x": x, "y": y, "ph": fmod(levels[k] * 2.399, TAU)})
+		for k in levels.size():
+			var def: Dictionary = data.levels[levels[k]]
+			var main: bool = not def.get("extra", false)
+			var x := roundi(30 + mk * (FW - 60) / maxf(1.0, n - 1.0)) if n > 1 else FW / 2
+			var y := roundi(104 + (15 if mk % 2 else -15) + 5 * sin(mk * 0.9 + ci * 2))
+			var parent := -1
+			if not main:
+				var origin: Dictionary = by_id[def.parent]
+				parent = origin.i
+				x = origin.x + 32 if origin.main_k < 0 else mini(origin.x, 208)
+				y = 66
+			elif levels.size() > n:
+				y = maxi(y, 98)
+			sp.append({"i": levels[k], "parent": parent, "main_k": mk if main else -1, "x": x, "y": y, "ph": fmod(levels[k] * 2.399, TAU)})
+			by_id[def.id] = sp.back()
 			if main:
 				mk += 1
 			_chapter_of[levels[k]] = ci
@@ -286,6 +308,12 @@ func _build() -> void:
 			_buttons[levels[k]] = b
 		_spots.append(sp)
 
+	_side_label = PixelStage.label("", true, Kit.GOLD)
+	_side_label.size = Vector2(70, 12)
+	_side_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_side_label.add_theme_constant_override("outline_size", 2)
+	_side_label.hide()
+	f.add_child(_side_label)
 	_back = PixelStage.icon_button(Kit.ICON_BACK, func(): back_requested.emit())
 	_back.focus_mode = Control.FOCUS_NONE
 	_back.position = Vector2(6, 6)
@@ -399,7 +427,10 @@ func _free(i: int) -> void:
 	_shake = 0.5
 	_burst(Vector2(s.x, s.y - 4), [BOLT_CORE, BOLT_GLOW, BOLT_DEEP], 18, 80.0)
 	_later(0.09, func():
-		_shatter(s, R.spirit)
+		if s.main_k >= 0:
+			_shatter(s, R.spirit)
+		else:
+			_burst(Vector2(s.x, s.y - 6), [Color.WHITE, Kit.GOLD], 12, 35.0)
 		_seen[data.levels[i].id] = true
 		_born[i] = _now()
 		_rise(Vector2(s.x, s.y - 4), R.spirit, 22.0)
@@ -436,6 +467,8 @@ func _leave(k: int) -> float:
 
 ## A freed spirit drifting by its stone.
 func _drift(s: Dictionary, t: float) -> Vector2:
+	if s.main_k < 0:
+		return Vector2(s.x + 9 * sin(t + s.ph), s.y + 7 + 2 * cos(t + s.ph))
 	var age := minf(1.0, (t - _born[s.i]) / 1.2) if _born.has(s.i) else 1.0
 	return Vector2(s.x + sin(t * 0.45 + s.ph) * 12.0, s.y - 14.0 - 16.0 * (1.0 - age) + sin(t * 0.8 + s.ph * 2.0) * 4.0)
 
@@ -520,21 +553,84 @@ func _draw_scene() -> void:
 	_scene.draw_texture(_scene_of(_region).tex, Vector2.ZERO)
 	Art.weather(_scene, R, t)
 	var sp: Array = _spots[_region].duplicate()
+	if _side_label.visible:
+		_draw_paths(sp, t)
 	sp.sort_custom(func(a, b): return a.y < b.y)
 	var slab := Kit.sprite("slab")
 	var slab_top := roundi(slab.get_height() * 0.42)
 	for s in sp:
+		if s.main_k < 0:
+			continue
 		var b: StoneButton = _buttons[s.i]
 		_scene.draw_texture(slab, Vector2(s.x - (slab.get_width() >> 1), s.y - slab_top))
-		if b.locked:
-			var rock := Kit.sprite("rock")
-			_scene.draw_texture(rock, Vector2(s.x - (rock.get_width() >> 1), s.y + 3 - rock.get_height()))
-		elif _is_free(s.i):
+		if _is_free(s.i):
 			_scene.draw_texture(_glow(ci, 0.3), Vector2(s.x - 12, s.y - 5))
 			_scene.draw_texture(_stump, Vector2(s.x - 10, s.y - 8))
 		else:
 			_scene.draw_texture(_glow(ci, 0.16 + 0.05 * sin(t * 1.8 + s.ph)), Vector2(s.x - 12, s.y - 5))
 			_draw_crystal(s.x, s.y, ci, t, s.ph, 1 if b.has_focus() else 0)
+
+
+## Flat stepping stones stay on the ground. A lighter dotted trail climbs to each charm.
+func _draw_paths(sp: Array, t: float) -> void:
+	var previous := {}
+	for s in sp:
+		var branch: bool = s.main_k < 0
+		var origin := _spot_of(s.parent) if branch else previous
+		if not branch:
+			previous = s
+		if origin.is_empty():
+			continue
+		var start := Vector2(origin.x, origin.y - (6 if origin.main_k < 0 else 0))
+		var end := Vector2(s.x, s.y - (6 if branch else 0))
+		var count := roundi(start.distance_to(end) / (4.0 if branch else 7.0))
+		for j in range(1, count):
+			var p := start.lerp(end, float(j) / count).round()
+			if branch:
+				var lit: bool = not _buttons[s.i].locked
+				var glint := (j - int(t * 3)) % 7 == 0
+				_scene.draw_rect(Rect2(p - Vector2.ONE, Vector2(3, 3)), Color("#232237"))
+				_px(_scene, p.x, p.y, (Color.WHITE if glint else Kit.GOLD) if lit else GLASS[3])
+			else:
+				_scene.draw_rect(Rect2(p + Vector2(-2, 0), Vector2(5, 2)), Color("#16192999"))
+				_scene.draw_rect(Rect2(p + Vector2(-1, 0), Vector2(3, 1)), Color("#c1d7ee88"))
+
+
+const CHARM_STAR := ["...#...", "...#...", "..###..", "#######", "..###..", "...#...", "...#..."]
+const CHARM_LOCK := ["..###..", ".#...#.", ".#...#.", "#######", "###.###", "###.###", "#######"]
+const CHARM_DONE := [".......", "......#", ".....##", "#...##.", "##.##..", ".###...", "..#...."]
+
+
+func _draw_charm(s: Dictionary, t: float) -> void:
+	var b: StoneButton = _buttons[s.i]
+	var done := _is_free(s.i)
+	var active := not b.locked and not done
+	var rim := GLASS[3] if b.locked else (BOLT_GLOW if done else Kit.GOLD)
+	var x: int = s.x
+	var y: int = s.y - 6
+	if active:
+		y += roundi(sin(t * 2.5 + s.ph))
+	for side in [-1, 1]:
+		for row in 3:
+			var tip: int = 12 - row * 2
+			for dx in range(5, tip + 1):
+				var wy: int = y - 3 + row * 2 - (dx - 5) / 3
+				_px(_top, x + dx * side, wy + 1, Kit.OUTLINE)
+				_px(_top, x + dx * side, wy, Color.WHITE if active and row == 0 else rim)
+	for dy in range(-7, 8):
+		for dx in range(-7, 8):
+			var d := maxi(maxi(absi(dx), absi(dy)), absi(dx) + absi(dy) - 3)
+			if d <= 7:
+				_px(_top, x + dx, y + dy, Kit.OUTLINE if d == 7 else (rim if d == 6 else GLASS[0]))
+	var glyph := CHARM_LOCK if b.locked else (CHARM_DONE if done else CHARM_STAR)
+	for j in 7:
+		for i in 7:
+			if glyph[j][i] == "#":
+				_px(_top, x + i - 3, y + j - 3, Color.WHITE if active and (i == 3 or j == 3) else rim)
+	if b.has_focus():
+		for side in [-1, 1]:
+			for j in range(-2, 3):
+				_px(_top, x + (13 + absi(j)) * side, y + j, Kit.GOLD)
 
 
 ## A soulstone, its spirit swirling inside; (cx, cy) = the middle of its slab's top face.
@@ -593,6 +689,8 @@ func _draw_top() -> void:
 		_draw_constellation(sh, a, t, c)
 	# the freed spirits
 	for s in _spots[_region]:
+		if s.main_k < 0:
+			_draw_charm(s, t)
 		if not _is_free(s.i):
 			continue
 		var p = _spirit_pos(s, t, a, sh)
@@ -627,7 +725,8 @@ func _draw_top() -> void:
 	var f := get_viewport().gui_get_focus_owner()
 	if f is StoneButton and f.visible:
 		var fs := _spot_of(f.level)
-		_top.draw_texture(Kit.diamond_ring(), Vector2(fs.x - 14, fs.y - 7))
+		if fs.main_k >= 0:
+			_top.draw_texture(Kit.diamond_ring(), Vector2(fs.x - 14, fs.y - 7))
 	_top.draw_set_transform(Vector2.ZERO)
 	# the regions along the top: gold round this one; its colour once all its spirits are out
 	var n := data.chapters.size()
@@ -940,6 +1039,11 @@ func _step(dir: String) -> void:
 	if f == _onward and dir == "right":
 		_go(_region + 1)
 		return
+	if f == _onward and dir == "up":
+		for spot in _spots[_region]:
+			if spot.main_k < 0 and not _buttons[spot.i].locked and not _buttons[spot.i].cleared:
+				_buttons[spot.i].grab_focus()
+				return
 	if _onward.visible and dir == "down" and (f == _onward or (f is StoneButton and _spot_of(f.level).y > 104)):
 		_onward.grab_focus()
 		return
@@ -947,10 +1051,22 @@ func _step(dir: String) -> void:
 		_go_first()
 		return
 	var from := _spot_of(f.level)
+	# Follow the zig-zag in order even when the next stone on this row is closer.
+	if _side_label.visible and from.main_k >= 0 and dir in ["left", "right"]:
+		var adjacent: int = from.main_k + (1 if dir == "right" else -1)
+		for spot in _spots[_region]:
+			if spot.main_k >= 0 and spot.main_k == adjacent:
+				_buttons[spot.i].grab_focus()
+				sound.emit("tick", 1.4)
+				return
 	var v: Vector2 = {"up": Vector2(0, -1), "down": Vector2(0, 1), "left": Vector2(-1, 0), "right": Vector2(1, 0)}[dir]
 	var best := -1
 	var best_score := INF
 	for s in _spots[_region]:
+		if _buttons[s.i].locked:
+			continue
+		if from.main_k >= 0 and s.main_k < 0 and dir != "up":
+			continue
 		var d := Vector2(s.x - from.x, s.y - from.y)
 		var L := d.length()
 		if L < 1.0:

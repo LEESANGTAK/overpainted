@@ -5,7 +5,7 @@ const nameOf=l=>l.ko?.name??l.name;
 const base=FLOW_DATA.baseline, ref=new Map(base.map(l=>[l.id,l]));
 const blank=(levels=base)=>({version:'67-v1',levels:structuredClone(levels),per:12,cost:10});
 let plan=blank(), selected='p-09', ordered, main, focus, view, before;
-let historyStack=[], times=new Map(), fileCount=0;
+let historyStack=[], times=new Map(), fileCount=0, logTrial='';
 const actual=l=>median(times.get(l.id+'|'+signature(l)));
 const options=(pairs,value)=>pairs.map(([k,v])=>'<option value="'+esc(k)+'" '+(k===value?'selected':'')+'>'+esc(v)+'</option>').join('');
 const changed=l=>{
@@ -16,11 +16,12 @@ const changed=l=>{
 };
 const pickButton=l=>'<button data-pick="'+esc(l.id)+'">'+esc(l.number)+'</button>';
 function message(t){$('status').textContent=t}
-function commit(next,id,msg,all=false){
+function commit(next,id,msg,all=false,chapter=null){
   validate(next);
   historyStack.push({plan,selected,chapter:$('chapter').value});
   if(historyStack.length>80)historyStack.shift();
   plan=next;selected=id;
+  if(chapter!==null)$('chapter').value=chapter;
   if(all)$('chapter').value='';
   render();message(msg);
 }
@@ -179,10 +180,16 @@ function render(){
   c.innerHTML=options([['','전 지역'],...new Map(main.map(l=>[l.chapter,l.number.split('-')[0]+' · '+l.region]))],c.value);
   const include=l=>!c.value||l.chapter===c.value;
   view=main.filter(include);before=mains(base).filter(include);
+  const trial=FLOW_DATA.trials[c.value];
+  const route=list=>list.map(l=>esc(l.label||'신규')).join(' → ');
+  $('trial').innerHTML=trial?
+    '기준 번호 순서　'+route(before)+'　/　<b>'+route(view)+'</b><br>지역 내 최대 상승폭　'+Flow.peakRise(before)+' → <b>'+Flow.peakRise(view)+'비트</b>　·　'+
+    (c.value==='coat'?'휴식 판을 앞당기면 마지막 두 판이 연달아 부담스럽지 않은지 살펴보세요.':'밑장과 팔레트를 먼저 접한 뒤, 타격으로 시작하는 방법을 스스로 찾는지 살펴보세요.'):
+    '67-v1에서 시작합니다. 한 지역씩 선택하면 원안과 변경안의 진행 순서와 가장 큰 상승폭을 비교할 수 있습니다.';
   $('per').value=plan.per;$('cost').value=plan.cost;
   $('prev').disabled=view.indexOf(focus)<=0;$('next').disabled=!view.includes(focus)||view.indexOf(focus)===view.length-1;
   $('undo').disabled=!historyStack.length;
-  $('loginfo').textContent=fileCount+'개 파일 · 일치하는 판 '+ordered.filter(l=>actual(l)!=null).length+'개. 기록은 이 창에서만 사용하며 저장 파일에 넣지 않습니다.';
+  $('loginfo').textContent=(logTrial?logTrial+' · ':'')+fileCount+'개 파일 · 일치하는 판 '+ordered.filter(l=>actual(l)!=null).length+'개. 기록은 이 창에서만 사용하며 저장 파일에 넣지 않습니다.';
   summary();plot();spacing();editor();table();
 }
 function saveFile(name,content,type){
@@ -209,14 +216,14 @@ $('undo').onclick=()=>{
 };
 $('reset').onclick=()=>commit(blank(),'p-09','기준 복원 완료',true);
 $('current').onclick=()=>commit(blank(FLOW_DATA.current??base),'p-09',FLOW_DATA.current?'빌드된 작업본을 열었습니다.':'마지막 빌드의 작업본과 기준본이 같습니다.',true);
-$('example').onclick=()=>{
+function compareTrial(chapter){
   const p=blank();
-  for(const [a,b] of [['p-count','p-thin'],['p-palette3','p-scraped']]){
-    const i=p.levels.findIndex(x=>x.id===a),j=p.levels.findIndex(x=>x.id===b);
-    [p.levels[i],p.levels[j]]=[p.levels[j],p.levels[i]];
-  }
-  commit(p,'p-thin','기준에서 3-2 ↔ 3-3, 6-3 ↔ 6-4를 바꾼 예시입니다.',true);
-};
+  const pairs=chapter?[FLOW_DATA.trials[chapter]]:Object.values(FLOW_DATA.trials);
+  for(const pair of pairs)Flow.swapPair(p.levels,pair);
+  commit(p,pairs[0][1],'기준에서 '+pairs.map(pair=>pair.map(id=>ref.get(id).label).join(' ↔ ')).join(', ')+' 순서를 바꿨습니다.',false,chapter);
+}
+for(const button of document.querySelectorAll('[data-trial]'))button.onclick=()=>compareTrial(button.dataset.trial);
+$('example').onclick=()=>compareTrial('');
 $('save').onclick=()=>saveFile('flow-67-v1-'+Date.now()+'.json',JSON.stringify(plan,null,2),'application/json');
 $('load').onclick=()=>$('openFile').click();
 $('openFile').onchange=async e=>{
@@ -230,19 +237,24 @@ $('logbtn').onclick=()=>$('logs').click();
 $('logs').onchange=async e=>{
   const files=Array.from(e.target.files);if(!files.length)return;e.target.value='';
   const groups=new Map();
+  const trials=new Set();
   try{
     const levels=plan.levels;
     for(const file of files){
-      for(const [id,sec] of samples(await file.text(),levels)){
+      const text=await file.text();
+      const first=text.trim().split(/\r?\n/,1)[0];
+      trials.add(first?JSON.parse(first).trial??'':'');
+      if(trials.size>1)return message('실험별로 파일을 나눠 열어 주세요. 이전 집계를 유지합니다.');
+      for(const [id,sec] of samples(text,levels)){
         const key=id+'|'+signature(levels.find(l=>l.id===id));
         if(!groups.has(key))groups.set(key,[]);
         groups.get(key).push(sec);
       }
     }
-    times=groups;fileCount=files.length;render();message('기록 집계 완료');
+    logTrial=[...trials][0];times=groups;fileCount=files.length;render();message('기록 집계 완료');
   }catch{message('JSONL 파일을 확인하세요. 이전 집계가 유지됩니다.')}
 };
-$('clearlogs').onclick=()=>{times.clear();fileCount=0;render();message('기록 집계 초기화 완료')};
+$('clearlogs').onclick=()=>{times.clear();fileCount=0;logTrial='';render();message('기록 집계 초기화 완료')};
 $('csv').onclick=()=>{
   const quote=s=>'"'+(/^[=+@\-\t\r]/.test(s)?"'":'')+s.replaceAll('"','""')+'"';
   const content=Array.from(document.querySelectorAll('tr'),r=>Array.from(r.cells,c=>quote(c.textContent.replace(/ ◆$/,'').trim())).join(',')).join('\r\n');
@@ -260,3 +272,5 @@ $('chart').onkeydown=e=>{
 };
 window.addEventListener('resize',plot);
 render();message('기준본과 동일 · 원본 보호');
+const initial=location.hash.slice(1);
+if(Object.hasOwn(FLOW_DATA.trials,initial))compareTrial(initial);

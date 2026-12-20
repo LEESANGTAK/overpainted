@@ -12,13 +12,17 @@
 <div class="line"><span>고정 기준　<b>67-v1</b>　·　7e6ce61　 /　 메인 64 + Extra 3</span><span id="status" role="status"></span></div>
 <div id="kpis"></div>
 <section>
+<div class="line"><h2>지역별 순서 실험</h2><div class="line">
+<button data-trial="coat">3지역 · 2 ↔ 3</button><button data-trial="palette">6지역 · 3 ↔ 4</button>
+<button id="example">두 지역 함께 보기</button></div></div>
+<p id="trial">67-v1에서 시작합니다. 한 지역씩 선택하면 원안과 변경안의 진행 순서와 가장 큰 상승폭을 비교할 수 있습니다.</p>
 <div class="line"><h2>메인 진행 곡선</h2><div class="line">
 <select id="metric" aria-label="세로축"><option value="bits">선택 부담 · 비트</option><option value="hidden">계속 둘 수 있는 첫 오답</option><option value="par">최소 행동 수</option><option value="time">예상 시간 · 초</option><option value="actual">실측 중앙값 · 초</option></select>
 <select id="chapter" aria-label="지역"></select></div></div>
 <div class="line sub"><span><i>┄</i> 기준본　 <b>━</b> 비교안　 <strong>▲</strong> 부담 급상승　 <em>◆</em> 새 판</span><span id="scale"></span></div>
 <div class="scroll"><div id="chart"></div></div>
 <p id="hint"></p>
-<div class="line"><div><button id="prev">← 이전 판</button> <button id="next">다음 판 →</button></div><div><button id="current">작업본 불러오기</button> <button id="example">순서 변경 예시 · 3 & 6지역</button></div></div>
+<div class="line"><div><button id="prev">← 이전 판</button> <button id="next">다음 판 →</button></div><button id="current">작업본 불러오기</button></div>
 </section>
 <main>
 <section id="editor"></section>

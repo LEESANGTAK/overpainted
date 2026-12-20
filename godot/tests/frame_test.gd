@@ -232,6 +232,35 @@ func _run() -> void:
 	_check(play._ov_extra.visible, "the parent's result card does not offer the extra")
 	play.step_level(1) # from the parent, the next open painting in the list is now the extra
 	_check(play.index == extra_i, "LB/RB stepping skipped the opened extra")
+	game.show_list(parent_i)
+	await _frames()
+	var side: Dictionary = sel._spot_of(extra_i)
+	_check(sel._side_label.visible and side.y < sel._spot_of(parent_i).y - 26, "Extra overlaps main path")
+	_check(sel._buttons[extra_i].info.contains(Strings.t("optional")), "missing optional challenge hint")
+	sel.offer_next_region()
+	await _frames()
+	await _button(JOY_BUTTON_DPAD_UP)
+	_check(root.gui_get_focus_owner() == sel._buttons[extra_i], "cannot reach Extra from onward")
+	await _button(JOY_BUTTON_DPAD_DOWN)
+	_check(root.gui_get_focus_owner() == sel._buttons[parent_i], "cannot return from Extra")
+	var fork := data.index_of("p-redshare")
+	var branch := data.index_of("p-11")
+	var tip := data.index_of("p-12")
+	game.save.best["p-redshare"] = 1
+	game.show_list(fork)
+	await _frames()
+	_check(sel._buttons[tip].disabled and not sel._buttons[branch].disabled, "wrong branch unlock order")
+	await _button(JOY_BUTTON_DPAD_RIGHT)
+	_check(root.gui_get_focus_owner() == sel._buttons[data.next_main(fork)], "main path diverted to Extra")
+	game.save.best["p-11"] = 1
+	game.show_list(fork)
+	await _frames()
+	await _button(JOY_BUTTON_DPAD_UP)
+	_check(root.gui_get_focus_owner() == sel._buttons[branch], "missing first side challenge")
+	await _button(JOY_BUTTON_DPAD_RIGHT)
+	_check(root.gui_get_focus_owner() == sel._buttons[tip], "missing second side challenge")
+	game.save.best.erase("p-redshare")
+	game.save.best.erase("p-11")
 
 	# the chapter-done line: restore every main painting of chapter 1, the last one through play
 	var ch: Dictionary = data.chapters[0]
