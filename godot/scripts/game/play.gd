@@ -65,6 +65,7 @@ var history: Array[PackedByteArray] = []
 var won := false
 var busy := false           ## never set now: a strike's staging plays on while the player goes on (kept for tests)
 var armed_tool := ""        ## "", "tape", or "palette"
+var _palette_miss := false
 var lost_at := 0            ## moves made when the attempt became impossible (0: still possible)
 var turned := false         ## the room has turned
 var hints := 0              ## hints asked for in this attempt
@@ -92,6 +93,8 @@ var _compact := false
 var _tap: Prompt
 var _tap_label: Label
 var _status: Label
+var _level_number: Label
+var _number_fade: Tween
 var _undo: Button
 var _restart: Button
 var _overlay: Control
@@ -145,6 +148,14 @@ func load_level(i: int, restarting := false) -> void:
 		leave()
 	index = i
 	def = data.levels[i]
+	_level_number.text = data.label_of(def)
+	_pause.level_number = _level_number.text
+	if _number_fade:
+		_number_fade.kill()
+	_level_number.modulate.a = 1.0
+	_number_fade = create_tween()
+	_number_fade.tween_interval(1.6)
+	_number_fade.tween_property(_level_number, "modulate:a", 0.0, 0.4)
 	board = Rules.parse_level(def)
 	if board == null:
 		_status.text = "%s: %s" % [def.id, Rules.last_error]
@@ -307,12 +318,11 @@ func place_tape(c: int, via := "click") -> void:
 
 
 func place_palette(c: int, via := "click") -> void:
-	armed_tool = ""
 	if not Rules.can_palette(board, hp, c):
-		if Rules.is_empty(board, hp, c):
-			_note = Strings.t("palette_no")
+		_palette_miss = true
 		_refresh()
 		return
+	armed_tool = ""
 	var src := Rules.palette_sources(board, hp, c)
 	var after := Rules.apply_palette(board, hp, c)
 	var sounds := [["palette", 1.0]]
@@ -507,8 +517,9 @@ func _advance(chapter_just_done: bool, first_cross: bool) -> void:
 
 
 func _refresh() -> void:
-	view.show_state(board, hp)
+	# show_state syncs the tray, so it must see this board's input state.
 	view.interactive = not won and not busy and not Rules.is_ruined(board, hp)
+	view.show_state(board, hp)
 	view.set_armed_tool(armed_tool)
 	view.set_cursor(cursor if cursor_active and not won else -1)
 	view.set_guide(_guide())
@@ -516,7 +527,9 @@ func _refresh() -> void:
 	_restart.disabled = history.is_empty() and armed_tool == ""
 	_next.disabled = _next_open() < 0
 	_prev.disabled = _next_open(-1) < 0
-	_status.text = _note
+	if armed_tool != "palette":
+		_palette_miss = false
+	_status.text = Strings.t("palette_no") if _palette_miss else _note
 	if won:
 		return
 	if turned and _note == "":
@@ -735,6 +748,13 @@ func _build() -> void:
 	# shoulder button that works them; the menu (back to the list) under > (designer, 2026-12-14).
 	_prev = PixelStage.icon_button(ICON_BACK, func(): step_level(-1))
 	_prev.position = Vector2(6, 6)
+	_level_number = PixelStage.label("", true, Kit.GOLD)
+	_level_number.position = Vector2(0, 4)
+	_level_number.size = Vector2(Kit.FW, 16)
+	_level_number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_level_number.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_level_number.add_theme_constant_override("outline_size", 2)
+	f.add_child(_level_number)
 	_back = PixelStage.icon_button(ICON_MENU, open_pause)
 	_back.position = Vector2(Kit.FW - 22, 26)
 	_next = PixelStage.icon_button(ICON_NEXT, func(): step_level(1))

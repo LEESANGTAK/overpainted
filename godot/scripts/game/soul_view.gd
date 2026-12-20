@@ -111,6 +111,8 @@ var _sealed: Image
 var _sealed_cracks: Array[Vector2i] = []
 var _ice: Image
 var _rock: Image
+var _rock_preview: Image
+var _palette_cells: Array[int] = []
 var _hole: Image
 var _cache := {}                ## dithered stamps (floor light, scorch, glow), by key
 var _shades := []               ## full-screen dither of SHADE, by level 0..16
@@ -197,6 +199,12 @@ func _load_art() -> void:
 	_sealed = _image("sealed")
 	_ice = _image("ice")
 	_rock = _image("rock")
+	_rock_preview = _rock.duplicate()
+	for y in _rock_preview.get_height():
+		for x in _rock_preview.get_width():
+			var pixel := _rock_preview.get_pixel(x, y)
+			pixel.a *= 0.7
+			_rock_preview.set_pixel(x, y, pixel)
 	# the crystal as a shade map: its greys, darkest to lightest, spread over the spirit's four shades;
 	# near-black is the outline, near-white the glass's gleam
 	var cry := _image("crystal")
@@ -400,6 +408,7 @@ func show_state(b: Rules.Board, state: PackedByteArray) -> void:
 
 
 func _new_board() -> void:
+	_hover = -1
 	_ghost.clear()
 	_events.clear()
 	_cues.clear()
@@ -419,6 +428,11 @@ func _new_board() -> void:
 
 
 func _build_objs() -> void:
+	_palette_cells.clear()
+	if Rules.palette_left(board, hp) > 0:
+		for c in board.w * board.h:
+			if Rules.can_palette(board, hp, c):
+				_palette_cells.append(c)
 	_objs.resize(board.w * board.h)
 	for c in board.w * board.h:
 		var old = _objs[c]
@@ -955,19 +969,74 @@ func _draw_floor(t: float) -> void:
 		_blend(im, at.x - 12, at.y - 6)
 	# the pointer (or a finger held down) over an empty cell, and the lanes it would strike along
 	var live := interactive and not _dry > 0.5
-	if _drag_kind != "" and _drag_cell >= 0:
-		_shade_top(_drag_cell, 0.5, GOLD)
-	elif armed_tool != "":
-		if _hover >= 0 and live:
-			_shade_top(_hover, 0.35, GOLD)
+	var tool := _drag_kind if _drag_kind != "" else armed_tool
+	if tool != "":
+		if not live:
+			return
+		var target := _tool_target()
+		if tool == "palette":
+			for cell in _palette_cells:
+				_shade_top(cell, 0.5 if cell == target else 0.18, GOLD)
+				_outline(cell, GOLD)
+		elif target >= 0 and Rules.can_tape(board, hp, target):
+			var pos := _center(target)
+			_shade_top(target, 0.18, GOLD)
+			_blend(_rock_preview, pos.x - (_rock.get_width() >> 1), pos.y + 2 - _rock.get_height())
+			if show_sight:
+				_draw_blocked_lanes(target)
 	else:
 		var c := _held if _held >= 0 else _hover
 		if c >= 0 and live and Rules.probe(board, hp, c) != null:
 			_shade_top(c, 0.5 if _held >= 0 else 0.25, HOVER)
 			if show_sight:
 				_sight(c)
-	if cursor >= 0 and show_sight and live and armed_tool == "" and Rules.probe(board, hp, cursor) != null:
+	if cursor >= 0 and show_sight and live and tool == "" and Rules.probe(board, hp, cursor) != null:
 		_sight(cursor)
+
+
+func _tool_target() -> int:
+	if _drag_kind != "":
+		return _drag_cell
+	if cursor >= 0:
+		return cursor
+	return _held if _held >= 0 else _hover
+
+
+## A stone cuts sight only if an empty strike cell faces a tile across it.
+## Trace back from each visible tile to the last open square on the other side.
+func _blocked_lanes(c: int) -> Array[Vector2i]:
+	var lanes: Array[Vector2i] = []
+	var origin := Vector2i(c % board.w, c / board.w)
+	var bounds := Rect2i(0, 0, board.w, board.h)
+	for ray in Rules.probe(board, hp, c).rays:
+		if ray.tile < 0:
+			continue
+		var step := Rules.DIRS[ray.dir]
+		var p := origin - step
+		var source := -1
+		while bounds.has_point(p) and Rules.is_empty(board, hp, p.y * board.w + p.x):
+			source = p.y * board.w + p.x
+			p -= step
+		if source >= 0:
+			lanes.append(Vector2i(source, ray.end))
+	return lanes
+
+
+func _draw_blocked_lanes(c: int) -> void:
+	var at := _center(c)
+	for lane in _blocked_lanes(c):
+		var src := _center(lane.x)
+		var dst := _center(lane.y)
+		var dir := (src - at).sign()
+		# A bright incoming line stops at a gold bar. Dots lead to the hidden tile.
+		var stop := at + dir * Vector2i(9, 5)
+		_line(src.x, src.y + 1, stop.x, stop.y + 1, STONE_LO)
+		_line(src.x, src.y, stop.x, stop.y, BOLT_CORE)
+		var cross := dir * Vector2i(4, -2)
+		for dy in [-1, 1, 0]:
+			_line(stop.x - cross.x, stop.y - cross.y + dy, stop.x + cross.x, stop.y + cross.y + dy, GOLD if dy == 0 else LETTERBOX)
+		for x in range(8, absi(dst.x - at.x), 4):
+			_put(at.x - dir.x * x, at.y - dir.y * (x / 2), BOLT_CORE)
 
 
 ## Faint light along the rows and columns a strike on c would run.

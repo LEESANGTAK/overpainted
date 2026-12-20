@@ -81,6 +81,7 @@ var _stick_at := 0.0
 var _press := false
 var _press_at := Vector2.ZERO
 var _swiped := false
+var _pressed_region := -1
 
 # art
 var _cry := []
@@ -631,7 +632,7 @@ func _draw_top() -> void:
 	# the regions along the top: gold round this one; its colour once all its spirits are out
 	var n := data.chapters.size()
 	for r in n:
-		var cx := FW / 2 + (r * 2 - (n - 1)) * 6
+		var cx := _marker_x(r)
 		var full: bool = _stars.has(data.chapters[r].id)
 		var cc: Array = Kit.SPIRIT[Art.region(r).spirit]
 		var some := false
@@ -854,6 +855,25 @@ func _tick_fx(t: float, dt: float) -> void:
 
 # ---------- input ----------
 
+func _marker_x(r: int) -> int:
+	return FW / 2 + (r * 2 - (data.chapters.size() - 1)) * 6
+
+
+func _region_at(pos: Vector2) -> int:
+	var p := _stage.frame.get_global_transform_with_canvas().affine_inverse() * pos
+	if p.y >= 0 and p.y < 15:
+		for r in data.chapters.size():
+			if p.x >= _marker_x(r) - 6 and p.x < _marker_x(r) + 6:
+				return r
+	# The first and last stone buttons start 18 pixels from the edges.
+	if absf(p.y - 86) < 13:
+		if p.x >= 0 and p.x < 18 and _region > 0:
+			return _region - 1
+		if p.x >= FW - 18 and p.x < FW and _region + 1 < data.chapters.size():
+			return _region + 1
+	return -1
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_visible_in_tree() or not event.is_pressed() or event.is_echo():
 		return
@@ -893,10 +913,17 @@ func _input(event: InputEvent) -> void:
 				_press = true
 				_swiped = false
 				_press_at = event.position
+				_pressed_region = _region_at(event.position)
+				if _pressed_region >= 0:
+					get_viewport().set_input_as_handled()
 			else:
 				_press = false
-				if _swiped:
-					_swiped = false # (the release still reaches the stone, which forgot its press: nothing opens)
+				if _pressed_region >= 0:
+					if not _swiped and _region_at(event.position) == _pressed_region:
+						_go(_pressed_region)
+					_pressed_region = -1
+					get_viewport().set_input_as_handled()
+				_swiped = false
 	elif event is InputEventMouseMotion and _press and not _swiped:
 		var dx: float = (event.position.x - _press_at.x) / k
 		if absf(dx) >= SWIPE:

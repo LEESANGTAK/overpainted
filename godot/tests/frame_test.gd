@@ -81,6 +81,10 @@ func _start_game() -> void:
 
 func _solve(play: Control) -> void:
 	for m in Solver.analyze(play.board).solution:
+		if m.get("palette", false):
+			play.arm_tool("palette")
+		elif m.get("tape", false):
+			play.arm_tool("tape")
 		await play._on_cell_pressed(m.cell)
 
 
@@ -122,6 +126,7 @@ func _run() -> void:
 	await _button(JOY_BUTTON_A)
 	await _frames()
 	_check(play.visible and play.index == 0 and not game.select.visible, "A on Play did not open the first board")
+	_check(play._level_number.text == "1-1" and play._level_number.modulate.a > 0, "missing entry number")
 
 	# restore it: the best is saved, Menu goes back to the list, which marks it restored
 	await _solve(play)
@@ -132,6 +137,7 @@ func _run() -> void:
 	# Menu opens the pause menu over the board (Menu again closes it); View goes straight to the list
 	await _button(JOY_BUTTON_START)
 	_check(play.visible and play._pause.visible, "Menu did not open the pause menu")
+	_check(play._pause.title.text.ends_with("1-1"), "missing pause number")
 	await _button(JOY_BUTTON_START)
 	_check(play.visible and not play._pause.visible, "Menu again did not close the pause menu")
 	await _button(JOY_BUTTON_BACK)
@@ -169,6 +175,19 @@ func _run() -> void:
 	await _frames(5)
 	_check(not play.visible, "the stone under a swipe opened its board")
 	_check(sel._region == 1, "a swipe did not move to the next region (%d)" % sel._region)
+	var transform: Transform2D = sel._stage.frame.get_global_transform_with_canvas()
+	for target in [[Vector2(4, 86), 0], [Vector2(252, 86), 1], [Vector2(sel._marker_x(5), 6), 5]]:
+		at = transform * target[0]
+		await _mouse_button(at, true)
+		await _mouse_button(at, false)
+		_check(sel._region == target[1], "map tap failed at %s" % str(target[0]))
+	at = transform * Vector2(252, 86)
+	var drag := transform * Vector2(200, 86)
+	await _mouse_button(at, true)
+	await _mouse_motion(drag, drag - at)
+	await _mouse_motion(at, at - drag)
+	await _mouse_button(at, false)
+	_check(sel._region == 6 and not play.visible, "arrow swipe counted twice")
 	sel.refresh(0)
 	await _frames(3)
 	at = sel._buttons[0].get_global_rect().get_center()
@@ -243,6 +262,21 @@ func _run() -> void:
 		waited += 1
 	_check(play.index == first_next and not play.won, "the next board did not open after the clear (at %d)" % play.index)
 	_check(not play._overlay.visible, "the result card showed on an advancing clear")
+	# Click the tray before any other input can refresh it on the new board.
+	var palette_first := data.index_of("p-palette1")
+	game.open_level(palette_first)
+	await _solve(play)
+	for frame in 600:
+		if play.index != palette_first:
+			break
+		await process_frame
+	_check(play.index == data.index_of("p-palette2"), "6-1 did not advance to 6-2")
+	var tray: Control = play.view._tray
+	_check(tray.interactive and tray.palette_left == 1, "6-2 palette disabled on entry")
+	at = tray.get_global_rect().get_center()
+	await _mouse_button(at, true)
+	await _mouse_button(at, false)
+	_check(play.armed_tool == "palette", "6-2 palette ignored first click")
 	play.auto_advance = false
 
 	# settings (in the menu's options): language and sight preview, kept across a restart

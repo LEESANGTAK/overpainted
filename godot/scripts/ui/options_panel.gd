@@ -18,6 +18,7 @@ const PixelStage := preload("res://scripts/ui/pixel_stage.gd")
 
 var save
 var pause := false
+var level_number := ""
 
 var title: Label
 var lang_label: Label
@@ -59,6 +60,8 @@ func shut() -> void:
 
 func refresh() -> void:
 	title.text = Strings.t("pause" if pause else "menu_options")
+	if pause and not level_number.is_empty():
+		title.text += "  " + level_number
 	lang_label.text = Strings.t("language")
 	lang.text = Strings.t("lang_button")
 	sight.text = Strings.t("sight")

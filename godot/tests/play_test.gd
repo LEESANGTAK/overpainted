@@ -1,5 +1,5 @@
 extends SceneTree
-## Plays every level that needs no tools through the real play screen, clicking the solver's line cell
+## Plays every level through the real play screen, clicking the solver's line cell
 ## by cell (with the strike animation), and checks the win, the strike count, undo and restart.
 ##   godot --headless --path godot --script res://tests/play_test.gd
 ##   godot --path godot --script res://tests/play_test.gd -- shots=<folder>   (also saves screenshots)
@@ -68,6 +68,48 @@ func _run() -> void:
 			_fail("%s: restart" % def.id)
 		played += 1
 	# tool tray visibility, arm/cancel cycle, drag placement, and undo
+	play.load_level(play.data.index_of("p-palette1"))
+	play.arm_tool("palette")
+	if play.view._palette_cells != [1, 5, 7]:
+		_fail("6-1: expected all three valid palette cells")
+	play._on_cell_pressed(2) # only blue
+	if play.armed_tool != "palette" or play.view.armed_tool != "palette" or play._status.text.is_empty():
+		_fail("6-1: invalid target lost the palette or its feedback")
+	if play.hp != play.board.init_hp or not play.history.is_empty():
+		_fail("6-1: invalid palette changed the board")
+	play.disarm_tool()
+	if not play._status.text.is_empty():
+		_fail("6-1: cancelled palette left a message")
+	play.arm_tool("palette")
+	play._on_cell_pressed(2)
+	play._on_cell_pressed(1)
+	if play.armed_tool != "" or play.history.size() != 1 or Rules.palette_left(play.board, play.hp) != 0:
+		_fail("6-1: retry without rearming failed")
+	play.load_level(play.data.index_of("p-mask"))
+	play.arm_tool("tape")
+	play.view.set_cursor(5)
+	play.view.show_sight = true
+	play.view._draw_floor(0.0)
+	if play.view._tool_target() != 5:
+		_fail("7-1: preview did not follow cursor")
+	play.view.set_cursor(-1)
+	play.view._hold(5)
+	if play.view._tool_target() != 5:
+		_fail("7-1: preview did not follow held cell")
+	play.view._let_go(-1)
+	var pos: Vector2 = play.view.get_global_transform_with_canvas() * play.view.center_of(5)
+	play.view._on_tray_drag_started("tape", pos, false)
+	if play.view._tool_target() != 5:
+		_fail("7-1: preview did not follow tray drag")
+	play.view._on_tray_drag_ended("tape", pos, false, true)
+	play.arm_tool("tape")
+	if play.view._blocked_lanes(5) != [Vector2i(6, 4)] or not play.view._blocked_lanes(8).is_empty():
+		_fail("7-1: incorrect blocked directions")
+	if play.hp != play.board.init_hp or not play.history.is_empty() or Rules.probe(play.board, play.hp, 6).hits.size() != 3:
+		_fail("7-1: preview changed the board")
+	play._on_cell_pressed(5)
+	if Rules.probe(play.board, play.hp, 6).hits.size() != 2:
+		_fail("7-1: placed stone did not block the third hit")
 	play.load_level(0)
 	if play.view._tray.visible:
 		_fail("tool tray visible on a level with no tools")
