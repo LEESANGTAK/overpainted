@@ -1,6 +1,6 @@
 extends RefCounted
-## A region's guardian: it takes shape over its finished constellation, moves, and scatters back into the
-## stars (level_select.gd). On the 256x160 screen's pixels; local coordinates have their origin at the chest.
+## A region's guardian: it takes shape where its constellation will be, moves, and scatters into the stars
+## as the freed spirits reach them (level_select.gd). On the 256x160 screen's pixels; local coordinates have their origin at the chest.
 const Art := preload("res://scripts/game/region_art.gd")
 const Kit := preload("res://scripts/ui/pixel_kit.gd")
 const HALF := Vector2(56, 48)

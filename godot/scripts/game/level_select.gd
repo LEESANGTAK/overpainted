@@ -3,8 +3,9 @@ extends Control
 ## spirits from soulstones. Each chapter is a region, one screen of it, its boards' soulstones scattered
 ## over the ground in play order, left to right. The region starts in the dark; every freed spirit stays,
 ## drifting by its broken stone and lighting the ground round it, and the dark lifts a little with each
-## one. With every main board of the chapter cleared the spirits rise one by one into the sky and become
-## the region's constellation, which stays there; its guardian takes shape over it for a moment. Winged charms mark optional side paths.
+## one. With every main board of the chapter cleared the region's guardian appears in the sky; the spirits
+## rise to it one by one and, as it dissolves, become the stars of its constellation, which stays there.
+## Winged charms mark optional side paths.
 ##
 ## A board cleared since the list was last on screen is freed here, in front of the player: the lightning
 ## strikes its stone, the stone breaks and the spirit comes out (then the constellation, if that was the
@@ -33,10 +34,12 @@ const FW := 256
 const FH := 160
 const SWIPE := 28.0      ## art pixels sideways a press must move to change the region (less is a tap)
 const LEAVE0 := 0.7      ## the ending: the first spirit leaves for the sky this long after it starts...
+const LEAVE_TO_GUARDIAN := 1.4 ## (where a guardian appears first: once it has taken shape)
+const LEAVE_WITHIN := 1.4 ## (and there all have left within this time, so it is still there to meet them)
 const LEAVE_EVERY := 0.32  ## ...the next ones this much later each...
 const FLY := 1.4         ## ...and each one takes this long to get there
-const GUARDIAN_AT := 1.08  ## the guardians' own clock: they begin to show here...
-const GUARDIAN_END := 4.1  ## ...and are back among the stars here
+const GUARDIAN_AT := 0.9   ## the guardians' own clock (they show from 1.08, dissolve from 2.8, end at 4.1): where
+const GUARDIAN_PACE := 0.75 ## it stands when the ending starts, and how fast it runs, so they dissolve as the spirits land
 const MAX_LIGHTS := 24
 const BOLT_CORE := Color("#f4fbff")
 const BOLT_GLOW := Color("#7cc0ff")
@@ -66,7 +69,7 @@ var _seen := {}          ## level id -> true: its spirit is out on screen (else 
 var _stars := {}         ## chapter id -> true: its constellation is in the sky
 var _end_at := {}        ## chapter index -> when its ending began (absent: long ago)
 var _guardians := {}     ## chapter index -> its guardian (made when its ending first needs it)
-var _guardian_cued := false
+var _cues := 0           ## the ending's sounds already played: the guardian's, then the constellation's
 var _ceremony := false   ## the ending plays before anything is offered (celebrate)
 var _focus_index := 0    ## the board refresh() put the focus on
 var _born := {}          ## level index -> when its spirit came out here
@@ -182,7 +185,9 @@ func _skip_ending() -> void:
 	if _ending(_region, _now()) < 0.0:
 		return # (the last stone is still breaking)
 	_end_at[_region] = _now() - _ending_length(_region) * pace
-	_guardian_cued = true
+	if _cues < 2:
+		sound.emit("s_clear", 1.0)
+	_cues = 2
 	for s in _spots[_region]:
 		_popped[_pop_key(s)] = true
 	_finish_ceremony()
@@ -439,10 +444,14 @@ func _process(delta: float) -> void:
 		else:
 			_maybe_end()
 	var a := _ending(_region, t)
-	if not _guardian_cued and a >= _lines_end(_region) and a < 1e8:
-		_guardian_cued = true
-		if _guardian_of(_region) != null:
-			sound.emit("s_spirit", 0.8)
+	if a < 1e8:
+		if _cues == 0 and a >= 0.2:
+			_cues = 1
+			if _guardian_of(_region) != null:
+				sound.emit("s_spirit", 0.8)
+		if _cues == 1 and a >= _lines_start(_region):
+			_cues = 2
+			sound.emit("s_clear", 1.0)
 	if _ceremony and a >= _ending_length(_region):
 		_finish_ceremony()
 	_tick_fx(t, dt)
@@ -497,12 +506,11 @@ func _maybe_end() -> void:
 			return
 	_stars[ch.id] = true
 	_end_at[_region] = _now()
-	_guardian_cued = false
+	_cues = 0
 	if save.pending_grove.has(ch.id):
 		save.pending_grove.erase(ch.id)
 		save.save_file()
 	_busy_until = _now() + (LEAVE0 + 1.0) * pace
-	_later(0.6, func(): sound.emit("s_clear", 1.0))
 
 
 # ---------- what is where ----------
@@ -514,14 +522,22 @@ func _ending(r: int, t: float) -> float:
 	return (t - _end_at[r]) / pace if _end_at.has(r) else 1e9
 
 
-## When the last line of the constellation is drawn, and when the whole ending is over (seconds into it).
-func _lines_end(r: int) -> float:
-	var sh := Art.shape(r, data.mains_of(data.chapters[r]).size())
-	return _leave(sh.pts.size() - 1) + FLY + 0.3 + sh.edges.size() * 0.22 + 0.1
+## When the first line of the constellation is drawn, and when the whole ending is over (seconds into it).
+func _lines_start(r: int) -> float:
+	return _leave(_mains(r) - 1, r) + FLY + 0.3
 
 
 func _ending_length(r: int) -> float:
-	return _lines_end(r) + (GUARDIAN_END - GUARDIAN_AT if _guardian_of(r) != null else 0.4)
+	return _lines_start(r) + Art.shape(r, _mains(r)).edges.size() * _line_every(r) + 0.5
+
+
+## One line after another; an intricate shape is not drawn for longer than a plain one.
+func _line_every(r: int) -> float:
+	return minf(0.22, 2.0 / Art.shape(r, _mains(r)).edges.size())
+
+
+func _mains(r: int) -> int:
+	return data.mains_of(data.chapters[r]).size()
 
 
 ## The demo's five regions each have a guardian; the later ones have none yet.
@@ -541,8 +557,10 @@ func _pop_key(s: Dictionary) -> String:
 	return "%d:%d:%f" % [_region, s.main_k, _end_at.get(_region, 0.0)]
 
 
-func _leave(k: int) -> float:
-	return LEAVE0 + k * LEAVE_EVERY
+func _leave(k: int, r := _region) -> float:
+	if _guardian_of(r) == null:
+		return LEAVE0 + k * LEAVE_EVERY
+	return LEAVE_TO_GUARDIAN + k * minf(LEAVE_EVERY, LEAVE_WITHIN / maxf(1.0, _mains(r) - 1.0))
 
 
 ## A freed spirit drifting by its stone.
@@ -766,9 +784,9 @@ func _draw_top() -> void:
 	var a := _ending(_region, t)
 	var sh := Art.shape(_region, data.mains_of(data.chapters[_region]).size())
 	if a >= 0.0:
-		_draw_constellation(sh, a, t, c)
 		if a < _ending_length(_region):
-			_guardian_draw(a - _lines_end(_region) + GUARDIAN_AT)
+			_guardian_draw(GUARDIAN_AT + a * GUARDIAN_PACE)
+		_draw_constellation(sh, a, t, c)
 	# the freed spirits
 	for s in _spots[_region]:
 		if s.main_k < 0:
@@ -863,36 +881,41 @@ func _spx(x: int, y: int, col: Color) -> void:
 		_top.draw_rect(Rect2(x, y, 1, 1), col)
 
 
-## The constellation: stars as the spirits arrive, then its lines drawn in one after another, dotted.
+## The constellation: stars as the spirits arrive, then its lines drawn in one after another.
 func _draw_constellation(sh: Dictionary, a: float, t: float, c: Array) -> void:
 	var n: int = sh.pts.size()
-	var lines0 := _leave(n - 1) + FLY + 0.3
+	var boards := _mains(_region)
+	var lines0 := _lines_start(_region)
+	var every := _line_every(_region)
+	var bright: Array = sh.get("bright", [0, n - 1])
 	for e in sh.edges.size():
-		var k := clampf((a - lines0 - e * 0.22) / 0.3, 0.0, 1.0)
+		var k := clampf((a - lines0 - e * every) / 0.3, 0.0, 1.0)
 		if k <= 0.0:
 			continue
 		var p0 := Art.star_at(sh, sh.edges[e][0])
 		var p1 := Art.star_at(sh, sh.edges[e][1])
 		var L := maxi(absi(p1.x - p0.x), absi(p1.y - p0.y))
-		var glint := fmod(t * 0.5 + e * 0.37, 1.0) * L
-		for i in range(2, L - 1):
+		var glint := fmod(t * 0.5 + e * 0.37, 1.0 if n == boards else 5.0) * L # (now and then, where the lines are many)
+		for i in range(1, L):
 			if float(i) / L > k:
 				break
 			var x := roundi(p0.x + (p1.x - p0.x) * float(i) / L)
 			var y := roundi(p0.y + (p1.y - p0.y) * float(i) / L)
-			if i % 3 != 2:
-				_spx(x, y, c[1])
+			_spx(x, y, c[1])
 			if absf(i - glint) < 1.0:
 				_spx(x, y, c[3])
 	for k in n:
-		var since := a - _leave(k) - FLY
+		var small := k >= boards # not a spirit's star: the guardian leaves these as it scatters
+		var since := a - ((lines0 - 0.9 + (k - boards) * 0.04) if small else _leave(k) + FLY)
 		if since < 0.0:
 			continue
 		var p := Art.star_at(sh, k)
 		var tw := sin(t * 2.1 + k * 1.7)
-		var big := k == 0 or k == n - 1
+		var big := bright.has(k)
 		var pop := maxf(0.0, 1.0 - since / 0.4)
 		_spx(p.x, p.y, Color.WHITE if tw > 0.5 or pop > 0.0 else c[3])
+		if small:
+			continue
 		if tw > -0.3 or big or pop > 0.0:
 			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 				_spx(p.x + d.x, p.y + d.y, c[2])
