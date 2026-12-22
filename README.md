@@ -8,7 +8,7 @@
 Godot F5와 웹 빌드의 기본 레벨은 개선판(본편 64판, 선택 8판, `godot/data/flow-v2.json`)입니다. Windows에서는 [flow-v2.cmd](flow-v2.cmd)로도 실행할 수 있습니다. 판을 고치려면 `tools/build-flow-v2.mjs`를 편집하고 실행합니다. [지역별 변경 이유와 테스트 결과](docs/flow-v2.md)를 참고하세요.
 
 ## 플레이 테스트 해주시는 분께
-**https://leesangtak.github.io/overpainted/** 를 열고 플레이한 다음, 탭을 닫으면 끝입니다. 기록은 자동으로 전송됩니다.
+**https://leesangtak.github.io/overpainted/play/** 를 열고 플레이한 다음, 탭을 닫으면 끝입니다. 기록은 자동으로 전송됩니다.
 (디자이너용 셋업: [docs/playtest-setup.md](docs/playtest-setup.md))
 
 <details><summary>링크 대신 직접 받아서 실행하는 방법</summary>
