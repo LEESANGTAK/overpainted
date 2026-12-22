@@ -7,11 +7,23 @@ const Art := preload("res://scripts/game/region_art.gd")
 const BACKGROUND := preload("res://art/soul/title_grove.png")
 const SKY := preload("res://art/soul/grove.gdshader")
 
-# Fixed homes in grove pixels. The stag lives in the background painting.
-const HOMES := [
-	Vector2(554,137), Vector2(114,36), Vector2(229,65), Vector2(424,32), Vector2(543,49),
-	Vector2(169,84), Vector2(218,20), Vector2(470,83), Vector2(34,64), Vector2(600,85)
+# Each region's place in the sky (the middle of its constellation, in grove pixels), its size and how near it
+# hangs (designer, 2026-12-22): the intricate ones large, bright and warm, the plain ones small and sunk into
+# the blue of the night, so the sky has depth. `turn` tilts the later ones, whose shapes are wide and flat.
+const SKY_MAP := [
+	{"at": Vector2(388, 64), "size": 2.64, "near": 1.0, "turn": 0.0},    # stag
+	{"at": Vector2(224, 98), "size": 1.15, "near": 0.55, "turn": 0.0},   # koi
+	{"at": Vector2(152, 28), "size": 0.8, "near": 0.25, "turn": 0.0},    # owl
+	{"at": Vector2(588, 98), "size": 0.95, "near": 0.45, "turn": 0.0},   # bat
+	{"at": Vector2(528, 44), "size": 1.7, "near": 0.8, "turn": 0.0},     # eagle
+	{"at": Vector2(302, 100), "size": 0.62, "near": 0.15, "turn": 0.35},
+	{"at": Vector2(36, 17), "size": 0.72, "near": 0.3, "turn": -0.22},
+	{"at": Vector2(486, 104), "size": 0.66, "near": 0.25, "turn": -0.38},
+	{"at": Vector2(258, 38), "size": 1.55, "near": 0.7, "turn": -0.3},
+	{"at": Vector2(612, 19), "size": 0.6, "near": 0.1, "turn": 0.35},
 ]
+const NEAR_LIGHT := Color(1, 0.78, 0.44)
+const FAR_LIGHT := Color(0.40, 0.55, 0.80)
 const FLOWERS := [Vector2(104, 110), Vector2(142, 115), Vector2(149, 122), Vector2(160, 115), Vector2(174, 171), Vector2(10, 154)]
 var paused := false
 var _sky := ShaderMaterial.new()
@@ -33,28 +45,27 @@ func _init() -> void:
 	add_child(plate)
 
 
+## A soft dusk over the trees behind the title, so it reads (main_menu.gd).
 func shadow() -> Image:
 	var im := Image.create_empty(256, 160, false, Image.FORMAT_RGBA8)
-	for y in range(40, 94):
-		for x in range(76, 180):
-			var d := absi(x - 128) + absi(y - 67) * 2
-			im.set_pixel(x, y, Color(0.01, 0.02, 0.055, clampf((52.0 - d) / 18.0, 0.0, 0.60)))
+	for y in range(44, 100):
+		for x in 256:
+			var d := Vector2((x - 128) / 128.0, (y - 72) / 26.0).length()
+			im.set_pixel(x, y, Color(0.01, 0.02, 0.055, 0.62 * (1.0 - smoothstep(0.55, 1.0, d))))
 	return im
 
 
 func _constellation(i: int, n: int) -> Dictionary:
-	var shape := Art.shape(i, n)
+	var home: Dictionary = SKY_MAP[i]
+	var shape: Dictionary = Art.shape(i, n)
+	var raw: Array = shape.pts.map(func(p): return Vector2(p[0], p[1]))
+	var bounds := Rect2(raw[0], Vector2.ZERO)
+	for p in raw:
+		bounds = bounds.expand(p)
 	var points := PackedVector2Array()
-	var bounds := Rect2(Vector2(Art.star_at(shape, 0)), Vector2.ZERO)
-	for k in n:
-		bounds = bounds.expand(Vector2(Art.star_at(shape, k)))
-	var scale_px := 1.5 if i < 5 else 0.92
-	for k in n:
-		var local := Vector2(Art.star_at(shape, k)) - bounds.get_center()
-		if i >= 5:
-			local = local.rotated([0.35, -0.22, -0.38, -0.4, 0.35][i-5])
-		points.append((HOMES[i] + local * scale_px).round())
-	return {"points": points, "edges": shape.edges, "index": i}
+	for p: Vector2 in raw:
+		points.append((home.at + (p - bounds.get_center()).rotated(home.turn) * home.size).round())
+	return {"points": points, "edges": shape.edges, "bright": shape.get("bright", [0, raw.size() - 1]), "near": home.near, "index": i}
 
 
 func refresh(data, save) -> void:
@@ -69,11 +80,7 @@ func refresh(data, save) -> void:
 			if save.cleared(level.id):
 				solved += 1
 		var done: bool = not levels.is_empty() and data.chapter_cleared(ch, save)
-		if i >= HOMES.size():
-			continue
-		if i == 0:
-			_sky.set_shader_parameter("stag", done) # (the stag's stars are in the painting)
-		elif done:
+		if done and i < SKY_MAP.size():
 			_signs[ch.id] = _constellation(i, levels.size())
 	_lights = mini(solved, 36)
 	_sky.set_shader_parameter("progress", sqrt(float(solved) / maxi(total, 1)))
@@ -109,22 +116,35 @@ func _draw() -> void:
 			p.x = 640 - p.x
 		p += Vector2(sin(phase) * 4, cos(phase * 0.6) * 7).round()
 		_star(p, 0.55 + 0.4 * sin(phase * 1.3))
-	for id in _signs:
-		_draw_constellation(_signs[id])
+	# far to near
+	var signs := _signs.values()
+	signs.sort_custom(func(a, b): return a.near < b.near)
+	for sign in signs:
+		_draw_constellation(sign)
 
 
 func _draw_constellation(sign: Dictionary) -> void:
 	var points: PackedVector2Array = sign.points
+	var near: float = sign.near
 	var pulse := pow(maxf(0, cos(_time * 0.7 - sign.index * 2.4)), 8.0)
-	var a := 0.74 + 0.26 * pulse
+	var light := FAR_LIGHT.lerp(NEAR_LIGHT, smoothstep(0.05, 1.0, near))
+	var line := lerpf(0.2, 0.5, near) + 0.2 * near * pulse
 	for edge in sign.edges:
-		draw_line(points[edge[0]], points[edge[1]], Color(1, 0.76, 0.4, 0.42 + 0.32 * pulse), 1)
+		draw_line(points[edge[0]], points[edge[1]], Color(light, line), 1)
 	for i in points.size():
-		_star(points[i], a)
-		if i == 0 or i == points.size() - 1:
+		var p := points[i]
+		if near < 0.4: # far off: a point, no more
+			draw_rect(Rect2(p - Vector2.ONE, Vector2(2, 2)), Color(light.lightened(0.25), 0.45 + near * 0.5))
+			continue
+		var a := lerpf(0.5, 0.85, near) + 0.15 * pulse
+		_star(p, a)
+		if sign.bright.has(i):
+			if near > 0.9:
+				draw_circle(p, 7, Color(1, 0.65, 0.16, a * 0.08))
+				draw_rect(Rect2(p - Vector2(1, 1), Vector2(3, 3)), Color(1, 0.95, 0.78, a))
 			for axis in [Vector2.RIGHT, Vector2.DOWN]:
-				var ray: Vector2 = axis * (2.5 + pulse * 2)
-				draw_line(points[i] - ray, points[i] + ray, Color(1, 0.81, 0.47, a), 1)
+				var ray: Vector2 = axis * ((1.0 + 2.5 * near) + pulse * 2)
+				draw_line(p - ray, p + ray, Color(NEAR_LIGHT, a), 1)
 
 
 func _star(p: Vector2, a: float) -> void:

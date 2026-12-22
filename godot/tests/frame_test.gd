@@ -108,21 +108,12 @@ func _run() -> void:
 
 	# the menu first; A on Play opens the first board not yet cleared (with a fresh save: the first one)
 	_check(game.menu.visible and not game.select.visible and not play.visible, "the game does not start on the menu")
-	_check(game.menu._intro.visible, "missing launch logo")
+	_check(game.menu._intro.playing, "missing launch logo")
 	await _button(JOY_BUTTON_A)
-	_check(game.menu.visible and not game.menu._intro.visible, "skip also triggered Play")
-	var grove = game.menu._view
-	for cell in [1, 4]:
-		var point: Vector2 = grove.center_of(cell)
-		await _mouse_button(point, true)
-		await _mouse_button(point, false)
-		_check(grove.interactive == (cell == 1), "title should accept the empty center only")
-	_check(grove.hp.count(0) == grove.hp.size() and game.save.best.is_empty(), "title strike must free both pairs without saving")
-	game.menu._restart.timeout.emit()
-	await _button(JOY_BUTTON_DPAD_UP)
-	await _button(JOY_BUTTON_A)
-	_check(game.menu.visible and not grove.interactive, "pad could not strike title center")
-	await _button(JOY_BUTTON_DPAD_DOWN)
+	_check(game.menu.visible and not game.menu._intro.playing, "skip also triggered Play")
+	for step in [[JOY_BUTTON_DPAD_DOWN, game.menu._options], [JOY_BUTTON_DPAD_DOWN, game.menu._quit], [JOY_BUTTON_DPAD_UP, game.menu._options], [JOY_BUTTON_DPAD_UP, game.menu._play]]:
+		await _button(step[0])
+		_check(root.gui_get_focus_owner() == step[1], "up and down left the title's buttons")
 	await _button(JOY_BUTTON_A)
 	await _frames()
 	_check(play.visible and play.index == 0 and not game.select.visible, "A on Play did not open the first board")
@@ -330,8 +321,8 @@ func _run() -> void:
 
 	# settings (in the menu's options): language and sight preview, kept across a restart
 	game.show_menu()
-	_check(game.menu._grove._sky.get_shader_parameter("stag"), "the title lacks the finished constellation")
-	_check(not game.menu._intro.visible, "logo replayed on menu return")
+	_check(game.menu._grove._signs.has(ch.id), "the title lacks the finished constellation")
+	_check(not game.menu._intro.playing, "logo replayed on menu return")
 	game.menu.open_options()
 	var was: String = Strings.lang
 	game.menu._lang.pressed.emit()
@@ -367,14 +358,13 @@ func _run() -> void:
 		complete.best[level.id] = 1
 	sky.refresh(all_regions, complete)
 	var fixed: Dictionary = sky._signs.duplicate(true)
-	_check(fixed.size() == 9 and sky._sky.get_shader_parameter("stag"), "full sky missing signs")
+	_check(fixed.size() == 10, "full sky missing signs")
 	sky._process(16.0)
 	sky.refresh(all_regions, complete)
 	_check(fixed == sky._signs, "constellation positions changed")
 	for id in fixed:
 		for point in fixed[id].points:
-			_check(Rect2(4, 4, 632, 98).has_point(point), "star outside the sky at %s" % point)
-			_check(absf(point.x - 320) > 48, "star inside guardian space")
+			_check(Rect2(4, 4, 632, 122).has_point(point), "star outside the sky at %s" % point)
 			for other in fixed:
 				if other != id:
 					for q in fixed[other].points:

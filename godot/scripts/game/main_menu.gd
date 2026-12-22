@@ -9,23 +9,17 @@ signal sound(name: String, pitch: float)
 const Strings := preload("res://scripts/ui/strings.gd")
 const Kit := preload("res://scripts/ui/pixel_kit.gd")
 const PixelStage := preload("res://scripts/ui/pixel_stage.gd")
-const SoulView := preload("res://scripts/game/soul_view.gd")
-const Rules := preload("res://scripts/core/rules.gd")
 const Wordmark := preload("res://scripts/ui/wordmark.gd")
 const OptionsPanel := preload("res://scripts/ui/options_panel.gd")
 
 const Intro := preload("res://scripts/ui/title_intro.gd")
 const Grove := preload("res://scripts/game/title_grove.gd")
-const TITLE_ROWS := [".B.", "A.A", ".B."]
-const CENTER := 4
-const BUTTON_W := 104
+const BUTTON_W := 72
 
 var save
 var _data
 var _grove := Grove.new()
-var _restart := Timer.new()
 
-var _view: SoulView
 var _stage: PixelStage
 var _intro := Intro.new()
 var _wordmark: Wordmark
@@ -158,51 +152,24 @@ func _menu_button(on_press: Callable) -> Button:
 	return b
 
 
-func _reset_board() -> void:
-	_restart.stop()
-	var b := Rules.parse_level({"id": "menu", "rows": TITLE_ROWS})
-	_view.show_state(b, b.init_hp)
-	_view.interactive = true
-	_view.set_cursor(CENTER)
-
-
-func _strike(c: int) -> void:
-	if _panel.visible or not _view.interactive:
-		return
-	var pr = Rules.probe(_view.board, _view.hp, c)
-	if pr == null:
-		return
-	if pr.hits.is_empty():
-		_view.play_fizzle(c)
-		return
-	_view.interactive = false
-	_view.set_cursor(-1)
-	_view.play_lift(c, pr.hits)
-	_view.show_state(_view.board, Rules.apply_hits(_view.hp, pr.hits))
-	_restart.start(2.4)
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Kit.LETTERBOX)
 
 
 func _build() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_view = SoulView.new()
-	_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_view.show_sight = false
-	_view.board_shift = Vector2i(0, -22)
-	_view.cell_pressed.connect(_strike)
-	_view.cue.connect(func(n: String, p: float): sound.emit(n, p))
-	add_child(_view)
-	_view.set_scenery(_grove, _grove.shadow())
-	_restart.one_shot = true
-	add_child(_restart)
-	_restart.timeout.connect(_reset_board)
-	visibility_changed.connect(_reset_board)
-	_reset_board()
-
 	_stage = PixelStage.new(false)
 	add_child(_stage)
 	var f := _stage.frame
+	_grove.scale = Vector2(Kit.FW, Kit.FH) / _grove.size # (painted finer than the rest)
+	f.add_child(_grove)
+	var dusk := TextureRect.new()
+	dusk.texture = Kit.texture(_grove.shadow())
+	dusk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	f.add_child(dusk)
 	f.add_child(_intro)
 	_wordmark = _intro.logo
+	_intro.lifting.connect(func(): _grove.paused = _panel.visible)
 	_intro.finished.connect(func(): _grove.paused = _panel.visible)
 	visibility_changed.connect(func():
 		if not visible:
@@ -220,22 +187,6 @@ func _build() -> void:
 	_quit.visible = not OS.has_feature("web") # a browser tab is closed by the browser
 	for bt in [_play, _options, _quit]:
 		col.add_child(bt)
-	# Up from Play lets a controller try the same empty cell.
-	var target := Control.new()
-	target.position = Vector2(120, 60)
-	target.size = Vector2(16, 8)
-	target.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	target.focus_mode = Control.FOCUS_ALL
-	f.add_child(target)
-	_play.focus_neighbor_top = _play.get_path_to(target)
-	target.focus_neighbor_bottom = target.get_path_to(_play)
-	target.focus_entered.connect(func(): _view.set_guide(CENTER))
-	target.focus_exited.connect(func(): _view.set_guide(-1))
-	target.gui_input.connect(func(event):
-		if event.is_action_pressed("ui_accept"):
-			target.accept_event()
-			_strike(CENTER)
-	)
 	_rec = PixelStage.label("", true, Kit.BAD)
 	_rec.position = Vector2(6, 146)
 	_rec.visible = false

@@ -1,21 +1,13 @@
 shader_type canvas_item;
 uniform float progress = 0.0;
-uniform bool stag = false;
 
 void fragment() {
 	vec2 p = floor(UV * vec2(640., 400.));
 	vec3 c = COLOR.rgb;
-	// Before the first chapter, replace warm stars with the adjacent night sky.
-	if (!stag && p.x > 519. && p.x < 601. && p.y > 85. && p.y < 162.) {
-		vec3 sky = texture(TEXTURE, vec2(1034. / 640. - UV.x, UV.y)).rgb;
-		float mask = smoothstep(519., 531., p.x) * (1. - smoothstep(588., 601., p.x));
-		mask *= smoothstep(85., 93., p.y) * (1. - smoothstep(155., 162., p.y));
-		c = mix(c, sky, mask);
-	}
 	float life = progress;
 	float woods = smoothstep(85., 175., p.y);
 	float bloom = smoothstep(0.0, 0.65, life);
-	if (p.x < 197. && p.y > 98. && p.y < 185. && c.r > c.b * 1.4) {
+	if (p.x < 197. && p.y > 40. && p.y < 185. && c.r > c.b * 1.4) {
 		c *= mix(vec3(0.36, 0.45, 0.6), vec3(1.), bloom);
 	}
 	c *= mix(vec3(0.65, 0.73, 0.88), vec3(1.), life) + vec3(0.08 * life * woods);

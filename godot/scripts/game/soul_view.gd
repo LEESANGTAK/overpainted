@@ -70,8 +70,6 @@ var show_sight := true    ## light the lanes a strike would run along, under the
 var cursor := -1          ## the keyboard / gamepad cursor's cell, -1 when the mouse or touch is in use
 var pace := 1.0           ## scales a strike's timing (tests run it fast)
 var armed_tool := ""      ## "", "tape", or "palette"
-var _scenery: Control
-var board_shift := Vector2i.ZERO   ## moves the board on the screen (art pixels), e.g. up to leave room for a menu
 
 var _hover := -1
 var _touching := false
@@ -316,14 +314,6 @@ func _shade_img(n: int) -> Image:
 
 # ---------- layout ----------
 
-func set_scenery(layer: Control, shadow: Image) -> void:
-	_scenery = layer
-	add_child(layer)
-	move_child(layer, 0)
-	_backdrop = shadow
-	_layout()
-
-
 func _layout() -> void:
 	if not is_inside_tree():
 		return
@@ -338,9 +328,6 @@ func _layout() -> void:
 	_disp_pos = (((size - disp) / 2.0) * s).round() / s
 	_screen.position = _disp_pos
 	_screen.size = disp
-	if _scenery:
-		_scenery.position = _disp_pos
-		_scenery.scale = disp / _scenery.size
 	_flash_rect.position = _disp_pos
 	_flash_rect.size = disp
 	if _tray != null and board != null:
@@ -357,8 +344,6 @@ func _layout() -> void:
 func _place_board() -> void:
 	_ox = roundi(FW / 2.0 - (board.w - board.h) * HW / 2.0)
 	_oy = roundi(FH / 2.0 - (board.w + board.h) * HH / 2.0 + 6.0)
-	_ox += board_shift.x
-	_oy += board_shift.y
 
 
 ## A grid point (u, v) in art pixels.
@@ -604,7 +589,7 @@ func _strike(c: int, hits: Array) -> void:
 	var w := board.w
 	_cue(0.0, "s_bolt", 1.0 if hit else 0.92)
 	_cue(0.05, "s_fork")
-	_add_bolt(x + roundi((randf() - 0.5) * FW * 0.3), 34 if _scenery else -4, x, y, 0.34, 0.13, 7, true, 4)
+	_add_bolt(x + roundi((randf() - 0.5) * FW * 0.3), -4, x, y, 0.34, 0.13, 7, true, 4)
 	_flash = 0.16 if hit else 0.08 # the light below does most of it now
 	_light(x, y - 4, 1.0 if hit else 0.75, 58.0, 0.42, BOLT_GLOW)
 	_shake = maxf(_shake, 0.5 if hit else 0.3)
