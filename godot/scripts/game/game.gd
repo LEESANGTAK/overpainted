@@ -77,7 +77,7 @@ func _ready() -> void:
 	play.region_reward.connect(func(i: int, completed: bool):
 		show_list(i)
 		if completed:
-			select.offer_next_region())
+			select.celebrate())
 	play.title_requested.connect(show_menu)
 	play.settings_changed.connect(_on_settings_changed)
 	play.level_opened.connect(_show_play)

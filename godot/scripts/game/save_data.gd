@@ -8,7 +8,7 @@ const DEFAULT_PATH := "user://save.json"
 
 static var path_override := ""
 
-var pending_grove: Array = []
+var pending_grove: Array = [] ## chapters whose ending has not been seen yet (level_select.gd)
 var best := {}         ## level id -> fewest strikes it was restored in
 var lang := ""         ## "ko" or "en"; "" = follow the system language on first start
 var sight := false     ## preview the lines of sight under the pointer / cursor. Off by default (designer,

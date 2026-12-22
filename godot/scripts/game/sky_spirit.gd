@@ -1,5 +1,6 @@
 extends RefCounted
-## Animated on the 640x400 grove grid. Local coordinates have their origin at the chest.
+## A region's guardian: it takes shape over its finished constellation, moves, and scatters back into the
+## stars (level_select.gd). On the 256x160 screen's pixels; local coordinates have their origin at the chest.
 const Art := preload("res://scripts/game/region_art.gd")
 const Kit := preload("res://scripts/ui/pixel_kit.gd")
 const HALF := Vector2(56, 48)
@@ -7,7 +8,7 @@ const GOLD := Color("#ffcf60")
 const WHITE := Color("#fff9da")
 const INK := Color("#1d1834")
 const CORAL := Color("#ff7950")
-const CENTER := Vector2(320, 54)
+const CENTER := Vector2(128, 48)
 var region: int
 var _colors: Array
 var _stars := PackedVector2Array()
@@ -164,7 +165,7 @@ func _eagle(u: float) -> void:
 	_dot(WHITE,-8,-13,0)
 
 
-func draw(fx: Node2D, t: float) -> void:
+func draw(fx: CanvasItem, t: float) -> void:
 	if t < 1.08 or t > 4.1:
 		return
 	var a := smoothstep(1.08,1.65,t) * (1.0-smoothstep(2.82,3.55,t))

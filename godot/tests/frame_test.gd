@@ -245,7 +245,7 @@ func _run() -> void:
 	var side: Dictionary = sel._spot_of(extra_i)
 	_check(sel._side_label.visible and side.y < sel._spot_of(parent_i).y - 26, "Extra overlaps main path")
 	_check(sel._buttons[extra_i].info.contains(Strings.t("optional")), "missing optional challenge hint")
-	sel.offer_next_region()
+	sel._offer_next_region()
 	await _frames()
 	await _button(JOY_BUTTON_DPAD_UP)
 	_check(root.gui_get_focus_owner() == sel._buttons[extra_i], "cannot reach Extra from onward")
@@ -280,11 +280,22 @@ func _run() -> void:
 	game.open_level(data.index_of(mains[-1].id))
 	await _solve(play)
 	await _wait_for_region()
-	_check(sel.visible and root.gui_get_focus_owner() == sel._onward, "constellation did not offer next region")
-	await _button(JOY_BUTTON_A)
-	_check(sel._region == 1 and not sel._onward.visible, "next region button failed")
-	play.auto_advance = false
 	_check(play._ov_chapter.visible, "no chapter-done line after the chapter's last painting")
+	_check(sel.visible and sel._ceremony and not sel._onward.visible, "the way on was offered before the ending")
+	_check(root.gui_get_focus_owner() == null, "a board has the focus during the ending")
+	await _button(JOY_BUTTON_A)
+	_check(sel.visible and sel._ceremony, "the ending was skipped before it began")
+	for i in 1200:
+		if sel._ending(0, sel._now()) >= 0.0:
+			break
+		await process_frame
+	_check(game.save.pending_grove.is_empty(), "the ending is playing but still pending")
+	await _button(JOY_BUTTON_A)
+	_check(not sel._ceremony and root.gui_get_focus_owner() == sel._onward, "a press did not finish the constellation")
+	_check(sel._ending(0, sel._now()) >= sel._ending_length(0), "the skipped constellation is not finished")
+	await _button(JOY_BUTTON_A)
+	_check(play.visible and play.def.id == data.mains_of(data.chapters[1])[0].id, "next region did not open its first board")
+	play.auto_advance = false
 	game.open_level(data.index_of(mains[-1].id))
 	await _solve(play)
 	_check(not play._ov_chapter.visible, "the chapter-done line again on a second clear")
@@ -319,7 +330,7 @@ func _run() -> void:
 
 	# settings (in the menu's options): language and sight preview, kept across a restart
 	game.show_menu()
-	_check(game.save.pending_grove == [ch.id], "title should celebrate each chapter only once")
+	_check(game.menu._grove._sky.get_shader_parameter("stag"), "the title lacks the finished constellation")
 	_check(not game.menu._intro.visible, "logo replayed on menu return")
 	game.menu.open_options()
 	var was: String = Strings.lang
@@ -331,28 +342,25 @@ func _run() -> void:
 	_check(not game.save.sight and not play.view.show_sight, "sight preview is on by default")
 	game.menu._sight.toggled.emit(true)
 	await _start_game()
-	_check(game.menu._grove._age >= 0.0, "interrupted celebration was lost")
-	game.menu._intro._process(4.0)
-	game.menu._grove._process(2.5)
-	_check(game.menu._grove._flight(1.0) == Vector2(320, 54), "stag missed center")
-	_check(game.menu._grove._deer != null and not game.save.pending_grove.is_empty(), "missing stag pose")
-	game.menu._grove._process(4.3)
-	_check(game.save.pending_grove.is_empty(), "finished celebration still pending")
 	_check(Strings.lang != was, "the language was not kept across a restart")
 	_check(game.save.sight, "sight preview on was not kept")
-	# Queue all remaining demo spirits and check their distinct constellations.
-	for i in range(1, 5):
-		var region = game.data.chapters[i]
-		for level in game.data.mains_of(region):
-			game.save.best[level.id] = 1
-		game.save.pending_grove.append(region.id)
-	game.show_menu()
+	# An ending never seen (the game was closed first) plays when its region is next on screen.
+	var marsh: Dictionary = game.data.chapters[1]
+	for level in game.data.mains_of(marsh):
+		game.save.best[level.id] = 1
+	game.save.pending_grove.append(marsh.id)
+	game.save.save_file()
+	await _start_game()
+	game.menu.refresh()
 	var sky = game.menu._grove
-	for i in range(1, 5):
-		_check(sky._animal != null and sky._animal.region == i, "wrong guardian for region %d" % i)
-		_check(sky._flight(1.0) == Vector2(320, 54), "spirit missed center")
-		sky._process(6.7)
-	_check(game.save.pending_grove.is_empty() and sky._signs.size() == 4, "guardian queue did not finish")
+	_check(sky._signs.has(marsh.id), "the title lacks the second constellation")
+	game.show_list(game.data.index_of(game.data.mains_of(marsh)[0].id))
+	await _frames(90)
+	_check(game.save.pending_grove.is_empty(), "an unseen ending did not play on its region")
+	for r in 5:
+		_check(game.select._guardian_of(r) != null, "region %d has no guardian" % r)
+	_check(game.select._guardian_of(5) == null, "unexpected guardian")
+	game.show_menu()
 	var all_regions := LevelData.new(false)
 	var complete := SaveData.new()
 	for level in all_regions.levels:

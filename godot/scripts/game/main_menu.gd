@@ -54,7 +54,6 @@ func begin_intro() -> void:
 
 func arrive() -> void:
 	_intro.finish()
-	_grove.arrive(_data, save)
 
 
 func refresh() -> void:
@@ -192,7 +191,6 @@ func _build() -> void:
 	_view.cell_pressed.connect(_strike)
 	_view.cue.connect(func(n: String, p: float): sound.emit(n, p))
 	add_child(_view)
-	_grove.cue.connect(func(n: String, p: float): sound.emit(n, p))
 	_view.set_scenery(_grove, _grove.shadow())
 	_restart.one_shot = true
 	add_child(_restart)

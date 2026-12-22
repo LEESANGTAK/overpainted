@@ -1,5 +1,7 @@
 extends RefCounted
-## Seventeen poses on the grove's own pixel grid. Anchor the silhouette midway between antlers and hooves.
+## The forest's guardian, in seventeen poses (see sky_spirit.gd). The silhouette is anchored midway between
+## antlers and hooves.
+const CENTER := Vector2(128, 48)
 const IVORY := Color("#fffad2")
 const GOLD := Color("#ffce70")
 const AMBER := Color("#df8346")
@@ -7,15 +9,16 @@ const PAD := Vector2i(16, 8)
 const EYE := Color("#42263d")
 const CHEST := Vector2(40, 49)
 const POLL := Vector2(26, 28)
-const DEST := [Vector2(551,112), Vector2(559,126), Vector2(554,137), Vector2(578,127), Vector2(585,153), Vector2(542,148)]
 
+var _stars: PackedVector2Array
 var _frames: Array[ImageTexture] = []
 var _img: Image
 var _angle := 0.0
 var _tilt := 0.0
 
 
-func _init() -> void:
+func _init(stars: PackedVector2Array) -> void:
+	_stars = stars
 	for i in 17:
 		_img = Image.create_empty(104, 96, false, Image.FORMAT_RGBA8)
 		_pose(i / 16.0)
@@ -88,10 +91,10 @@ func _pose(lift: float) -> void:
 		_img.fill_rect(Rect2i(p + PAD, Vector2i(2, 2)), IVORY)
 
 
-func draw(fx: Node2D, t: float, center: Vector2) -> void:
+func draw(fx: CanvasItem, t: float) -> void:
 	if t < 1.08 or t > 4.05:
 		return
-	var base := center - Vector2(40, 44)
+	var base := CENTER - Vector2(40, 44)
 	var form := smoothstep(1.08, 1.68, t)
 	var release := smoothstep(2.82, 3.64, t)
 	var a := form * (1.0 - release)
@@ -116,5 +119,5 @@ func draw(fx: Node2D, t: float, center: Vector2) -> void:
 		elif i % 5 == 0:
 			start = base + tips[i % tips.size()]
 		var arc := -3 if start.y < base.y + 13 else -15 - i % 22
-		var p := start.lerp(DEST[i % DEST.size()], u) + Vector2(sin(i * 2.7) * 16, arc) * sin(u * PI)
+		var p := start.lerp(_stars[i % _stars.size()], u) + Vector2(sin(i * 2.7) * 16, arc) * sin(u * PI)
 		fx.draw_rect(Rect2(p.round(), Vector2.ONE * (1 + i % 2)), Color(1, 0.87, 0.51, sin(u * PI)))

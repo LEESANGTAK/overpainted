@@ -33,7 +33,8 @@ const TW := 28            ## a cell on the diamond grid, art pixels
 const TH := 14
 const HW := 14
 const HH := 7
-const ICE_SINK := 3       ## the ice clump sits this far down in the slab
+const SHELL := Vector2i(8, 9)  ## the shell round a two-coat stone: half its width and height
+const SHELL_UP := 6       ## its middle is this far above the slab
 const DRY_IN := 0.25      ## the board dims this fast once it can no longer be cleared...
 const DRY_OUT := 0.25     ## ...and comes back
 const BREAK_AT := 0.27    ## seconds from the strike to the stones breaking (times pace)
@@ -109,7 +110,7 @@ var _hr := 8.0                  ## the hole's half-width
 var _vis_mid := 5.5
 var _sealed: Image
 var _sealed_cracks: Array[Vector2i] = []
-var _ice: Image
+var _shells := {}    ## colour -> the shell in that colour, [behind the stone, in front of it] (see _shell_of)
 var _rock: Image
 var _rock_preview: Image
 var _palette_cells: Array[int] = []
@@ -118,7 +119,7 @@ var _cache := {}                ## dithered stamps (floor light, scorch, glow), 
 var _shades := []               ## full-screen dither of SHADE, by level 0..16
 
 # the board's look
-var _objs := []                 ## per cell: {kind: crystal|sealed|rock, cols, ice, jolt, ph, dir} or null
+var _objs := []                 ## per cell: {kind: crystal|sealed|rock, cols, shell, inner, jolt, ph, dir} or null
 var _ph := PackedFloat32Array()
 var _dir := PackedInt32Array()
 var _ghost := {}                ## cell -> obj: a stone still standing until the lightning reaches it
@@ -197,7 +198,6 @@ func _load_art() -> void:
 	_slab = _image("slab")
 	_slab_top = roundi(_slab.get_height() * 0.42) # from the sprite's top to the middle of its top face
 	_sealed = _image("sealed")
-	_ice = _image("ice")
 	_rock = _image("rock")
 	_rock_preview = _rock.duplicate()
 	for y in _rock_preview.get_height():
@@ -452,8 +452,11 @@ func _build_objs() -> void:
 		for k in 6:
 			if m & (1 << k):
 				cols.append(k)
-		var ice := not Rules.is_added(board, t) and hp[t] >= 2
-		_objs[c] = {"kind": "crystal", "cols": cols, "ice": ice, "jolt": jolt, "ph": _ph[c], "dir": _dir[c]}
+		var shell := not Rules.is_added(board, t) and hp[t] >= 2
+		# The outside is what counts now: `cols` (the shell, the glow) is the colour the stone matches. The stone
+		# seen inside is left when the shell bursts (a pure puzzle: everything can be read from the start).
+		var inner := [board.under_color[t]] if shell else cols
+		_objs[c] = {"kind": "crystal", "cols": cols, "shell": shell, "inner": inner, "jolt": jolt, "ph": _ph[c], "dir": _dir[c]}
 
 
 func _sync_tray() -> void:
@@ -683,13 +686,13 @@ func _break(hits: Array) -> void:
 				var v := 15.0 + randf() * 40.0
 				var cols := [Color("#3a1a4a"), Color("#24102e"), Color("#160a1c")] if i % 3 else [SEAL[3], SEAL[2], SEAL[1]]
 				_spawn({"x": at.x, "y": my, "vx": cos(a) * v, "vy": -20.0 - randf() * 40.0, "size": 2 + randi() % 2, "life": 1.2 + randf(), "cols": cols, "curl": 30.0})
-		elif o.kind == "crystal" and o.ice:
-			# first hit: the ice breaks off, the stone stays (now its under colour)
-			var ice_only: Dictionary = o.duplicate()
-			ice_only.ice_only = true
-			_shatter(c, ice_only)
+		elif o.kind == "crystal" and o.shell:
+			# first hit: the shell bursts, the stone inside stays (now its under colour)
+			var shell_only: Dictionary = o.duplicate()
+			shell_only.shell_only = true
+			_shatter(c, shell_only)
 			_cue(0.0, "s_shatter", 1.15)
-			_burst(at.x, my, [WHITE, Color("#b4e0ff"), Color("#5c95c4")], 20, 70)
+			_burst(at.x, my, [WHITE, SPIRIT[o.cols[0]][2], SPIRIT[o.cols[0]][1]], 20, 70)
 		elif o.kind == "crystal":
 			_shatter(c, o)
 			_cue(0.0, "s_shatter")
@@ -879,7 +882,7 @@ func _rim(o: Dictionary, c: int, t: float) -> void:
 	var y0: int
 	var max_y := 100000
 	if o.kind == "crystal":
-		if o.get("ice_only", false):
+		if o.get("shell_only", false):
 			return
 		x0 = cx - (_cw >> 1) + jx
 		y0 = cy + _sink - _ch
@@ -1113,15 +1116,16 @@ func _draw_obj(o: Dictionary, c: int, t: float) -> void:
 			_blend(_hole, cx - 10, cy - 4)
 		var x0 := cx - (_cw >> 1) + jx
 		var y0 := cy + _sink - _ch
-		if not o.get("ice_only", false):
+		if o.shell and not gather:
+			_blend(_shell_of(o.cols[0])[0], cx + jx - SHELL.x, cy - SHELL_UP - SHELL.y)
+		if not o.get("shell_only", false):
 			_crystal(o, t, x0, y0, cy + 1)
 		if not gather:
 			var hr := int(floor(_hr))
 			for x in range(-hr + 1, hr):
 				_put(cx + x, cy + 2, STONE_LO if absf(x) > _hr - 3.0 else STONE_HI)
-		if o.ice:
-			var iy := cy + 3 + ICE_SINK - _ice.get_height()
-			_sprite(_ice, cx - (_ice.get_width() >> 1) + jx, iy, cy + 3)
+		if o.shell:
+			_shell(o, t, cx + jx, cy - SHELL_UP)
 	else:
 		var img := _sealed if o.kind == "sealed" else _rock
 		var x0 := cx - (img.get_width() >> 1) + jx
@@ -1132,6 +1136,49 @@ func _draw_obj(o: Dictionary, c: int, t: float) -> void:
 			var col: Color = SEAL[3 if k > 0.66 else (2 if k > 0.33 else 1)]
 			for p in _sealed_cracks:
 				_opix(x0 + p.x, y0 + p.y, col)
+
+
+## A thin shell of light all round a stone, in the colour the stone matches while it is on; the stone inside
+## shows through. The film's tint lies behind the stone, so its own colour stays clear; this is the front. A glint runs round its rim.
+func _shell(o: Dictionary, t: float, cx: int, cy: int) -> void:
+	var im: Image = _shell_of(o.cols[0])[1]
+	if _collect != null: # bursting: the rim flies apart in solid pieces
+		for y in im.get_height():
+			for x in im.get_width():
+				var col := im.get_pixel(x, y)
+				if col.a > 0.45:
+					_collect.append([cx - SHELL.x + x, cy - SHELL.y + y, Color(col, 1.0)])
+		return
+	_blend(im, cx - SHELL.x, cy - SHELL.y)
+	for i in 5:
+		var a: float = o.dir * t * 1.2 + o.ph + i * 0.13
+		_put(cx + roundi(cos(a) * SHELL.x), cy + roundi(sin(a) * SHELL.y), WHITE if i in [1, 2, 3] else SPIRIT[o.cols[0]][3])
+
+
+func _shell_of(k: int) -> Array:
+	if not _shells.has(k):
+		var c: Array = SPIRIT[k]
+		var im := Image.create_empty(SHELL.x * 2 + 1, SHELL.y * 2 + 1, false, Image.FORMAT_RGBA8)
+		var film: Image = im.duplicate()
+		for y in range(-SHELL.y, SHELL.y + 1):
+			for x in range(-SHELL.x, SHELL.x + 1):
+				var at := Vector2(x, y) / (Vector2(SHELL) + Vector2(0.4, 0.4))
+				var r := at.length()
+				if r > 1.0:
+					continue
+				var edge := (Vector2(absi(x) + 1, y) / (Vector2(SHELL) + Vector2(0.4, 0.4))).length() > 1.0 \
+						or (Vector2(x, absi(y) + 1) / (Vector2(SHELL) + Vector2(0.4, 0.4))).length() > 1.0
+				film.set_pixel(x + SHELL.x, y + SHELL.y, Color(c[1], 0.42))
+				var col := Color(c[1], 0.0)
+				if edge:
+					col = Color(c[2] if y < 3 else c[1], 0.95)
+				elif r > 0.72:
+					col = Color(c[1], 0.5)
+				if not edge and r > 0.6 and r < 0.8 and x < -1 and y < -2:
+					col = Color(c[3], 0.85) # the gleam, high on the left
+				im.set_pixel(x + SHELL.x, y + SHELL.y, col)
+		_shells[k] = [film, im]
+	return _shells[k]
 
 
 ## A sprite drawn whole (rows below max_y are under the ground), or gathered pixel by pixel.
@@ -1149,7 +1196,7 @@ func _sprite(img: Image, x0: int, y0: int, max_y := 100000) -> void:
 
 ## The crystal's pixels, shaded by gas turning inside it (a mixed stone: two colours turning opposite ways).
 func _crystal(o: Dictionary, t: float, x0: int, y0: int, max_y: int) -> void:
-	var cols: Array = o.cols
+	var cols: Array = o.inner
 	var two := cols.size() > 1
 	var ph: float = o.ph
 	var dir: float = o.dir

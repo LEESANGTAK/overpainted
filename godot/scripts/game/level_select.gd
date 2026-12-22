@@ -4,7 +4,7 @@ extends Control
 ## over the ground in play order, left to right. The region starts in the dark; every freed spirit stays,
 ## drifting by its broken stone and lighting the ground round it, and the dark lifts a little with each
 ## one. With every main board of the chapter cleared the spirits rise one by one into the sky and become
-## the region's constellation, which stays there. Winged charms mark optional side paths.
+## the region's constellation, which stays there; its guardian takes shape over it for a moment. Winged charms mark optional side paths.
 ##
 ## A board cleared since the list was last on screen is freed here, in front of the player: the lightning
 ## strikes its stone, the stone breaks and the spirit comes out (then the constellation, if that was the
@@ -25,6 +25,8 @@ const Kit := preload("res://scripts/ui/pixel_kit.gd")
 const PixelStage := preload("res://scripts/ui/pixel_stage.gd")
 const Controls := preload("res://scripts/input/controls.gd")
 const Art := preload("res://scripts/game/region_art.gd")
+const SkySpirit := preload("res://scripts/game/sky_spirit.gd")
+const StagSpirit := preload("res://scripts/game/stag_spirit.gd")
 const DARK_SHADER := preload("res://scripts/game/select_dark.gdshader")
 
 const FW := 256
@@ -33,6 +35,8 @@ const SWIPE := 28.0      ## art pixels sideways a press must move to change the 
 const LEAVE0 := 0.7      ## the ending: the first spirit leaves for the sky this long after it starts...
 const LEAVE_EVERY := 0.32  ## ...the next ones this much later each...
 const FLY := 1.4         ## ...and each one takes this long to get there
+const GUARDIAN_AT := 1.08  ## the guardians' own clock: they begin to show here...
+const GUARDIAN_END := 4.1  ## ...and are back among the stars here
 const MAX_LIGHTS := 24
 const BOLT_CORE := Color("#f4fbff")
 const BOLT_GLOW := Color("#7cc0ff")
@@ -61,6 +65,10 @@ var _scenes := {}        ## chapter index -> {tex, mask}
 var _seen := {}          ## level id -> true: its spirit is out on screen (else its stone still stands)
 var _stars := {}         ## chapter id -> true: its constellation is in the sky
 var _end_at := {}        ## chapter index -> when its ending began (absent: long ago)
+var _guardians := {}     ## chapter index -> its guardian (made when its ending first needs it)
+var _guardian_cued := false
+var _ceremony := false   ## the ending plays before anything is offered (celebrate)
+var _focus_index := 0    ## the board refresh() put the focus on
 var _born := {}          ## level index -> when its spirit came out here
 var _queue: Array[int] = []   ## boards cleared elsewhere, waiting to be freed on screen
 var _busy_until := 0.0
@@ -132,7 +140,7 @@ func setup(level_data: LevelData, save_data) -> void:
 		if save.cleared(d.id):
 			_seen[d.id] = true
 	for ch in data.chapters:
-		if data.chapter_cleared(ch, save):
+		if data.chapter_cleared(ch, save) and not save.pending_grove.has(ch.id): # (pending: its ending was never seen)
 			_stars[ch.id] = true
 	_build()
 
@@ -147,17 +155,49 @@ func refresh(focus_index := -1) -> void:
 	_info.text = ""
 	for i in _buttons:
 		_update_button(_buttons[i])
+	# progress erased in the options: those stones stand again, and their ending can play again
+	for d in data.levels:
+		if not save.cleared(d.id):
+			_seen.erase(d.id)
+	for r in data.chapters.size():
+		if not data.chapter_cleared(data.chapters[r], save):
+			_stars.erase(data.chapters[r].id)
+			_end_at.erase(r)
 	if focus_index == -2:
 		return # (not on screen)
 	var target: int = focus_index if _buttons.has(focus_index) else _first_open()
 	_show_region(_chapter_of.get(target, 0), false)
+	_focus_index = target
 	_focus_later.call_deferred(_buttons.get(target))
 
 
+## The region on screen was just completed: its ending plays with nothing else asking for attention, then
+## the way on is offered. A press during it goes straight to the finished constellation.
+func celebrate() -> void:
+	_ceremony = true
+	get_viewport().gui_release_focus()
+
+
+func _skip_ending() -> void:
+	if _ending(_region, _now()) < 0.0:
+		return # (the last stone is still breaking)
+	_end_at[_region] = _now() - _ending_length(_region) * pace
+	_guardian_cued = true
+	for s in _spots[_region]:
+		_popped[_pop_key(s)] = true
+	_finish_ceremony()
+
+
 ## Keep the new constellation on screen until the player chooses to leave.
-func offer_next_region() -> void:
-	if _region + 1 >= data.chapters.size():
-		return
+func _finish_ceremony() -> void:
+	_ceremony = false
+	if _region + 1 < data.chapters.size():
+		_offer_next_region()
+	else:
+		_focus_later.call_deferred(_buttons[_focus_index])
+
+
+func _offer_next_region() -> void:
 	_info.hide()
 	_onward.text = Strings.t("onward") + " >"
 	_onward.show()
@@ -172,7 +212,7 @@ func _first_open() -> int:
 
 
 func _focus_later(b: Button) -> void:
-	if is_instance_valid(b) and b.is_inside_tree() and b.visible:
+	if not _ceremony and is_instance_valid(b) and b.is_inside_tree() and b.visible:
 		b.grab_focus()
 
 
@@ -205,6 +245,7 @@ func _show_region(r: int, wipe := true) -> void:
 		_wipe = 1.0
 		sound.emit("tick", 1.0)
 	_region = r
+	_ceremony = false
 	_onward.hide()
 	_info.show()
 	_side_label.hide()
@@ -302,7 +343,7 @@ func _build() -> void:
 			b.pressed.connect(func(): level_chosen.emit(li))
 			b.focus_entered.connect(func(): _info.text = b.info)
 			b.mouse_entered.connect(func():
-				if not _press and b.visible and not _onward.visible:
+				if not _press and b.visible and not _onward.visible and not _ceremony:
 					b.grab_focus())
 			f.add_child(b)
 			_buttons[levels[k]] = b
@@ -330,7 +371,8 @@ func _build() -> void:
 	_onward = Button.new()
 	_onward.position = Vector2(76, 139)
 	_onward.size = Vector2(104, 18)
-	_onward.pressed.connect(func(): _go(_region + 1))
+	_onward.pressed.connect(func(): # straight into the next region's first board
+		level_chosen.emit(data.index_of(data.mains_of(data.chapters[_region + 1])[0].id)))
 	_onward.hide()
 	f.add_child(_onward)
 	_last = _now()
@@ -396,6 +438,13 @@ func _process(delta: float) -> void:
 			_free(_queue.pop_front())
 		else:
 			_maybe_end()
+	var a := _ending(_region, t)
+	if not _guardian_cued and a >= _lines_end(_region) and a < 1e8:
+		_guardian_cued = true
+		if _guardian_of(_region) != null:
+			sound.emit("s_spirit", 0.8)
+	if _ceremony and a >= _ending_length(_region):
+		_finish_ceremony()
 	_tick_fx(t, dt)
 	_flash = maxf(0.0, _flash - dt * 4.0)
 	_shake = maxf(0.0, _shake - dt * 2.5)
@@ -448,6 +497,10 @@ func _maybe_end() -> void:
 			return
 	_stars[ch.id] = true
 	_end_at[_region] = _now()
+	_guardian_cued = false
+	if save.pending_grove.has(ch.id):
+		save.pending_grove.erase(ch.id)
+		save.save_file()
 	_busy_until = _now() + (LEAVE0 + 1.0) * pace
 	_later(0.6, func(): sound.emit("s_clear", 1.0))
 
@@ -459,6 +512,33 @@ func _ending(r: int, t: float) -> float:
 	if not _stars.has(data.chapters[r].id):
 		return -1.0
 	return (t - _end_at[r]) / pace if _end_at.has(r) else 1e9
+
+
+## When the last line of the constellation is drawn, and when the whole ending is over (seconds into it).
+func _lines_end(r: int) -> float:
+	var sh := Art.shape(r, data.mains_of(data.chapters[r]).size())
+	return _leave(sh.pts.size() - 1) + FLY + 0.3 + sh.edges.size() * 0.22 + 0.1
+
+
+func _ending_length(r: int) -> float:
+	return _lines_end(r) + (GUARDIAN_END - GUARDIAN_AT if _guardian_of(r) != null else 0.4)
+
+
+## The demo's five regions each have a guardian; the later ones have none yet.
+func _guardian_of(r: int) -> RefCounted:
+	if r > 4:
+		return null
+	if not _guardians.has(r):
+		var sh := Art.shape(r, data.mains_of(data.chapters[r]).size())
+		var stars := PackedVector2Array()
+		for k in sh.pts.size():
+			stars.append(Vector2(Art.star_at(sh, k)))
+		_guardians[r] = StagSpirit.new(stars) if r == 0 else SkySpirit.new(r, stars)
+	return _guardians[r]
+
+
+func _pop_key(s: Dictionary) -> String:
+	return "%d:%d:%f" % [_region, s.main_k, _end_at.get(_region, 0.0)]
 
 
 func _leave(k: int) -> float:
@@ -687,6 +767,8 @@ func _draw_top() -> void:
 	var sh := Art.shape(_region, data.mains_of(data.chapters[_region]).size())
 	if a >= 0.0:
 		_draw_constellation(sh, a, t, c)
+		if a < _ending_length(_region):
+			_guardian_draw(a - _lines_end(_region) + GUARDIAN_AT)
 	# the freed spirits
 	for s in _spots[_region]:
 		if s.main_k < 0:
@@ -695,7 +777,7 @@ func _draw_top() -> void:
 			continue
 		var p = _spirit_pos(s, t, a, sh)
 		if p == null:
-			var key := "%d:%d:%f" % [_region, s.main_k, _end_at.get(_region, 0.0)]
+			var key := _pop_key(s)
 			if a < 1e8 and not _popped.has(key):
 				_popped[key] = true
 				_burst(Vector2(Art.star_at(sh, s.main_k)), [c[3], c[2], c[1]], 8, 25.0)
@@ -762,6 +844,12 @@ func _draw_top() -> void:
 		_top.draw_texture_rect(Kit.shade_tile(clampi(roundi(_wipe * 16.0), 0, 16), Color("#05060a")), Rect2(0, 0, FW, FH), true)
 	if _flash > 0.0:
 		_top.draw_rect(Rect2(0, 0, FW, FH), Color(0.78, 0.86, 1.0, _flash))
+
+
+func _guardian_draw(at: float) -> void:
+	var guardian := _guardian_of(_region)
+	if guardian != null:
+		guardian.draw(_top, at)
 
 
 func _sky(x: int, y: int) -> bool:
@@ -989,6 +1077,10 @@ func _unhandled_input(event: InputEvent) -> void:
 func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree() or data == null:
 		return
+	if _ceremony and _is_skip(event):
+		get_viewport().set_input_as_handled()
+		_skip_ending()
+		return
 	if event is InputEventJoypadMotion and (event.axis == JOY_AXIS_LEFT_X or event.axis == JOY_AXIS_LEFT_Y):
 		get_viewport().set_input_as_handled()
 		return
@@ -1032,9 +1124,21 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 
+## A, Enter, a click or a tap (which arrives as a click), but not on the way out or a region marker.
+func _is_skip(event: InputEvent) -> bool:
+	if event.is_action_pressed("ui_accept"):
+		return true
+	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
+		return false
+	var p: Vector2 = _stage.frame.get_global_transform_with_canvas().affine_inverse() * event.position
+	return _region_at(event.position) < 0 and not Rect2(_back.position, _back.size).has_point(p)
+
+
 ## To the stone that lies that way on the screen (within 60 degrees, nearest first); none: off the side to
 ## the region next door.
 func _step(dir: String) -> void:
+	if _ceremony:
+		return
 	var f := get_viewport().gui_get_focus_owner()
 	if f == _onward and dir == "right":
 		_go(_region + 1)
