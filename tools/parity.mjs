@@ -107,7 +107,7 @@ function board(def) {
   };
 }
 
-const shipped = JSON.parse(readFileSync(join(root, 'godot/data/levels.json'), 'utf8')).levels;
+const shipped = JSON.parse(readFileSync(join(root, 'godot/data/flow-v2.json'), 'utf8')).levels;
 const boards = shipped.map(board);
 let made = 0, tries = 0;
 while (made < RANDOM_BOARDS && tries++ < RANDOM_BOARDS * 20) {

@@ -152,6 +152,14 @@ func _run() -> void:
 	sel.pace = 0.1
 	await _frames(3)
 	_check(sel._region == 0, "the list did not open on the first chapter's region (%d)" % sel._region)
+	_check(sel._back.position == Vector2(234, 6), "menu return should be at top right")
+	var menu_at: Vector2 = sel._back.get_global_transform_with_canvas() * (sel._back.size / 2)
+	await _mouse_button(menu_at, true)
+	await _mouse_button(menu_at, false)
+	await _frames(4)
+	_check(game.menu.visible and not sel.visible, "return icon did not open title menu")
+	game.show_list(0)
+	await _frames(4)
 	_check(not sel._buttons[sel._spots[1][0].i].visible, "a board of the next region is on screen")
 	var right_most: Dictionary = sel._spots[0][0]
 	for st in sel._spots[0]:
@@ -243,10 +251,11 @@ func _run() -> void:
 	_check(root.gui_get_focus_owner() == sel._buttons[extra_i], "cannot reach Extra from onward")
 	await _button(JOY_BUTTON_DPAD_DOWN)
 	_check(root.gui_get_focus_owner() == sel._buttons[parent_i], "cannot return from Extra")
-	var fork := data.index_of("p-redshare")
 	var branch := data.index_of("p-11")
+	var fork_id: String = data.levels[branch].parent
+	var fork := data.index_of(fork_id)
 	var tip := data.index_of("p-12")
-	game.save.best["p-redshare"] = 1
+	game.save.best[fork_id] = 1
 	game.show_list(fork)
 	await _frames()
 	_check(sel._buttons[tip].disabled and not sel._buttons[branch].disabled, "wrong branch unlock order")
@@ -259,7 +268,7 @@ func _run() -> void:
 	_check(root.gui_get_focus_owner() == sel._buttons[branch], "missing first side challenge")
 	await _button(JOY_BUTTON_DPAD_RIGHT)
 	_check(root.gui_get_focus_owner() == sel._buttons[tip], "missing second side challenge")
-	game.save.best.erase("p-redshare")
+	game.save.best.erase(fork_id)
 	game.save.best.erase("p-11")
 
 	# the chapter-done line: restore every main painting of chapter 1, the last one through play

@@ -6,7 +6,7 @@ const Solver := preload("res://scripts/core/solver.gd")
 
 
 func _init() -> void:
-	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/levels.json"))
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/flow-v2.json"))
 	var rows := []
 	for def in data.levels:
 		var b := Rules.parse_level(def)

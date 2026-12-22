@@ -314,9 +314,9 @@ func _build() -> void:
 	_side_label.add_theme_constant_override("outline_size", 2)
 	_side_label.hide()
 	f.add_child(_side_label)
-	_back = PixelStage.icon_button(Kit.ICON_BACK, func(): back_requested.emit())
+	_back = PixelStage.icon_button(Kit.ICON_RETURN, func(): back_requested.emit())
 	_back.focus_mode = Control.FOCUS_NONE
-	_back.position = Vector2(6, 6)
+	_back.position = Vector2(FW - 22, 6)
 	f.add_child(_back)
 	_rec = PixelStage.label("", true, Kit.BAD)
 	_rec.position = Vector2(170, 9)

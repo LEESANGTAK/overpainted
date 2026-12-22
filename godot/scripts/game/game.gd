@@ -44,8 +44,7 @@ func _ready() -> void:
 	save.load_file()
 	Strings.lang = save.lang if save.lang in ["ko", "en"] else Strings.system_lang()
 	DisplayServer.window_set_title(Strings.t("title"))
-	if data == null: # The local flow trial supplies its order before the map is built.
-		data = LevelData.new(OS.has_feature("demo"))
+	data = LevelData.new(OS.has_feature("demo"))
 
 	playlog = Playlog.new()
 	add_child(playlog)

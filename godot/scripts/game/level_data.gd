@@ -1,12 +1,12 @@
 extends RefCounted
-## The levels file (data/levels.json, written by tools/export-godot.mjs): chapters in order, levels in
+## The levels file (data/flow-v2.json, written by tools/build-flow-v2.mjs): chapters in order, levels in
 ## play order (each chapter's levels as listed), and the demo's chapters. With demo_only, only the demo
 ## chapters are kept (the demo build; see game.gd).
 ##
 ## Extra levels hang off a main level (`parent`) like side branches: optional, opened by restoring the
 ## parent, skipped by "Next". All chapters are open, as in the prototype.
 
-const PATH := "res://data/levels.json"
+const PATH := "res://data/flow-v2.json"
 
 var chapters: Array = []   ## [{id, name, note, ko}]
 var levels: Array = []     ## every level, in play order
@@ -17,7 +17,7 @@ var error := ""
 func _init(demo_only := false) -> void:
 	var text := FileAccess.get_file_as_string(PATH)
 	if text.is_empty():
-		error = "Missing %s (run: node tools/export-godot.mjs)" % PATH
+		error = "Missing %s (run: node tools/build-flow-v2.mjs)" % PATH
 		return
 	var data = JSON.parse_string(text)
 	if typeof(data) != TYPE_DICTIONARY:

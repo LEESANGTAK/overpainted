@@ -1,0 +1,76 @@
+// Compile the alternate campaign from the frozen boards. Never overwrite v1.
+import assert from 'node:assert/strict';
+import {readFileSync,writeFileSync} from 'node:fs';
+import {parseLevel} from '../core/rules.js';
+import {analyze} from '../core/solver.js';
+
+const file = name => new URL('../'+name,import.meta.url);
+const baseline = JSON.parse(readFileSync(file('levels/flow/67-v1.json')));
+const byId = new Map(baseline.levels.map(l=>[l.id,l]));
+const levels = [];
+function add(id,name,ko,rows,props={}) {
+  assert(!byId.has(id));
+  const board = {id,name,ko:{name:ko},rows:rows.split('/'),...props};
+  const result = analyze(parseLevel(board));
+  assert(result.solvable,id);
+  for (const tool of ['palette','tape']) {
+    if (props[tool]) assert(!analyze(parseLevel({...board,[tool]:0})).solvable,id);
+  }
+  byId.set(id,{...board,par:result.minStrikes});
+  console.log(id,result.minStrikes,result.startSafe+'/'+result.startMoves,result.trapBits.toFixed(2));
+}
+add('v-open','Open the Way','길 열기','A.B/..A/..B');
+// A fixed stone must protect a needed match, even if the player tries another route.
+function stone(id,name,ko,rows) {
+  add(id,name,ko,rows);
+  const open = rows.replaceAll('#','.').split('/');
+  assert(!analyze(parseLevel({rows:open})).solvable,id+' can ignore the stone');
+}
+stone('v-screen','Screen','가림돌','AA../A.#A/....');
+stone('v-gap','Through the Gap','틈 사이','..AA/A#BA/..../C.BC');
+add('v-echo','Echo','메아리','.../a.a/...');
+add('v-corner','Around the Corner','모퉁이','a.A/.../B..',{under:['B..','...','...']});
+add('v-link','Common Ground','두 색의 다리','A.B/.A./...',{mix:['...','.B.','...']});
+add('v-kiln','First Firing','첫 불','.../.A./BA.',{palette:1});
+add('v-cover','In the Shade','그늘 아래','BA.B/AA../....',{tape:1,palette:1});
+add('v-weave','Weave','엮기','.AA./...a/A.B.',{mix:['.B..','....','....']});
+add('v-shelter','Shelter','작은 쉼터','BA.A/..a./BB.B',{
+  orig:['.o..','....','....'],under:['....','..B.','....']
+});
+add('v-passage','Narrow Passage','좁은 통로','.AAA/..../BB..',{tape:1,palette:1});
+
+// IDs following a slash form an optional chain rooted at the preceding main.
+const route = {
+  solvent:'t-row t-col p-02 p-alone v-open t-six p-03 t-third p-pair p-06',
+  shield:'p-order p-reach v-screen v-gap p-apart/p-08',
+  coat:'v-echo p-twice p-thin p-count/p-09/p-10',
+  under:'v-corner p-onemore p-turn p-peel p-toosoon',
+  mix:'v-link p-mix1 p-mix4 p-mix3 p-mix5 p-mixbelow',
+  palette:'v-kiln p-palette1 p-palette2 p-scraped/p-halfcol p-palette3 p-palette4',
+  tape:'p-mask p-after p-inplace/p-waitcoat p-behindtape v-cover p-mixmask',
+  orig:'p-orig1 p-orig3 p-orig2 p-twoover p-orig4 p-orig5',
+  together:'v-weave p-sameside p-guard p-chain/p-11/p-12 p-third p-hiding p-beside p-redshare/p-allways',
+  attic2:'v-shelter p-dustsheet p-twodown p-foldedcorner p-athand p-lasttube v-passage p-maskedtwice'
+};
+for (const {id:chapter} of baseline.chapters) {
+  const mains = route[chapter].split(' ');
+  assert.equal(mains.length,baseline.levels.filter(l=>l.chapter===chapter&&!l.extra).length);
+  for (const path of mains) {
+    let parent;
+    for (const id of path.split('/')) {
+      const l = byId.get(id);
+      assert(l && (!l.chapter || l.chapter===chapter),id);
+      assert(!levels.some(d=>d.id===id),id);
+      const next = {...l,chapter};
+      if (parent) Object.assign(next,{extra:true,parent});
+      else assert(!l.extra);
+      levels.push(next);
+      parent = id;
+    }
+  }
+}
+const output = file('godot/data/flow-v2.json');
+const data = {...baseline,source:'tools/build-flow-v2.mjs + levels/flow/67-v1.json',levels};
+if (process.argv.includes('--check')) assert.deepEqual(JSON.parse(readFileSync(output)),data);
+else writeFileSync(output,JSON.stringify(data,null,2)+'\n');
+console.log(levels.length,'levels. Retired:',baseline.levels.filter(l=>!levels.some(d=>d.id===l.id)).map(l=>l.id));

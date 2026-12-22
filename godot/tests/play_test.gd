@@ -36,8 +36,19 @@ func _run() -> void:
 	play.view.pace = 0.15 # strikes play fast in tests
 	await process_frame
 	var played := 0
+	var expected_main := 0
+	var resume_after := {}
+	if play.data.index_of("v-open") < 0:
+		_fail("The improved campaign did not load")
 	for i in play.data.levels.size():
 		var def: Dictionary = play.data.levels[i]
+		if play.data.is_locked(def, game.save):
+			_fail("%s: branch still locked after parent" % def.id)
+		if not def.get("extra", false) and i != expected_main:
+			_fail("%s: unreachable on main route" % def.id)
+		for extra in play.data.extras_of(def):
+			if not play.data.is_locked(extra, game.save):
+				_fail("%s: branch opened too early" % extra.id)
 		play.load_level(i)
 		var line: Array = Solver.analyze(play.board).solution
 		for k in line.size():
@@ -56,6 +67,11 @@ func _run() -> void:
 			_fail("%s: %d strikes, par %d" % [def.id, play.history.size(), int(def.get("par", -1))])
 		if not play._overlay.visible:
 			_fail("%s: no result card" % def.id)
+		if not def.get("extra", false):
+			expected_main = play._next_index
+		elif play._next_index != resume_after.get(def.parent, -2):
+			_fail("%s: branch returns to wrong board" % def.id)
+		resume_after[def.id] = play._next_index
 		if shots != "" and i == 0:
 			await process_frame
 			await process_frame
@@ -67,6 +83,13 @@ func _run() -> void:
 		if play.history.size() != 0 or play.hp != play.board.init_hp:
 			_fail("%s: restart" % def.id)
 		played += 1
+	var saved := SaveData.new()
+	saved.load_file()
+	if expected_main != -1 or saved.best.size() != played:
+		_fail("Campaign did not finish or progress was lost")
+	for chapter in play.data.chapters:
+		if not play.data.chapter_cleared(chapter, saved):
+			_fail("Incomplete chapter %s" % chapter.id)
 	# tool tray visibility, arm/cancel cycle, drag placement, and undo
 	play.load_level(play.data.index_of("p-palette1"))
 	play.arm_tool("palette")
