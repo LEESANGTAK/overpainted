@@ -39,6 +39,29 @@ add('v-shelter','Shelter','작은 쉼터','BA.A/..a./BB.B',{
 });
 add('v-passage','Narrow Passage','좁은 통로','.AAA/..../BB..',{tape:1,palette:1});
 
+// The game shows a board as a diamond, its first cell at the top. These boards could be cleared by simply reading
+// down that diamond (docs/flow-v2.md), so they are turned: the first sight at the top is a trap, and the right
+// first strike lies low, left or right by turns. The puzzle itself is unchanged. The frozen boards stay as drawn.
+const turned = {
+  'p-order':'r180','p-reach':'anti','v-screen':'flipH','p-apart':'r180','p-08':'r270',
+  'p-mix1':'flipH','p-mix4':'r270','p-mix5':'r180','p-mixbelow':'r270'
+};
+const flip = rows => rows.map(r=>[...r].reverse().join(''));
+const turns = {
+  flipH: flip,
+  r180: rows => flip([...rows].reverse()),
+  r270: rows => [...rows[0]].map((_,x)=>rows.map(r=>r[x]).join('')).reverse(),
+  anti: rows => flip(turns.r270(rows))
+};
+function turn(level) {
+  const how = turns[turned[level.id]];
+  if (!how) return level;
+  const next = {...level};
+  for (const key of ['rows','under','mix','orig']) if (next[key]) next[key] = how(next[key]);
+  assert.equal(analyze(parseLevel(next)).minStrikes,level.par,level.id);
+  return next;
+}
+
 // IDs following a slash form an optional chain rooted at the preceding main.
 const route = {
   solvent:'t-row t-col p-02 p-alone v-open t-six p-03 t-third p-pair p-06',
@@ -61,7 +84,7 @@ for (const {id:chapter} of baseline.chapters) {
       const l = byId.get(id);
       assert(l && (!l.chapter || l.chapter===chapter),id);
       assert(!levels.some(d=>d.id===id),id);
-      const next = {...l,chapter};
+      const next = {...turn(l),chapter};
       if (parent) Object.assign(next,{extra:true,parent});
       else assert(!l.extra);
       levels.push(next);
