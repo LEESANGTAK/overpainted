@@ -8,6 +8,7 @@ extends RefCounted
 ##   menu      Menu (Start), Esc: the pause menu (on the title / list: back)
 ##   list      View (Back), Tab: straight to the list of boards (designer, 2026-12-14)
 ##   sound     M (also in the settings)    tool  X, T
+##   sight     V: lines of sight (also the eye button and the settings)
 ## No hint button (designer, 2026-12-14): play.hint() stays, nothing on the pad or keys calls it.
 
 const STICK_DEAD := 0.5        ## how far the stick must lean to count as a direction
@@ -27,6 +28,7 @@ const ACTIONS := {
 	"menu": [KEY_ESCAPE, JOY_BUTTON_START],
 	"list": [KEY_TAB, JOY_BUTTON_BACK],
 	"sound": [KEY_M],
+	"sight": [KEY_V],
 	"tool": [KEY_T, JOY_BUTTON_X],
 }
 

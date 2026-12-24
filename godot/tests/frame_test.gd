@@ -209,6 +209,7 @@ func _run() -> void:
 	_check(play.visible and play.index == game.data.next_main(cross), "A did not continue from first reward")
 	await _button(JOY_BUTTON_DPAD_LEFT)
 	_check(play._compact and not play._undo.visible, "pad HUD should hide empty undo")
+	_check(not play._sight.visible, "pad HUD should leave lines of sight to the options")
 	await _mouse_motion(Vector2(400, 300), Vector2(20, 20))
 	_check(not play._compact and play._undo.visible, "pointer did not restore button targets")
 	play.auto_advance = false
@@ -331,6 +332,10 @@ func _run() -> void:
 	_check(game.menu._wordmark._latin.visible == (Strings.lang == "en"), "incorrect logo variant")
 	_check(play._undo.tooltip_text == Strings.t("undo"), "the play screen kept the old language")
 	_check(not game.save.sight and not play.view.show_sight, "sight preview is on by default")
+	play._sight.pressed.emit()
+	_check(game.save.sight and play.view.show_sight and game.menu._sight.button_pressed, "the eye button did not turn the lines of sight on everywhere")
+	play._sight.pressed.emit()
+	_check(not game.save.sight and not play.view.show_sight, "the eye button did not turn them off")
 	game.menu._sight.toggled.emit(true)
 	await _start_game()
 	_check(Strings.lang != was, "the language was not kept across a restart")

@@ -66,7 +66,7 @@ const BAYER := [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
 var board: Rules.Board
 var hp: PackedByteArray
 var interactive := true   ## false after a win or on a ruined board (a strike playing never blocks)
-var show_sight := true    ## light the lanes a strike would run along, under the pointer (or the cursor)
+var show_sight := true    ## show the stones a strike would break, from the cell under the pointer (or the cursor)
 var cursor := -1          ## the keyboard / gamepad cursor's cell, -1 when the mouse or touch is in use
 var pace := 1.0           ## scales a strike's timing (tests run it fast)
 var armed_tool := ""      ## "", "tape", or "palette"
@@ -955,7 +955,7 @@ func _draw_floor(t: float) -> void:
 					if _dith(px + i, py + j, br * (1.0 - r) * 2.2):
 						im.set_pixel(i + 12, j + 6, cols[(i + j + 99) % cols.size()][1]))
 		_blend(im, at.x - 12, at.y - 6)
-	# the pointer (or a finger held down) over an empty cell, and the lanes it would strike along
+	# the pointer (or a finger held down) over an empty cell, and the stones it would break
 	var live := interactive and not _dry > 0.5
 	var tool := _drag_kind if _drag_kind != "" else armed_tool
 	if tool != "":
@@ -976,10 +976,9 @@ func _draw_floor(t: float) -> void:
 		var c := _held if _held >= 0 else _hover
 		if c >= 0 and live and Rules.probe(board, hp, c) != null:
 			_shade_top(c, 0.5 if _held >= 0 else 0.25, HOVER)
-			if show_sight:
-				_sight(c)
-	if cursor >= 0 and show_sight and live and tool == "" and Rules.probe(board, hp, cursor) != null:
-		_sight(cursor)
+	var sc := _sight_cell()
+	if sc >= 0:
+		_sight_floor(sc)
 
 
 func _tool_target() -> int:
@@ -1027,24 +1026,77 @@ func _draw_blocked_lanes(c: int) -> void:
 			_put(at.x - dir.x * x, at.y - dir.y * (x / 2), BOLT_CORE)
 
 
-## Faint light along the rows and columns a strike on c would run.
-func _sight(c: int) -> void:
+## What a strike on c would do to the stones it reaches: [{cell, breaks, col}], col = the colour (SPIRIT
+## row) that pairs it, or its own when it reaches the stone alone and leaves it standing.
+func sight_targets(c: int) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
 	var pr = Rules.probe(board, hp, c)
+	if pr == null:
+		return out
 	for ray in pr.rays:
-		var dv: Vector2i = Rules.DIRS[ray.dir]
-		var qx := c % board.w + dv.x
-		var qy := c / board.w + dv.y
-		while qx >= 0 and qy >= 0 and qx < board.w and qy < board.h:
-			var cc := qy * board.w + qx
-			if cc == ray.end:
-				break
-			_shade_top(cc, 0.13, HOVER)
-			qx += dv.x
-			qy += dv.y
+		if ray.tile < 0:
+			continue
+		var own := Rules.mask_of(board, hp, ray.tile)
+		var shared := 0
+		for other in pr.rays:
+			if other.tile >= 0 and other.dir != ray.dir:
+				shared |= own & Rules.mask_of(board, hp, other.tile)
+		var o = _objs[ray.end]
+		var col: Array = SEAL
+		if o == null or o.kind != "sealed":
+			var bits := shared if shared else own
+			var k := 0
+			while k < SPIRIT.size() - 1 and not (bits & (1 << k)):
+				k += 1
+			col = SPIRIT[k]
+		out.append({"cell": ray.end, "breaks": shared != 0, "col": col})
+	return out
+
+
+## The cell whose lines of sight are shown (-1: none).
+func _sight_cell() -> int:
+	if not show_sight or not interactive or _dry > 0.5 or _drag_kind != "" or armed_tool != "":
+		return -1
+	var c := cursor if cursor >= 0 else (_held if _held >= 0 else _hover)
+	return c if c >= 0 and Rules.probe(board, hp, c) != null else -1
+
+
+## Under the stones: the slab of each stone the strike would break, ringed in its colour.
+func _sight_floor(c: int) -> void:
+	for s in sight_targets(c):
+		if s.breaks:
+			_shade_top(s.cell, 0.35, s.col[2])
+			_outline(s.cell, s.col[2])
+
+
+## Over the stones: a line from the struck cell to each stone it reaches (designer, 2026-12-24: show which
+## stones pair up and break, not the floor the light crosses). Solid = breaks; short dashes = reached alone, stays.
+func _sight_lines(c: int) -> void:
+	var lift := Vector2i(0, 4) # both ends off the floor alike, so the lines run straight along the lanes
+	var from := _center(c) - lift
+	for s in sight_targets(c):
+		var to := _center(s.cell) - lift
+		if s.breaks:
+			_line(from.x, from.y + 1, to.x, to.y + 1, s.col[0])
+			_line(from.x, from.y - 1, to.x, to.y - 1, s.col[2])
+			_line(from.x, from.y, to.x, to.y, s.col[3])
+			for d in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1), Vector2i.ZERO]:
+				_put(to.x + d.x, to.y + d.y, WHITE)
+		else:
+			var n := maxi(absi(to.x - from.x), 1)
+			for i in range(3, n, 5): # short dashes
+				for j in 2:
+					var p := Vector2(from).lerp(Vector2(to), float(i + j) / n).round()
+					_put(int(p.x), int(p.y) + 1, s.col[0])
+					_put(int(p.x), int(p.y), s.col[2])
+	_put(from.x, from.y, WHITE)
 
 
 ## The cursor, the hint and the first boards' guide: drawn over the stones.
 func _draw_marks(t: float) -> void:
+	var sc := _sight_cell()
+	if sc >= 0:
+		_sight_lines(sc)
 	if _hint >= 0 and _hint < _objs.size():
 		_shade_top(_hint, 0.3 + (0.2 if fmod(t, 0.9) < 0.45 else 0.0), GOLD)
 		_outline(_hint, GOLD)

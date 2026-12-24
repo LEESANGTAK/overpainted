@@ -54,6 +54,9 @@ const ICON_RESTART := [[3, 1, 4, 1], [2, 2, 1, 1], [7, 2, 1, 1], [1, 3, 1, 4], [
 const ICON_BACK := [[6, 1, 2, 1], [5, 2, 2, 1], [4, 3, 2, 1], [3, 4, 2, 2], [4, 6, 2, 1], [5, 7, 2, 1], [6, 8, 2, 1]]
 const ICON_MENU := [[1, 2, 8, 1], [1, 5, 8, 1], [1, 8, 8, 1]]
 const ICON_NEXT := [[2, 1, 2, 1], [3, 2, 2, 1], [4, 3, 2, 1], [5, 4, 2, 2], [4, 6, 2, 1], [3, 7, 2, 1], [2, 8, 2, 1]] ## ICON_BACK mirrored
+## an open eye while the lines of sight are shown, a shut one while they are not
+const ICON_EYE := [[3, 2, 4, 1], [1, 3, 2, 1], [7, 3, 2, 1], [0, 4, 1, 2], [9, 4, 1, 2], [4, 4, 2, 2], [1, 6, 2, 1], [7, 6, 2, 1], [3, 7, 4, 1]]
+const ICON_EYE_SHUT := [[0, 4, 1, 1], [9, 4, 1, 1], [1, 5, 2, 1], [7, 5, 2, 1], [3, 6, 4, 1], [1, 7, 1, 1], [8, 7, 1, 1], [4, 8, 2, 1]]
 
 var data: LevelData
 var save                    ## save_data.gd
@@ -95,6 +98,7 @@ var _tap_label: Label
 var _status: Label
 var _level_number: Label
 var _number_fade: Tween
+var _sight: Button         ## the eye: lines of sight on / off (a tester, 2026-12-24: it was lost in the options)
 var _undo: Button
 var _restart: Button
 var _overlay: Control
@@ -124,12 +128,14 @@ func setup(level_data: LevelData, save_data) -> void:
 func apply_language() -> void:
 	_back.tooltip_text = Strings.t("pause")
 	_tap_label.text = Strings.t("tap")
+	_sight.tooltip_text = Strings.t("sight")
 	_undo.tooltip_text = Strings.t("undo")
 	_restart.tooltip_text = Strings.t("restart")
 	_next.tooltip_text = Strings.t("next")
 	_pause.refresh()
 	if save != null:
 		view.show_sight = save.sight
+		_sight.icon = Kit.icon(ICON_EYE, Kit.GOLD) if save.sight else Kit.icon(ICON_EYE_SHUT, MUTED)
 	_prev.tooltip_text = Strings.t("prev")
 	_ov_retry.text = Strings.t("retry")
 	_ov_list.text = Strings.t("back_to_list")
@@ -187,7 +193,7 @@ func load_level(i: int, restarting := false) -> void:
 
 ## The prototype's level_start event (the analysis tool rebuilds the board from it).
 func _level_start_event() -> Dictionary:
-	var e := {"chapter": def.get("chapter"), "rows": def.rows, "par": def.get("par"), "dev": false}
+	var e := {"chapter": def.get("chapter"), "rows": def.rows, "par": def.get("par"), "dev": false, "sight": save.sight}
 	for k in ["under", "mix", "orig", "tape", "palette"]:
 		if def.has(k):
 			e[k] = def[k]
@@ -218,6 +224,13 @@ func _next_open(dir := 1) -> int:
 		if not data.is_locked(data.levels[i], save):
 			return i
 	return -1
+
+
+## Show or hide the lines of sight (the same setting as in the options).
+func toggle_sight() -> void:
+	save.sight = not save.sight
+	logged.emit("sight", {"on": save.sight})
+	settings_changed.emit()
 
 
 func undo() -> void:
@@ -596,6 +609,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			disarm_tool()
 		else:
 			undo()
+	elif event.is_action("sight"):
+		toggle_sight()
 	elif event.is_action("restart"):
 		restart()
 	elif event.is_action("prev_level"):
@@ -655,16 +670,18 @@ func _layout_prompts(compact: bool) -> void:
 	for b in [_back, _prev, _next, _undo, _restart]:
 		b.flat = compact
 	_prompts.menu.available = not compact
+	_prompts.sight.available = not compact
 	_undo.position.x = 199 if compact else 214
 	_prompts.undo.pin(Vector2(191, 146) if compact else Vector2(222, 131), Prompt.Align.CENTER)
 	_prompts.restart.pin(Vector2(226, 146) if compact else Vector2(242, 131), Prompt.Align.CENTER)
-	_status.size.x = 176 if compact else 202
+	_status.size.x = 176 if compact else 184
 
 
 func _process(delta: float) -> void:
 	_clock += delta
 	if _compact != (Prompt.pad and not Prompt.pointer):
 		_layout_prompts(not _compact)
+	_sight.visible = not _compact # (with a pad it stays in the options: every button is taken)
 	_undo.visible = not _compact or not _undo.disabled
 	_restart.visible = not _compact or not _restart.disabled
 	_tap.available = cursor_active and not won and not turned and _status.text.is_empty() and armed_tool == ""
@@ -759,17 +776,20 @@ func _build() -> void:
 	_back.position = Vector2(Kit.FW - 22, 26)
 	_next = PixelStage.icon_button(ICON_NEXT, func(): step_level(1))
 	_next.position = Vector2(Kit.FW - 22, 6)
+	_sight = PixelStage.icon_button(ICON_EYE_SHUT, toggle_sight)
+	_sight.position = Vector2(194, 138)
 	_undo = PixelStage.icon_button(ICON_UNDO, undo)
 	_undo.position = Vector2(214, 138)
 	_restart = PixelStage.icon_button(ICON_RESTART, restart)
 	_restart.position = Vector2(234, 138)
-	for b in [_back, _prev, _next, _undo, _restart]:
+	for b in [_back, _prev, _next, _sight, _undo, _restart]:
 		b.focus_mode = Control.FOCUS_NONE
 		f.add_child(b)
 	var prompts := [
 		["prev_level", Vector2(25, 14), Prompt.Align.LEFT, _prev],     # right of <
 		["menu", Vector2(Kit.FW - 25, 34), Prompt.Align.RIGHT, _back], # left of ≡ (under >)
 		["next_level", Vector2(Kit.FW - 25, 14), Prompt.Align.RIGHT, _next], # left of >
+		["sight", Vector2(202, 131), Prompt.Align.CENTER, _sight],     # over the eye
 		["undo", Vector2(222, 131), Prompt.Align.CENTER, _undo],       # over ↶
 		["restart", Vector2(242, 131), Prompt.Align.CENTER, _restart],    # over ⟳
 	]
@@ -786,7 +806,7 @@ func _build() -> void:
 	_tap.add_child(_tap_label)
 	_status = PixelStage.label("", true, NOTE)
 	_status.position = Vector2(6, 129)
-	_status.size = Vector2(202, 30)
+	_status.size = Vector2(184, 30)
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

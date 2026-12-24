@@ -133,6 +133,18 @@ func _run() -> void:
 	play._on_cell_pressed(5)
 	if Rules.probe(play.board, play.hp, 6).hits.size() != 2:
 		_fail("7-1: placed stone did not block the third hit")
+	# the preview marks exactly the stones the strike would break, on every board and cell
+	for i in play.data.levels.size():
+		play.load_level(i)
+		for c in play.board.w * play.board.h:
+			var pr = Rules.probe(play.board, play.hp, c)
+			var marked: Array[int] = []
+			for s in play.view.sight_targets(c):
+				if s.breaks:
+					marked.append(Rules.tile_on(play.board, play.hp, s.cell))
+			marked.sort()
+			if marked != (pr.hits if pr != null else []):
+				_fail("%s: preview of cell %d marks the wrong stones" % [play.def.id, c])
 	play.load_level(0)
 	if play.view._tray.visible:
 		_fail("tool tray visible on a level with no tools")
