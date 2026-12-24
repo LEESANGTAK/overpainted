@@ -23,6 +23,8 @@ extends Node
 ##
 ## Recorded sounds replace a placeholder when they are there: res://audio/sfx/<name>_<k>.wav (k = 1..3,
 ## made with tools/sfx.mjs and picked in tools/sfx-pick.html); one of them plays at random each time.
+## s_shatter_1 is the picked recording reworked (2026-12-24; two testers' notes: it rang like coins, and freeing a
+## spirit hit softer than the lightning): pitched down to 0.7, its tinkle held back, a low thud and a crack under it.
 
 const RATE := 22050
 const BUS := "Sfx"
@@ -31,7 +33,7 @@ const VOICES := 6
 const MAX_RECORDED := 3
 const SOUL := ["s_bolt", "s_fork", "s_shatter", "s_spirit", "s_curse", "s_fizzle", "s_clear"]
 ## the mix of mockup 4, by ear (linear gain; everything else plays at 1)
-const GAIN := {"s_fork": 0.7, "s_fizzle": 0.8, "s_spirit": 0.8, "s_shatter": 0.9, "s_clear": 0.9}
+const GAIN := {"s_fork": 0.7, "s_fizzle": 0.8, "s_spirit": 0.8, "s_shatter": 0.75, "s_clear": 0.9}
 
 var muted := false
 var _streams := {}          ## name -> AudioStreamWAV (synthesized)
