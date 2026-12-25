@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>정령석 구분 시안</title>
+<style>
+body{margin:0;background:#0f121a;color:#d9dce6;font:15px/1.6 "Malgun Gothic",sans-serif}
+main{max-width:1320px;margin:0 auto;padding:20px}
+h1{font-size:22px;margin:0}p{margin:4px 0 12px;color:#aab0c0}
+.bar{position:sticky;top:0;background:#0f121a;padding:8px 0;display:flex;flex-wrap:wrap;gap:8px 20px;z-index:1}
+.bar div{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+button{background:#1d2230;color:#d9dce6;border:1px solid #39415a;border-radius:4px;padding:5px 10px;font:inherit;cursor:pointer}
+button[aria-pressed=true]{background:#e8c77a;color:#17130a;border-color:#e8c77a}
+#grid{display:flex;flex-wrap:wrap;gap:18px}
+figure{margin:0}figcaption{margin-bottom:4px}figcaption b{color:#fff}
+.crop{overflow:hidden;position:relative}
+img{display:block;image-rendering:pixelated;position:absolute}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<filter id="deutan"><feColorMatrix values=".367322 .860646 -.227968 0 0 .280085 .672501 .047413 0 0 -.01182 .04294 .968881 0 0 0 0 0 1 0"/></filter>
+<filter id="protan"><feColorMatrix values=".152286 1.052583 -.204868 0 0 .114503 .786281 .099216 0 0 -.003882 -.048116 1.051998 0 0 0 0 0 1 0"/></filter>
+<filter id="tritan"><feColorMatrix values="1.255528 -.076749 -.178779 0 0 -.078411 .930809 .147602 0 0 .004733 .691367 .3039 0 0 0 0 0 1 0"/></filter>
+<filter id="gray"><feColorMatrix values=".2126 .7152 .0722 0 0 .2126 .7152 .0722 0 0 .2126 .7152 .0722 0 0 0 0 0 1 0"/></filter>
+</defs></svg>
+<main><h1>정령석 구분 시안</h1>
+<p>게임의 그리기 코드로 그린 그림입니다. 게임에는 아직 넣지 않았습니다.</p>
+<div class="bar"><div id="vision">보기</div><div id="board">판</div><div id="size">크기</div></div>
+<div id="grid"></div></main>
+<script>
+const V={now:['지금','색으로만 구분'],mark:['A 문양','돌 모양은 그대로, 안에 빛의 문양'],shape:['B 모양','정령마다 돌의 모양이 다름'],grain:['C 결','돌 모양은 그대로, 안의 기운이 무늬로 흐름']};
+const opts={vision:[['none','원래 색'],['gray','흑백'],['deutan','녹색 구분 어려움'],['protan','빨강 구분 어려움'],['tritan','파랑 구분 어려움']],
+board:[['kinds','모든 종류'],['p-order','2-1'],['p-turn','4-3'],['p-redshare','섞인 돌 (9-8)']],size:[['4','크게'],['2','작게']]};
+const q=new URLSearchParams(location.search),st={};
+for(const k in opts){st[k]=q.get(k)||opts[k][0][0];for(const[v,t]of opts[k]){const b=document.createElement('button');b.textContent=t;b.dataset.v=v;b.onclick=()=>{st[k]=v;draw()};document.getElementById(k).append(b)}}
+function draw(){for(const k in opts)for(const b of document.querySelectorAll('#'+k+' button'))b.setAttribute('aria-pressed',b.dataset.v==st[k]);
+const s=+st.size,w=156,h=106,x=50,y=30;
+grid.innerHTML=Object.entries(V).map(([v,[a,b]])=>`<figure><figcaption><b>${a}</b> · ${b}</figcaption><div class="crop" style="width:${w*s}px;height:${h*s}px"><img alt="${a}" src="img/${v}-${st.board}.png" style="width:${256*s}px;left:${-x*s}px;top:${-y*s}px;filter:${st.vision=='none'?'none':`url(#${st.vision})`}"></div></figure>`).join('')}
+draw();
+</script></body></html>
