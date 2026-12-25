@@ -114,13 +114,20 @@ func _start_session() -> void:
 	if OS.has_feature("web"):
 		var t = JavaScriptBridge.eval("new URLSearchParams(location.search).get('t') || ''", true)
 		from_link = String(t).left(40) if t != null else ""
+		# ?own=1 marks this browser as the developer's own, for good (?own=0 takes it back)
+		var o = JavaScriptBridge.eval("new URLSearchParams(location.search).get('own') || ''", true)
+		if String(o) in ["0", "1"] and save.own != (String(o) == "1"):
+			save.own = String(o) == "1"
+			save.save_file()
+			menu.refresh()
+			select.refresh(-2)
 	if from_link != "":
 		save.tester = from_link
 		save.save_file()
 	var size := get_viewport().get_visible_rect().size
 	playlog.add("session_start", {
 		"w": int(size.x), "h": int(size.y), "tester": save.tester if save.tester != "" else null,
-		"browser": save.browser, "lang": Strings.lang, "hosted": true, "engine": "godot",
+		"browser": save.browser, "own": save.own, "lang": Strings.lang, "hosted": true, "engine": "godot",
 		"platform": OS.get_name(), "version": ProjectSettings.get_setting("application/config/version", ""),
 	})
 	if save.welcomed and save.tester != "":

@@ -144,6 +144,28 @@ func _run() -> void:
 	await _frames(3)
 	_check(sel._region == 0, "the list did not open on the first chapter's region (%d)" % sel._region)
 	_check(sel._back.position == Vector2(234, 6), "menu return should be at top right")
+	# the REC mark of a playtest build: a usual name in full, and even the longest never under the button
+	sel.rec_on = true
+	for who in ["하늘QA", "m".repeat(40)]:
+		game.save.tester = who
+		sel.refresh(0)
+		await _frames()
+		_check(sel._rec.visible and not sel._rec.get_global_rect().intersects(sel._back.get_global_rect()), "the REC mark is under the menu button (%s)" % who)
+		if who.length() < 40:
+			_check(sel._rec.get_theme_font("font").get_string_size(sel._rec.text, HORIZONTAL_ALIGNMENT_LEFT, -1, sel._rec.get_theme_font_size("font_size")).x <= sel._rec.size.x, "a usual name is cut off")
+	game.save.own = true
+	game.save.save_file()
+	var reread := SaveData.new()
+	reread.load_file()
+	_check(reread.own, "the mark of the developer's own install was not kept")
+	sel.refresh(0)
+	_check(sel._rec.text == Strings.t("rec_own"), "the REC mark does not say these are the developer's own plays")
+	game.save.own = false
+	game.save.tester = ""
+	game.save.save_file()
+	sel.rec_on = false
+	sel.refresh(0)
+	await _frames()
 	var menu_at: Vector2 = sel._back.get_global_transform_with_canvas() * (sel._back.size / 2)
 	await _mouse_button(menu_at, true)
 	await _mouse_button(menu_at, false)

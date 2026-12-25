@@ -57,7 +57,7 @@ func refresh() -> void:
 	_options.text = Strings.t("menu_options")
 	_quit.text = Strings.t("menu_quit")
 	_rec.visible = save.tester != "" and rec_on
-	_rec.text = "%s · %s" % [Strings.t("rec"), save.tester]
+	_rec.text = Strings.t("rec_own") if save.own else "%s · %s" % [Strings.t("rec"), save.tester]
 	_panel.refresh()
 
 
@@ -187,9 +187,7 @@ func _build() -> void:
 	_quit.visible = not OS.has_feature("web") # a browser tab is closed by the browser
 	for bt in [_play, _options, _quit]:
 		col.add_child(bt)
-	_rec = PixelStage.label("", true, Kit.BAD)
-	_rec.position = Vector2(6, 146)
-	_rec.visible = false
+	_rec = PixelStage.rec_label(Vector2(6, 146), (Kit.FW - BUTTON_W) / 2.0 - 10)
 	f.add_child(_rec)
 
 	# ---- the options panel (options_panel.gd, title mode) ----

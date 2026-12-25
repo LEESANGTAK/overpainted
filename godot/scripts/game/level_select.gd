@@ -152,7 +152,7 @@ func setup(level_data: LevelData, save_data) -> void:
 ## (-1: the first board not yet cleared; -2: no focus, the list is not on screen).
 func refresh(focus_index := -1) -> void:
 	_rec.visible = save.tester != "" and rec_on
-	_rec.text = "%s · %s" % [Strings.t("rec"), save.tester]
+	_rec.text = Strings.t("rec_own") if save.own else "%s · %s" % [Strings.t("rec"), save.tester]
 	_back.tooltip_text = Strings.t("to_menu")
 	_side_label.text = Strings.t("side_path")
 	_info.text = ""
@@ -364,9 +364,8 @@ func _build() -> void:
 	_back.focus_mode = Control.FOCUS_NONE
 	_back.position = Vector2(FW - 22, 6)
 	f.add_child(_back)
-	_rec = PixelStage.label("", true, Kit.BAD)
-	_rec.position = Vector2(170, 9)
-	_rec.visible = false
+	# top left, under the region diamonds and short of the button (it ran under it, QA 2026-12-25)
+	_rec = PixelStage.rec_label(Vector2(6, 11), _back.position.x - 12)
 	f.add_child(_rec)
 	_info = PixelStage.label("", true, Kit.INK)
 	_info.position = Vector2(0, 146)

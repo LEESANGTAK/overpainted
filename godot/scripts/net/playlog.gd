@@ -8,8 +8,9 @@ extends Node
 ## release build without it record nothing. A test can point `url_override` at the local dev server
 ## (tools/serve.mjs: http://localhost:5173/api/playlog writes playtests/<session>.jsonl).
 ##
-## Leaving: on the web, what is not yet sent goes out with navigator.sendBeacon when the tab is hidden
-## or closed; on the desktop, closing the window waits (up to QUIT_WAIT) for the last batch.
+## Leaving: on the web, the page itself sends what is left with navigator.sendBeacon, both when the tab is
+## hidden ("away") and when it closes ("session_end"). A phone often ends a hidden tab without ever closing
+## it, so "away" can be the last word: the tools read an "away" with no "back" as the end. On the desktop, closing the window waits (up to QUIT_WAIT) for the last batch.
 
 ## The collector web app (same as prototype/config.js COLLECTOR_URL; it can only append).
 const COLLECTOR_URL := "https://script.google.com/macros/s/AKfycbwIzQA6kCdrf2WBvJsTG4ScifutA5fK3UrMpGvVFPOTfLwVx0FOPDL45GjI7gfcuaya/exec"
@@ -137,28 +138,45 @@ var _js_hidden: JavaScriptObject   ## kept alive: JavaScriptBridge callbacks mus
 
 
 func _web_listen() -> void:
-	JavaScriptBridge.eval("""
-		window.__opLog = { url: %s, session: %s, events: [] };
-		addEventListener('pagehide', () => {
-			const l = window.__opLog;
-			l.events.push({ t: Date.now(), type: 'session_end', lvl: null });
-			const body = JSON.stringify({ session: l.session, events: l.events });
-			navigator.sendBeacon(l.url, new Blob([body], { type: 'text/plain;charset=utf-8' }));
-			l.events = [];
-		});
-	""" % [JSON.stringify(url()), JSON.stringify(session)], true)
+	JavaScriptBridge.eval(WEB_LISTENER % [JSON.stringify(url()), JSON.stringify(session)], true)
 	_js_hidden = JavaScriptBridge.create_callback(_on_visibility)
 	var document := JavaScriptBridge.get_interface("document")
 	document.addEventListener("visibilitychange", _js_hidden)
 
 
+## The page sends on its own: a hidden page draws no more frames, so nothing Godot starts then is sure to
+## leave. `events` mirrors what is unsent and `lvl` the board on screen (_web_mirror). send() empties
+## `events` only once the browser took them; a beacon may be refused (too big), a keepalive fetch is next.
+const WEB_LISTENER := """
+	(function () {
+		const l = window.__opLog = { url: %s, session: %s, events: [], lvl: null };
+		l.send = function (type) {
+			l.events.push({ t: Date.now(), type: type, lvl: l.lvl });
+			const body = JSON.stringify({ session: l.session, events: l.events });
+			const kind = 'text/plain;charset=utf-8';
+			let ok = false;
+			try { ok = navigator.sendBeacon(l.url, new Blob([body], { type: kind })); } catch (e) {}
+			if (!ok) {
+				try { fetch(l.url, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': kind }, body: body }).catch(function () {}); ok = true; } catch (e) {}
+			}
+			if (ok) l.events = [];
+		};
+		document.addEventListener('visibilitychange', function () { if (document.hidden) l.send('away'); });
+		addEventListener('pagehide', function () { l.send('session_end'); });
+	})();
+"""
+
+
+## Runs after the page's own listener, which has just sent everything unsent when the tab was hidden.
 func _on_visibility(_args) -> void:
-	var hidden: bool = JavaScriptBridge.eval("document.hidden", true)
-	add("away" if hidden else "back")
-	if hidden:
-		flush() # a tab that is closed or frozen right after this still delivers (the beacon has the rest)
+	if JavaScriptBridge.eval("document.hidden", true):
+		if JavaScriptBridge.eval("window.__opLog.events.length === 0", true):
+			_buffer.clear()
+	else:
+		add("back")
 
 
-## Keep a copy of the unsent events on the page, for the beacon at pagehide.
+## Keep a copy of the unsent events on the page, for its beacons.
 func _web_mirror() -> void:
-	JavaScriptBridge.eval("window.__opLog && (window.__opLog.events = %s);" % JSON.stringify(_in_flight + _buffer), true)
+	JavaScriptBridge.eval("if (window.__opLog) { window.__opLog.events = %s; window.__opLog.lvl = %s; }" % [
+		JSON.stringify(_in_flight + _buffer), JSON.stringify(level_id)], true)

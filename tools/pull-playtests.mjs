@@ -5,8 +5,12 @@
 // A reset never deletes rows from the sheet: it moves the local logs to playtests/archive-<date>/ and
 // sets "since", so older rows are simply not pulled.
 // Needs playtests/collector.json (not committed):  { "url": "https://script.google.com/…/exec", "key": "<READ_KEY>" }
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+// The developer's own sessions go to playtests/mine/ instead, so the analysis reads testers only. The game
+// marks them (open it once with ?own=1); older ones are listed in playtests/own.json (not committed):
+//   { "names": ["..."], "browsers": ["..."], "sessions": ["..."] }
+import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { ownSessions, endOf, lastBoard, testerOf } from './sessions.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const dir = join(root, 'playtests');
@@ -33,17 +37,25 @@ for (const line of text.split('\n')) {
   if (!sessions.has(session)) sessions.set(session, new Map());
   sessions.get(session).set(`${event.t}|${event.type}|${JSON.stringify(event)}`, event); // dedupe beacon/fetch repeats
 }
-mkdirSync(dir, { recursive: true });
+const lists = new Map([...sessions].map(([session, evs]) => [session, [...evs.values()].sort((a, b) => a.t - b.t)]));
+const ownFile = join(dir, 'own.json');
+const mine = ownSessions(lists, existsSync(ownFile) ? JSON.parse(readFileSync(ownFile, 'utf8')) : {});
+const mineDir = join(dir, 'mine');
+mkdirSync(mineDir, { recursive: true });
 let events = 0;
 const rows = [];
-for (const [session, evs] of sessions) {
-  const list = [...evs.values()].sort((a, b) => a.t - b.t);
+for (const [session, list] of lists) {
   events += list.length;
-  writeFileSync(join(dir, session + '.jsonl'), list.map(e => JSON.stringify(e)).join('\n') + '\n');
-  // the name typed on the welcome screen ('tester' event) wins over one remembered from an earlier visit
-  const tester = list.findLast(e => e.type === 'tester')?.tester ?? list.find(e => e.type === 'session_start')?.tester;
-  rows.push({ session, tester: tester ?? '–', strikes: list.filter(e => e.type === 'strike').length, wins: list.filter(e => e.type === 'win').length, last: list.at(-1)?.lvl ?? '–' });
+  const own = mine.has(session), name = session + '.jsonl';
+  writeFileSync(join(own ? mineDir : dir, name), list.map(e => JSON.stringify(e)).join('\n') + '\n');
+  rmSync(join(own ? dir : mineDir, name), { force: true }); // an earlier pull may have filed this same session on the other side
+  rows.push({ own, session, tester: testerOf(list) ?? '–', strikes: list.filter(e => e.type === 'strike').length, wins: list.filter(e => e.type === 'win').length, last: lastBoard(list) ?? '–', end: endOf(list) });
 }
-console.log(`Pulled ${sessions.size} session(s), ${events} events into playtests/\n`);
-for (const r of rows) console.log(`  ${r.session.padEnd(26)} tester ${String(r.tester).padEnd(12)} strikes ${String(r.strikes).padStart(4)}  cleared ${String(r.wins).padStart(3)}  last ${r.last}`);
-console.log('\nNext:  node tools/playtest.mjs');
+const show = list => { for (const r of list) console.log(`  ${r.session.padEnd(26)} tester ${String(r.tester).padEnd(12)} strikes ${String(r.strikes).padStart(4)}  cleared ${String(r.wins).padStart(3)}  last ${String(r.last).padEnd(14)} ${r.end}`); };
+console.log(`Pulled ${lists.size} session(s), ${events} events\n`);
+console.log(`Testers (${rows.length - mine.size}) -> playtests/`);
+show(rows.filter(r => !r.own));
+console.log(`\nYour own (${mine.size}) -> playtests/mine/, not analysed`);
+show(rows.filter(r => r.own));
+console.log('\nend: closed = the game was closed · hidden = left in the background and never came back · cut = the events just stop');
+console.log('Next:  node tools/playtest.mjs');

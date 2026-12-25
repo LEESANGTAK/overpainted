@@ -4,6 +4,7 @@ import { buildGodotData, GODOT_DATA } from './export-godot.mjs';
 import { readFileSync } from 'node:fs';
 import { parseLevel, probe, listMoves, applyHits, isClear, toRows, toUnder, toOrig, canTape, applyTape, tapeLeft, isTaped, isRuined, isWon, isOriginal, paintGone, listToolMoves, applyToolMove, applyRetouch, canRetouch, retouchLeft, applySplit, canSplit, splitLeft, tileOn, maskOf, layersLeft, canPalette, applyPalette, paletteMask, paletteLeft, paletteSources } from '../core/rules.js';
 import { analyze } from '../core/solver.js';
+import { ownSessions, endOf, lastBoard } from './sessions.mjs';
 
 let n = 0;
 const test = (name, fn) => { fn(); n++; console.log('ok', name); };
@@ -278,6 +279,32 @@ test('palette: takes paint from the two pigments its cell sees and mixes a dab t
   assert.ok(isRuined(o, applyPalette(o, o.initHp, 1)));
 });
 
+
+test('playtest logs: the developer\'s own sessions are told from testers', () => {
+  const s = (browser, tester, extra = {}) => [{ t: 1, type: 'session_start', lvl: null, browser, tester, ...extra }];
+  const sessions = new Map([
+    ['marked', s('b1', 'Kim', { own: true })],
+    ['nameless-same-browser', s('b1', null)],
+    ['friend-same-browser', [...s('b1', null), { t: 2, type: 'tester', tester: 'Lee' }]],
+    ['listed-name', s('b2', ' DEV ')],
+    ['listed-session', s('b3', 'Park')],
+    ['stranger', s('b4', null)],
+  ]);
+  assert.deepEqual([...ownSessions(sessions, { names: ['dev'], sessions: ['listed-session'] })].sort(),
+    ['listed-name', 'listed-session', 'marked', 'nameless-same-browser']);
+  assert.deepEqual([...ownSessions(sessions)].sort(), ['marked', 'nameless-same-browser']);
+});
+
+test('playtest logs: how a session ended', () => {
+  const e = (...types) => types.map((type, t) => ({ t, type, lvl: type === 'strike' ? 'p-x' : null }));
+  assert.equal(endOf(e('session_start', 'strike', 'session_end')), 'closed');
+  assert.equal(endOf(e('session_start', 'strike', 'away', 'session_end')), 'closed');
+  assert.equal(endOf(e('session_start', 'strike', 'session_end', 'away')), 'closed', 'closing may hide the tab just after');
+  assert.equal(endOf(e('session_start', 'strike', 'away')), 'hidden');
+  assert.equal(endOf(e('session_start', 'away', 'back', 'strike')), 'cut');
+  assert.equal(endOf(e('session_start', 'strike')), 'cut');
+  assert.equal(lastBoard(e('session_start', 'strike', 'session_end')), 'p-x');
+});
 
 test('godot/data/levels.json is up to date (node tools/export-godot.mjs)', () => {
   const src = JSON.parse(readFileSync(new URL('../levels/prototype.json', import.meta.url), 'utf8'));

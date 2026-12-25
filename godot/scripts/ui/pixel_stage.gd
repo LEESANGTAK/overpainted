@@ -66,6 +66,18 @@ static func label(text := "", small := false, col := Kit.INK) -> Label:
 	return l
 
 
+## The mark of a playtest build that is recording. A long name ends in "..." at `width`, so the mark
+## never runs under a button.
+static func rec_label(at: Vector2, width: float) -> Label:
+	var l := label("", true, Kit.BAD)
+	l.position = at
+	l.size = Vector2(width, 12)
+	l.clip_text = true
+	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	l.visible = false
+	return l
+
+
 ## A square button with a 10x10 pixel icon.
 static func icon_button(rects: Array, on_press: Callable) -> Button:
 	var b := Button.new()

@@ -165,6 +165,8 @@ for (const file of files) {
       case 'replay': L.replayUsed = true; tl('replay'); break;
     }
   }
+  // the tab was closed on an unfinished board: that is quitting it too, though no 'leave' was logged
+  if (cur && !cur.won && !cur.firstMove) { cur.L.abandoned++; cur.L.timeline.push({ s: +(cur.active / 1000).toFixed(1), ev: 'closed' }); }
 }
 
 function anyMove(board, hp) {

@@ -18,6 +18,7 @@ var sound := true
 var tester := ""       ## playtest builds: the name the tester typed
 var browser := ""      ## playtest builds: an anonymous id for this install
 var welcomed := false  ## playtest builds: the welcome card was answered
+var own := false       ## playtest builds: the developer's own install (opened once with ?own=1), kept apart from testers
 
 
 func path() -> String:
@@ -51,6 +52,7 @@ func load_file() -> void:
 	tester = String(who.get("name", ""))
 	browser = String(who.get("browser", ""))
 	welcomed = bool(who.get("welcomed", false))
+	own = bool(who.get("own", false))
 
 
 func save_file() -> void:
@@ -63,7 +65,7 @@ func save_file() -> void:
 		"best": best,
 		"pending_grove": pending_grove,
 		"settings": {"lang": lang, "sight_preview": sight, "sound": sound},
-		"tester": {"name": tester, "browser": browser, "welcomed": welcomed},
+		"tester": {"name": tester, "browser": browser, "welcomed": welcomed, "own": own},
 	}, "  "))
 
 
