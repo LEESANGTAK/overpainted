@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { parseLevel, probe, listMoves, applyHits, isClear, toRows, toUnder, toOrig, canTape, applyTape, tapeLeft, isTaped, isRuined, isWon, isOriginal, paintGone, listToolMoves, applyToolMove, applyRetouch, canRetouch, retouchLeft, applySplit, canSplit, splitLeft, tileOn, maskOf, layersLeft, canPalette, applyPalette, paletteMask, paletteLeft, paletteSources } from '../core/rules.js';
 import { analyze } from '../core/solver.js';
 import { ownSessions, endOf, lastBoard } from './sessions.mjs';
+import { subset, charMap, keepFor, gameChars } from './subset-fonts.mjs';
 
 let n = 0;
 const test = (name, fn) => { fn(); n++; console.log('ok', name); };
@@ -304,6 +305,20 @@ test('playtest logs: how a session ended', () => {
   assert.equal(endOf(e('session_start', 'away', 'back', 'strike')), 'cut');
   assert.equal(endOf(e('session_start', 'strike')), 'cut');
   assert.equal(lastBoard(e('session_start', 'strike', 'session_end')), 'p-x');
+});
+
+test('web fonts: the subset keeps every character the game shows', () => {
+  for (const file of ['Galmuri11.ttf', 'Galmuri11-Bold.ttf', 'Galmuri9.ttf']) {
+    const font = readFileSync(new URL(`../godot/fonts/${file}`, import.meta.url));
+    const small = subset(font, keepFor(file));
+    const before = charMap(font);
+    const after = charMap(small);
+    const wanted = [...gameChars()].filter((c) => before.has(c));
+    for (const c of '빛이만나는자리Where●≡') assert.ok(!before.has(c.codePointAt(0)) || after.has(c.codePointAt(0)), `${file}: ${c}`);
+    for (const c of wanted) assert.equal(after.get(c), before.get(c), `${file}: ${String.fromCodePoint(c)}`);
+    assert.ok(small.length < font.length * 0.6, `${file} got smaller`);
+    if (file === 'Galmuri9.ttf') for (let c = 0xac00; c <= 0xd7a3; c++) assert.equal(after.get(c), before.get(c), 'every Hangul syllable, for names');
+  }
 });
 
 test('godot/data/levels.json is up to date (node tools/export-godot.mjs)', () => {

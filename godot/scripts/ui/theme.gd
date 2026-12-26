@@ -12,8 +12,6 @@ const GOLD_DIM := Color("#c4b8a8")
 const BAD := Color("#b0472e")
 const CARD_BG := Color("#f6f1e8")
 
-const FONT_BOLD := preload("res://fonts/ui_bold.tres")
-
 
 class RuleDivider extends Control:
 	var rule_width := 160.0

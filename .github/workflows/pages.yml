@@ -54,6 +54,9 @@ jobs:
           # only the web templates are needed here
           unzip -q -j templates.tpz 'templates/web_*' 'templates/version.txt' -d ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
 
+      - name: Keep only the glyphs the game shows (a small first load)
+        run: node tools/subset-fonts.mjs godot/fonts
+
       - name: Export the web build
         run: |
           ~/godot/godot --headless --path godot --import || true

@@ -53,7 +53,7 @@
 - 한글 글꼴을 넣는다. Godot 기본 글꼴에는 한글이 없다. 무료로 넣을 수 있는 글꼴(예: Noto Sans KR, Pretendard)을 고르고 라이선스를 확인한다.
 - **끝:** 빈 화면이 웹과 PC에서 뜨고, 한글이 보인다.
 - **끝냄 (2026-11-26):** `godot/` 프로젝트(4.7.2, Compatibility 렌더러, 1280×800), `tools/export-godot.mjs` → `godot/data/levels.json` (9장 48판, 데모 5장 메인 25판, `npm test`가 최신인지 확인), Noto Sans KR(굵기 400). 4.7.2 내보내기 템플릿을 설치하고(공식 SHA512 확인) `godot/export_presets.cfg`에 웹(스레드 없음)·Windows·Linux를 두었다. 웹 빌드는 브라우저에서, Windows 빌드는 실행해서 한글과 레벨 수가 뜨는 것을 확인했다. 크기: 웹 46MB(wasm 39MB + pck 6.8MB), Windows 116MB, Linux 80MB.
-- **남은 것:** Linux 빌드를 Steam Deck에서 실행해 보기 (이 PC에서는 못 돌림), 글꼴 OFL.txt 넣기, 웹용 글꼴 줄이기(출시 전).
+- **남은 것:** Linux 빌드를 Steam Deck에서 실행해 보기 (이 PC에서는 못 돌림), 글꼴 OFL.txt 넣기, ~~웹용 글꼴 줄이기~~ (2026-12-26 끝냄: `tools/subset-fonts.mjs`, 웹 pck 20.4MB → 3.8MB).
 - 내보내기: `godot --headless --path godot --export-release Web` (또는 `Windows`, `Linux`). 결과는 `godot/build/` (git에 올리지 않음, `.gdignore`로 Godot도 읽지 않음).
 
 ### 1. 규칙 이식과 맞춰 보기 (M)
