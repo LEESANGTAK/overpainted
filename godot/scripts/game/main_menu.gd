@@ -46,6 +46,14 @@ func begin_intro() -> void:
 	_intro.begin(not save.best.is_empty() or FileAccess.file_exists(save.path()))
 
 
+## Calls `fn` once the title scene is over or skipped (at once when it is not playing).
+func after_intro(fn: Callable) -> void:
+	if _intro.playing:
+		_intro.finished.connect(fn, CONNECT_ONE_SHOT)
+	else:
+		fn.call()
+
+
 func arrive() -> void:
 	_intro.finish()
 

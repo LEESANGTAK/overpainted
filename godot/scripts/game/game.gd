@@ -132,6 +132,10 @@ func _start_session() -> void:
 	})
 	if save.welcomed and save.tester != "":
 		return
+	menu.after_intro(_welcome) # (its HTML name field lies over the canvas: it would float on the title scene)
+
+
+func _welcome() -> void:
 	var w := Welcome.new()
 	add_child(w)
 	w.open(save.tester)

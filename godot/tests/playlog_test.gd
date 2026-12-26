@@ -53,7 +53,11 @@ func _run() -> void:
 	var log: Node = game.playlog
 	_check(log.enabled, "the log is not recording with a url")
 
-	# the welcome card asks for a name first, once
+	# the welcome card asks for a name first, once, and not over the title scene
+	_check(game.menu._intro.playing, "the title scene is not playing on the first visit")
+	for c in game.get_children():
+		_check(not c.has_signal("done"), "the welcome card came up during the title scene")
+	game.menu._intro.finish()
 	var welcome: Control = null
 	for c in game.get_children():
 		if c.has_signal("done"):
