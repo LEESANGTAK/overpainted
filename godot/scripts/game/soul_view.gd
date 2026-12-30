@@ -138,13 +138,28 @@ var _wipe_t0 := -10.0           ## when the wipe into this board began
 const WIPE := 0.45
 var _restore_t0 := -10.0
 var _last := 0.0
+## The spirits' song (on trial in one region, play.gd TRIAL_CHAPTER). Every strike that frees spirits plays the next note
+## of one tune, in the voice of their colour; right and wrong strikes alike, and three stones no louder than two, so
+## it never tells whether a move was good. The clear closes the tune.
+## Sound only: spirits flying off the screen looked like grains, and stars at the clear repeated the region's ending
+## (designer, 2026-12-31).
+var spirit_song := false
+const TUNE := [-2, 0, 1, 2, 1, 3, 2, 4, 3, 5]  ## steps of the A flat pentatonic from A flat 4
+const PENTA := [0, 2, 4, 7, 9]
+const FINALE_HOLD := 0.12     ## the last stones hang broken in the air this long...
+const CLIMB_AT := 0.35        ## the clear: three notes climb from here...
+const CLIMB_EVERY := 0.11
+const CHORD_AT := 0.72        ## ...into a major chord, rolled upward, its top note the highest and the last
+const CHORD_ROLL := 0.035
+var _freeze_until := 0.0      ## real seconds
+static var _skipped := 0.0    ## time the view's clock has stood still
 var _lights := []               ## {x, y, t0, life, r, s, tint, follow}: brief lights (see _light_pass)
 var _edges := {}                ## kind -> {left, right, top}: a sprite's rim pixels, local coords
 var render_usec := 0            ## the last frame's drawing time (for the bench)
 
 
 static func _now() -> float:
-	return Time.get_ticks_usec() / 1_000_000.0
+	return Time.get_ticks_usec() / 1_000_000.0 - _skipped
 
 
 func _ready() -> void:
@@ -400,6 +415,7 @@ func _new_board() -> void:
 	_cues.clear()
 	for l in [_lanes, _scorches, _bolts, _forks, _parts, _spirits, _lights]:
 		l.clear()
+	_freeze_until = 0.0
 	_restore_t0 = -10.0
 	_hint = -1
 	_held = -1
@@ -522,6 +538,7 @@ func settle() -> void:
 	_ghost.clear()
 	_events.clear()
 	_cues.clear()
+	_freeze_until = 0.0
 	_held = -1
 	_restore_t0 = -10.0
 
@@ -539,12 +556,12 @@ func _cue(delay: float, sound: String, pitch := 1.0) -> void:
 ## Play the strike on `cell` freeing `hits`. Call it with the state from before the strike, then show the
 ## state after: the stones that break stay standing until the lightning reaches them. Returns the seconds
 ## until they have broken.
-func play_lift(cell: int, hits: Array, _sounds: Array = [], _move := 0) -> float:
+func play_lift(cell: int, hits: Array, _sounds: Array = [], move := 1) -> float:
 	for t in hits:
 		var c := _cell_of_tile(t)
 		if c >= 0 and _objs[c] != null:
 			_ghost[c] = _objs[c].duplicate()
-	_strike(cell, hits)
+	_strike(cell, hits, move)
 	return (BREAK_AT + 0.05) * pace
 
 
@@ -578,7 +595,7 @@ func _cell_of_tile(t: int) -> int:
 	return t - board.off_add if Rules.is_added(board, t) else board.tile_cell[t]
 
 
-func _strike(c: int, hits: Array) -> void:
+func _strike(c: int, hits: Array, move := 1) -> void:
 	var pr = Rules.probe(board, hp, c)
 	_held = -1
 	if pr == null:
@@ -619,7 +636,7 @@ func _strike(c: int, hits: Array) -> void:
 			n += 1
 	_lanes.append({"cells": lane_cells, "t0": _now(), "life": 0.8 if hit else 0.45, "col": LANE})
 	_later(0.07, func(): _send_forks(c, live, hits))
-	_later(BREAK_AT, func(): _break(hits))
+	_later(BREAK_AT, func(): _break(hits, move))
 
 
 func _send_forks(c: int, live: Array, hits: Array) -> void:
@@ -648,12 +665,13 @@ func _send_forks(c: int, live: Array, hits: Array) -> void:
 				_burst(e.x, e.y, [BOLT_CORE, BOLT_GLOW], 10, 50))
 
 
-func _break(hits: Array) -> void:
+func _break(hits: Array, move := 1) -> void:
 	if hits.is_empty():
 		_cue(0.0, "s_fizzle")
 		_shake = 0.6
 		return
 	var spirit_sound := false
+	var freed := [] # the colours freed, once each
 	for t in hits:
 		var c := _cell_of_tile(t)
 		var o = _ghost.get(c)
@@ -689,8 +707,20 @@ func _break(hits: Array) -> void:
 				var ox := (3 if i else -3) if cols.size() > 1 else 0
 				_burst(at.x + ox, my, [col[3], col[2], col[1]], 14, 70)
 				_spirit(at.x + ox, my, col)
+				if not freed.has(cols[i]):
+					freed.append(cols[i])
 	if spirit_sound:
 		_cue(0.15, "s_spirit")
+	if spirit_song:
+		var step: int = TUNE[mini(move - 1, TUNE.size() - 1)]
+		for i in freed.size():
+			_note(0.08 + 0.07 * i, freed[i], step + 2 * i)
+
+
+## A spirit's note: the voice of its colour, `step` steps up the pentatonic.
+func _note(delay: float, colour: int, step: int) -> void:
+	var semitones: int = 12 * floori(step / 5.0) + PENTA[posmod(step, 5)]
+	_cue(delay, "note_" + "abcdef"[colour], pow(2.0, semitones / 12.0))
 
 
 ## The board is cleared: a wave of light runs over the slabs, then the bright "done".
@@ -700,12 +730,41 @@ func play_restore() -> void:
 	for c in board.w * board.h:
 		cells.append([c, (c % board.w + c / board.w) * 0.04])
 	_lanes.append({"cells": cells, "t0": _now(), "life": 1.2, "col": GOLD})
-	_cue(0.6, "s_clear")
+	if spirit_song:
+		_begin_finale()
+	else:
+		_cue(0.6, "s_clear")
+
+
+## The clear: the last stones hang for a moment, then the tune climbs home, in the voices of the board's
+## colours, and rests on A flat major. Not s_clear here: it opens with a low D, three octaves under the climb and a
+## tritone from its key, and sinks without a third, which sounded like bad news (designer, 2026-12-31).
+func _begin_finale() -> void:
+	_freeze_until = Time.get_ticks_usec() / 1_000_000.0 + FINALE_HOLD * pace
+	var voices := []
+	for c in board.w * board.h:
+		var tile := Rules.tile_on(board, board.init_hp, c)
+		if tile < 0 or Rules.is_original(board, tile):
+			continue
+		var m := Rules.mask_of(board, board.init_hp, tile)
+		for k in 6:
+			if m & (1 << k) and not voices.has(k):
+				voices.append(k)
+	voices.sort()
+	var climb := [0, 2, 3]
+	for j in climb.size():
+		_note(CLIMB_AT + CLIMB_EVERY * j, voices[j % voices.size()], climb[j])
+	var chord := [0, 2, 3, 5]
+	for j in chord.size():
+		_note(CHORD_AT + CHORD_ROLL * j, 0 if j == 0 else 1, chord[j]) # a harp under, the celesta over it
 
 
 # ---------- the frame ----------
 
 func _process(_delta: float) -> void:
+	var real := Time.get_ticks_usec() / 1_000_000.0
+	if real < _freeze_until:
+		_skipped = real - _last # the clock stands still
 	var t := _now()
 	var dt := minf(0.05, t - _last)
 	_last = t
@@ -764,7 +823,7 @@ func _render(t: float, dt: float) -> void:
 	render_usec = Time.get_ticks_usec() - t_us
 	var wipe := 1.0 - (t - _wipe_t0) / WIPE
 	if wipe > 0.0:
-		_img.blend_rect(_shade_img(int(ceil(wipe * 16.0))), Rect2i(0, 0, FW, FH), Vector2i.ZERO)
+		_img.blend_rect(_shade_img(mini(16, ceili(wipe * 16.0))), Rect2i(0, 0, FW, FH), Vector2i.ZERO)
 
 
 ## Cells back to front.

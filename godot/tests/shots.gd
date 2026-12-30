@@ -1,6 +1,6 @@
 extends SceneTree
 ## Screenshots of levels (or the gallery list) for visual inspection.
-##   godot --path godot --script res://tests/shots.gd -- out=<folder> [menu] [options] [list] <level id> [strike:<level id>] [lost:<level id>] [en] ...
+##   godot --path godot --script res://tests/shots.gd -- out=<folder> [menu] [options] [list] <level id> [strike:<level id>] [lost:<level id>] [en] [clear:<level id>] ...
 ## strike:<id> opens the level, strikes its first good cell, and shoots the beam a quarter second in.
 
 const SaveData := preload("res://scripts/game/save_data.gd")
@@ -84,6 +84,48 @@ func _run() -> void:
 					await process_frame
 			await create_timer(1.0).timeout
 			root.get_texture().get_image().save_png(out.path_join("card-" + cid + ".png"))
+			continue
+		if item.begins_with("clear:"): # play a level through; a shot every 0.15 s from the last strike on, and the sound (clear-<id>.wav)
+			var kid: String = item.substr(6)
+			play.auto_advance = false
+			play.reveal_seconds = 9.0
+			game.open_level(play.data.index_of(kid))
+			await create_timer(0.8).timeout
+			var rec := AudioEffectCapture.new()
+			rec.buffer_length = 20.0
+			AudioServer.add_bus_effect(0, rec)
+			var sol: Array = preload("res://scripts/core/solver.gd").analyze(play.board, play.hp).solution
+			for i in sol.size():
+				play._on_cell_pressed(int(sol[i].cell))
+				if i < sol.size() - 1:
+					await create_timer(1.0).timeout
+			var t0 := Time.get_ticks_msec()
+			for i in 20:
+				while Time.get_ticks_msec() - t0 < 150 * (i + 1):
+					await process_frame
+				root.get_texture().get_image().save_png(out.path_join("clear-%s-%02d.png" % [kid, i]))
+			var pcm := PackedByteArray()
+			# on a surround device every channel pair adds its own 512-frame block: keep the front pair's
+			var pairs := AudioServer.get_speaker_mode() + 1
+			var all := rec.get_buffer(rec.get_frames_available())
+			var loud := []
+			loud.resize(pairs)
+			loud.fill(0.0)
+			for i in all.size():
+				loud[(i / 512) % pairs] += all[i].length_squared()
+			var front: int = loud.find(loud.max())
+			for i in all.size():
+				if (i / 512) % pairs != front:
+					continue
+				var v := all[i]
+				pcm.append_array([0, 0])
+				pcm.encode_s16(pcm.size() - 2, int(clampf((v.x + v.y) * 0.5, -1.0, 1.0) * 32767.0))
+			var wav := AudioStreamWAV.new()
+			wav.format = AudioStreamWAV.FORMAT_16_BITS
+			wav.mix_rate = int(AudioServer.get_mix_rate())
+			wav.data = pcm
+			wav.save_to_wav(out.path_join("clear-%s.wav" % kid))
+			AudioServer.remove_bus_effect(0, AudioServer.get_bus_effect_count(0) - 1)
 			continue
 		if item == "en": # what follows is in English
 			preload("res://scripts/ui/strings.gd").lang = "en"

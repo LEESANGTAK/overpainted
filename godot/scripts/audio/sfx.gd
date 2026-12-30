@@ -20,6 +20,8 @@ extends Node
 ##   s_shatter  a crystal breaks                s_spirit   its spirit leaves
 ##   s_curse    a sealed stone was broken       s_fizzle   a strike that frees nothing; a stuck board
 ##   s_clear    the board is cleared            (s_wind loops under everything: music.gd)
+##   note_a .. note_f   a spirit's note, one voice per colour, all A flat 4 (a, b, c: ElevenLabs, tools/tune-notes.gd;
+##                         d, e, f: modelled, tools/make-notes.gd; the melody is soul_view.gd's)
 ##
 ## Recorded sounds replace a placeholder when they are there: res://audio/sfx/<name>_<k>.wav (k = 1..3,
 ## made with tools/sfx.mjs and picked in tools/sfx-pick.html); one of them plays at random each time.
@@ -31,6 +33,9 @@ const BUS := "Sfx"
 const VOLUME_DB := -10.0  ## a strike peaked at -5 dB at -6, over music peaking at -20 (2026-11-26)
 const VOICES := 6
 const MAX_RECORDED := 3
+const NOTES := ["note_a", "note_b", "note_c", "note_d", "note_e", "note_f"]
+const NOTE_GAIN := 1.0
+const NOTE_VOICES := 10   ## their own players, so a ringing note is not cut off by the next strike, nor cuts it off
 const SOUL := ["s_bolt", "s_fork", "s_shatter", "s_spirit", "s_curse", "s_fizzle", "s_clear"]
 ## the mix of mockup 4, by ear (linear gain; everything else plays at 1)
 const GAIN := {"s_fork": 0.7, "s_fizzle": 0.8, "s_spirit": 0.8, "s_shatter": 0.75, "s_clear": 0.9}
@@ -40,6 +45,8 @@ var _streams := {}          ## name -> AudioStreamWAV (synthesized)
 var _recorded := {}         ## name -> [AudioStream] picked files, used instead of the synthesized one
 var _players: Array[AudioStreamPlayer] = []
 var _next := 0
+var _note_players: Array[AudioStreamPlayer] = []
+var _next_note := 0
 var _made_bus := false
 var _rng := RandomNumberGenerator.new()
 
@@ -53,13 +60,13 @@ func _ready() -> void:
 		AudioServer.set_bus_send(bus, "Master")
 		_made_bus = true
 	AudioServer.set_bus_volume_db(bus, VOLUME_DB)
-	for i in VOICES:
+	for i in VOICES + NOTE_VOICES:
 		var p := AudioStreamPlayer.new()
 		p.bus = BUS
 		# mixed by Godot, as the music (see music.gd: a runtime bus is silent in the web's sample mode)
 		p.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
 		add_child(p)
-		_players.append(p)
+		(_players if i < VOICES else _note_players).append(p)
 	_build_all()
 	for sound in _streams:
 		var files: Array[AudioStream] = []
@@ -72,7 +79,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	for p in _players:
+	for p in _players + _note_players:
 		p.stop()
 		p.stream = null
 	if _made_bus:
@@ -98,15 +105,19 @@ func source(sound: String) -> String:
 func play(sound: String, pitch := 1.0) -> void:
 	if not _streams.has(sound) or DisplayServer.get_name() == "headless":
 		return
-	var p := _players[_next]
-	_next = (_next + 1) % _players.size()
+	var note := sound in NOTES
+	var p := _note_players[_next_note] if note else _players[_next]
+	if note:
+		_next_note = (_next_note + 1) % _note_players.size()
+	else:
+		_next = (_next + 1) % _players.size()
 	if _recorded.has(sound):
 		var files: Array = _recorded[sound]
 		p.stream = files[_rng.randi() % files.size()]
 	else:
 		p.stream = _streams[sound]
-	p.pitch_scale = pitch * _rng.randf_range(0.97, 1.03)
-	p.volume_db = linear_to_db(GAIN.get(sound, 1.0))
+	p.pitch_scale = pitch if note else pitch * _rng.randf_range(0.97, 1.03) # (a note stays in tune)
+	p.volume_db = linear_to_db(NOTE_GAIN if note else GAIN.get(sound, 1.0))
 	p.play()
 
 
@@ -134,7 +145,7 @@ func _build_all() -> void:
 	_streams.truck = _wav(PackedFloat32Array([0.0])) # no stand-in: the truck is silent until one is picked
 	_streams.clear = _wav(_sum([_tone(0.5, D6 * 0.5, 0.25, 0.02), _mix_at(PackedFloat32Array(), _tone(0.5, D6 * 0.63, 0.25, 0.02), int(0.1 * RATE)),
 		_mix_at(PackedFloat32Array(), _tone(0.9, D6 * 0.75, 0.3, 0.02), int(0.2 * RATE))]))
-	for n in SOUL:
+	for n in SOUL + NOTES:
 		_streams[n] = _wav(PackedFloat32Array([0.0])) # silent unless its recording is there
 	_streams.palette = _wav(_sum([_thock(0.09, 300.0, 0.45), _scrape(0.08, 2200.0, 800.0, 0.4)]))
 

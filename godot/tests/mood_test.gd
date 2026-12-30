@@ -115,13 +115,10 @@ func _run() -> void:
 		play._dismiss_notice()
 		_check(play._notice.visible, "a tap meant for the board closed the card")
 		await create_timer(play.NOTICE_GUARD + 0.1).timeout
-		# a real click never reaches the board through the card; one beside the card closes it, and then the board strikes
+		# a real click on the card closes it and strikes nothing; then the board strikes again
 		var moves: int = play.history.size()
 		var at: Vector2 = play.view.get_global_transform_with_canvas() * play.view.center_of(Rules.list_moves(play.board, play.hp)[0].cell)
-		await _click(at) # (this cell may lie under the card itself)
-		_check(play.history.size() == moves, "a click struck the board through the card")
-		if play._notice.visible:
-			await _click(play.size * Vector2(0.5, 0.93)) # beside the card
+		await _click(play._notice_title.get_global_transform_with_canvas() * (play._notice_title.size / 2.0))
 		_check(not play._notice.visible and play._status.visible, "the card did not close")
 		_check(play.history.size() == moves, "a click struck the board through the card")
 		await _click(at)
@@ -160,6 +157,27 @@ func _run() -> void:
 		_check(not play._notice.visible and not play._status.visible, "the line below came before the card")
 		await create_timer(play.NOTICE_DELAY * play.view.pace + 0.1).timeout
 		_check(play._notice.visible and not play._status.visible, "the line below shows with the card")
+		# any pad button or key only closes it, the undo button too; beside the card a click does as well
+		for how in ["pad", "key", "click"]:
+			if not play._notice.visible:
+				play._show_notice()
+				await create_timer(play.NOTICE_DELAY * play.view.pace + 0.1).timeout
+			await create_timer(play.NOTICE_GUARD + 0.1).timeout
+			var before: int = play.history.size()
+			if how == "click":
+				await _click(play.size * Vector2(0.5, 0.93))
+			else:
+				var press: InputEvent = InputEventJoypadButton.new() if how == "pad" else InputEventKey.new()
+				if how == "pad":
+					press.button_index = JOY_BUTTON_B
+				else:
+					press.physical_keycode = KEY_Z
+					press.keycode = KEY_Z
+				press.pressed = true
+				root.push_input(press)
+				await _frames()
+			_check(not play._notice.visible and play._status.visible, "the card did not close (%s)" % how)
+			_check(play.history.size() == before, "closing the card also undid a move (%s)" % how)
 		play.restart()
 		_check(not play._notice.visible and play._status.visible and play._status.text == "", "a restart left the card or its line")
 
@@ -212,6 +230,8 @@ func _run() -> void:
 		for m in Solver.analyze(play.board).solution:
 			await _strike(m.cell)
 		var want := "s_shatter" if level_id == "p-twice" else "s_spirit" # ice breaks like a crystal; a mixed stone frees its spirits
+		await create_timer(0.3).timeout
+		_check(heard.has("s_clear"), "no clear sound on %s" % level_id)
 		_check(heard.has(want), "%s made no %s sound: %s" % [level_id, want, heard])
 	game.open_level(0)
 	heard.clear()
@@ -233,13 +253,47 @@ func _run() -> void:
 		if play._overlay.visible:
 			break
 		await process_frame
-	for n in ["s_bolt", "s_fork", "s_shatter", "s_spirit", "undo", "restart", "s_fizzle", "s_clear"]: # soulstones (2026-12-12)
+	for n in ["s_bolt", "s_fork", "s_shatter", "s_spirit", "undo", "restart", "s_fizzle"]: # soulstones (2026-12-12)
 		_check(n in heard, "no %s sound: %s" % [n, heard])
 	for n in heard + ["tick", "s_curse", "tape_on", "tape_off", "palette"]:
 		_check(game.sfx.has(n), "sound %s is asked for but not made" % n)
 		# a picked recording (tools/sfx-pick.html) replaces the synthesized sound
 		var recorded := ResourceLoader.exists("res://audio/sfx/%s_1.wav" % n)
 		_check(game.sfx.source(n) == ("recorded" if recorded else "synth"), "sound %s: %s, file there: %s" % [n, game.sfx.source(n), recorded])
+
+	# ---- the spirits' song: the first region only, one note per strike, the same tune whatever is struck ----
+	var pitches := []
+	var note_heard := func(n: String, p: float):
+		if n.begins_with("note_"):
+			pitches.append(p)
+	play.sound.connect(note_heard)
+	var start: Array = Rules.list_moves(play.board, play.board.init_hp)
+	game.open_level(play.data.index_of("p-06"))
+	_check(play.view.spirit_song, "no song in the first region")
+	start = Rules.list_moves(play.board, play.hp)
+	var firsts := {}
+	for m in start:
+		pitches.clear()
+		await _strike(m.cell)
+		await create_timer(0.6 * play.view.pace + 0.05).timeout # the notes come once the stones break
+		_check(not pitches.is_empty(), "a strike played no note")
+		if not pitches.is_empty():
+			firsts[snappedf(pitches[0], 0.001)] = true
+		play.undo()
+	_check(firsts.size() == 1, "the first note tells the first moves apart: %s" % [firsts.keys()])
+	for m in Solver.analyze(play.board).solution:
+		pitches.clear()
+		await _strike(m.cell)
+		await create_timer(play.view.pace + 0.2).timeout
+	_check(pitches.size() >= 8 and is_equal_approx(pitches[-1], 2.0) and pitches.slice(-7).max() == pitches[-1],
+		"the clear does not end on its highest note, the octave: %s" % [pitches])
+	game.open_level(play.data.index_of("p-twice"))
+	_check(not play.view.spirit_song, "the song is on outside the trial region")
+	pitches.clear()
+	await _strike(Solver.analyze(play.board).solution[0].cell)
+	await create_timer(0.6 * play.view.pace + 0.05).timeout
+	_check(pitches.is_empty(), "a note outside the trial region")
+	play.sound.disconnect(note_heard)
 
 	# ---- the sound key ----
 	var was_on: bool = game.save.sound

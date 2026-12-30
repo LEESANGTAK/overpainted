@@ -12,6 +12,7 @@ import { join } from 'node:path';
 
 // Ceramic tiles (2026-12-07). The paint-era prompts (drop, soak, blistering paint...) are at tag overpainted-final.
 const QUIET = 'Dry, close, no room reverb, no music, no voice.';
+const ONE_NOTE = 'One single note only, then let it ring and fade to silence. No melody, no chord, no rhythm, no voice, no background.';
 export const SOUNDS = {
   lift: {
     seconds: 0.5, ko: '짝 맞은 타일이 딸깍 튀어 오름',
@@ -126,6 +127,27 @@ export const SOUNDS = {
       `A glowing gemstone smashed by lightning: a crisp crystalline burst, glittering debris, a short resonant tone fading out. Fantasy game, satisfying and clean. No music, no voice.`,
     ],
   },
+  // The spirits' notes (2026-12-31), one voice per colour. The model does not keep to a named pitch, so ask for a register;
+  // tools/tune-notes.gd (not the pick page) measures the candidates and brings the chosen ones to A flat 4.
+  note_a: {
+    set: 'notes', seconds: 2, ko: '빨강 정령의 음 (작은 하프)',
+    text: [
+      `A single high string of a small lever harp, plucked softly with a fingertip, upper register around 440 Hz, clear and warm, ringing for two seconds in a quiet hall. ${ONE_NOTE}`,
+      `One high clear note on a small lyre harp, upper register, gentle pluck, sweet singing tone, very long sustain. ${ONE_NOTE}`,
+    ],
+  },
+  note_b: {
+    set: 'notes', seconds: 2, ko: '파랑 정령의 음 (첼레스타)',
+    text: [
+      `One soft celesta note, A flat 4, glassy and magical, clear pitch, rounded attack, long quiet decay. ${ONE_NOTE}`,
+    ],
+  },
+  note_c: {
+    set: 'notes', seconds: 2, ko: '노랑 정령의 음 (칼림바)',
+    text: [
+      `A single high kalimba tine plucked once, upper register around 440 Hz, clear sweet metal tone with a wooden box, ringing for two seconds. ${ONE_NOTE}`,
+    ],
+  },
   s_spirit: {
     set: 'soul', seconds: 1.5, ko: '갇혀 있던 영혼이 연기처럼 빠져나가 하늘로 오름',
     text: [
@@ -182,7 +204,7 @@ async function main() {
   console.log(`${todo.length} sounds x ${n} candidates, about ${Math.round(credits)} credits`);
   if (dry) { for (const k of todo) console.log(`  ${k} (${SOUNDS[k].seconds}s): ${[SOUNDS[k].text].flat().join(' / ')}`); return; }
 
-  const KEY = process.env.ELEVENLABS_API_KEY;
+  const KEY = process.env.ELEVENLABS_API_KEY ?? process.env.ELEVEN_LABS; // (the second is the name on the designer's PC)
   if (!KEY) { console.error('ELEVENLABS_API_KEY is not set'); process.exit(1); }
   const api = process.env.ELEVENLABS_API_BASE ?? 'https://api.elevenlabs.io'; // (a local stand-in in tests)
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);

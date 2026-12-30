@@ -42,6 +42,7 @@ var turn_seconds := 25.0
 var advance_seconds := 2.2  ## a cleared board stays this long before the next one opens (mockup 4)
 var reveal_seconds := 0.7   ## the cleared floor is shown alone this long before the result card (tests: 0; was 2.6 for the painting, designer 2026-12-07: too long)
 var _win_seq := 0           ## bumped by undo and a new attempt, so a late result card is not shown
+const TRIAL_CHAPTER := 0    ## the spirits' melody: on trial in the first region only (2026-12-31)
 const NOTICE_DELAY := 0.7   ## the last strike plays out before the card covers it
 const NOTICE_GUARD := 0.4   ## taps this soon after it appears were meant for the board: they do not close it
 const SOLVER_LIMIT := 300_000
@@ -102,8 +103,6 @@ var _tap_label: Label
 var _status: Label
 var _notice: Control        ## the card over a board that can no longer be cleared
 var _notice_title: Label
-var _notice_undo: Button
-var _notice_prompt: Prompt
 var _notice_key := ""       ## why the board is lost (a Strings key), "" while it is not
 var _notice_seq := 0        ## bumped when the card is shown or closed, so a late one is dropped
 var _notice_at := 0.0       ## when it appeared (_clock)
@@ -195,6 +194,7 @@ func load_level(i: int, restarting := false) -> void:
 	cursor = cy * board.w + cx
 	_cursor_w = board.w
 	view.show_sight = save.sight
+	view.spirit_song = def.get("chapter", "") == data.chapters[TRIAL_CHAPTER].id
 	view.set_chapter_mood(String(def.get("chapter", "")))
 	_refresh()
 	if not restarting:
@@ -576,7 +576,6 @@ func _refresh() -> void:
 	_notice_key = lost
 	if lost != "":
 		_notice_title.text = Strings.t(lost)
-		_notice_undo.text = Strings.t("undo")
 		# once when the room turns, and again if the player plays on until nothing is left to strike
 		if lost != was and (was == "" or lost != "stuck"):
 			_show_notice()
@@ -600,7 +599,8 @@ func _close_notice() -> void:
 	_status.show()
 
 
-## A tap beside the card (or the strike key): look at the board again, still dimmed.
+## Any click, key or pad button closes the card and does nothing else. It had an undo button, but one move back is
+## seldom enough, so the board stayed dark and the button seemed not to work (designer, 2026-12-31).
 func _dismiss_notice() -> void:
 	if _notice.visible and _clock - _notice_at >= NOTICE_GUARD:
 		_close_notice()
@@ -649,8 +649,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if board == null or not is_visible_in_tree() or not event.is_pressed() or event.is_echo() or _pause.visible:
 		return
 	var from_pad := event is InputEventJoypadButton or event is InputEventJoypadMotion
-	if _notice.visible and (event.is_action("strike") or event.is_action("tool") or _is_cursor_event(event)):
-		if event.is_action("strike"):
+	if _notice.visible:
+		if not event is InputEventJoypadMotion: # (a stick only leans; it does not close it)
 			_dismiss_notice()
 		get_viewport().set_input_as_handled()
 		return
@@ -929,7 +929,7 @@ func _build() -> void:
 	f.add_child(_pause)
 
 
-## The card over a board that can no longer be cleared: why, and an undo button. It covers the board's taps.
+## The card over a board that can no longer be cleared: why, nothing to press. It covers the board's taps.
 func _build_notice(f: Control) -> void:
 	_notice = Control.new()
 	_notice.position = Vector2(-Kit.FW, -Kit.FH) # past the frame's edges: the letterbox too
@@ -944,20 +944,11 @@ func _build_notice(f: Control) -> void:
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_notice.add_child(center)
 	var card := PanelContainer.new()
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE # a click on the card closes it too
 	center.add_child(card)
-	var lines := VBoxContainer.new()
-	lines.add_theme_constant_override("separation", 6)
-	card.add_child(lines)
 	_notice_title = PixelStage.label("", false, PIX_BAD)
 	_notice_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lines.add_child(_notice_title)
-	_notice_undo = _button("", undo)
-	_notice_undo.icon = Kit.icon(ICON_UNDO, PIX_GOLD)
-	_notice_undo.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	lines.add_child(_notice_undo)
-	_notice_prompt = Prompt.new("undo")
-	_notice_undo.add_child(_notice_prompt)
-	_notice_undo.resized.connect(func(): _notice_prompt.pin(Vector2(_notice_undo.size.x + 4, _notice_undo.size.y / 2.0)))
+	card.add_child(_notice_title)
 	_notice.hide()
 
 
