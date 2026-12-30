@@ -17,6 +17,7 @@ extends Control
 ## A, Enter, a click or a tap opens the board.
 
 signal level_chosen(index: int)
+signal region_shown(r: int)
 signal back_requested   ## to the title menu (the ◀ button, Esc / Menu)
 signal sound(name: String, pitch: float)
 
@@ -250,6 +251,7 @@ func _show_region(r: int, wipe := true) -> void:
 		_wipe = 1.0
 		sound.emit("tick", 1.0)
 	_region = r
+	region_shown.emit(r)
 	_ceremony = false
 	_onward.hide()
 	_info.show()

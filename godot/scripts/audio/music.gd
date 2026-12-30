@@ -1,23 +1,34 @@
 extends Node
-## The music: one light, cozy piece (the kalimba candidate of tools/music.mjs, designer's pick 2026-12-07)
-## on a loop. It no longer changes when the board can no longer be cleared (designer, 2026-12-07: a slow
-## muffle did not fit a light, quick game; the board says so at once instead, see play.gd _turn_room).
-## The piece loops on two players that overlap by SEAM seconds, crossfading where it meets its own start.
+## What sounds under everything: each region's ambience (ElevenLabs, the designer's picks, 2026-12-31), and no music while
+## a board is played: the spirits' song (soul_view.gd) is the melody, and a piece under it would clash with it.
+## A thunderstorm (s_wind) played everywhere before, and a kalimba piece (calm.mp3) before that.
+## It does not change when the board can no longer be cleared (designer, 2026-12-07; the board says so at once).
 
-## Soulstones (2026-12-12): the night wind of mockup 3/4 (s_wind, 12 s) loops in place of the kalimba piece.
-## The key stays "calm" (tests and the mute read it).
-const FILES := {"calm": "res://audio/sfx/s_wind_1.wav"}
-const VOLUME := 0.42   ## music under everything
-const SEAM := 6.0      ## seconds of crossfade where a loop meets its own start
+const Art := preload("res://scripts/game/region_art.gd")
+
+## Each kind of region (region_art.gd): its 20 s loop, made to repeat without a seam, and its gain. They were recorded
+## at very different levels; these bring each one's usual loudness to that of the wind it replaced.
+const FILES := {
+	"forest": ["res://audio/ambience/forest.mp3", 16.71],
+	"marsh": ["res://audio/ambience/marsh.mp3", 6.43],
+	"snow": ["res://audio/ambience/snow.mp3", 4.97],
+	"cave": ["res://audio/ambience/cave.mp3", 2.09],
+	"canyon": ["res://audio/ambience/canyon.mp3", 4.13],
+	"coast": ["res://audio/ambience/coast.mp3", 2.30],
+	"temple": ["res://audio/ambience/temple.mp3", 6.61],
+	"burnt": ["res://audio/ambience/burnt.mp3", 6.56],
+	"peak": ["res://audio/ambience/peak.wav", 1.0], # (this and the next were evened out, so not the mp3 they came as)
+	"volcano": ["res://audio/ambience/volcano.wav", 1.0],
+}
+const VOLUME := 0.42   ## under everything
 const BUS := "Music"
+const TIME_CONSTANT := 2.0 / 3.0   ## one place fades into another in ~2 s
 
 var muted := false
+var place := ""        ## the kind of region heard now
 
-var _gain := {"calm": 0.0}       ## current level (0..1, linear)
-var _target := {"calm": 0.0}
-var _time_constant := 2.0 / 3.0               ## the first fade in: ~2 s
-var _players := {}                            ## piece -> [AudioStreamPlayer, AudioStreamPlayer]
-var _current := {}                            ## piece -> index of the player whose pass is newest
+var _gain := {}        ## kind -> its level now (0..VOLUME, linear)
+var _players := {}     ## kind -> AudioStreamPlayer
 var _made_bus := false
 
 
@@ -30,35 +41,28 @@ func _ready() -> void:
 		AudioServer.set_bus_send(bus, "Master")
 		_made_bus = true
 	for k in FILES:
-		var stream: AudioStream = load(FILES[k])
+		_gain[k] = 0.0
+		var stream: AudioStream = load(FILES[k][0])
 		if stream == null:
-			push_warning("music not loaded: %s" % FILES[k])
+			push_warning("ambience not loaded: %s" % FILES[k][0])
 			continue
-		var pair := []
-		for i in 2:
-			var p := AudioStreamPlayer.new()
-			p.stream = stream
-			p.bus = BUS
-			p.volume_db = -80.0
-			# Mixed by Godot, as on the desktop. The web build (no threads) would otherwise play it as a
-			# Web Audio "sample": there the bus made above got no volume (silent music, found 2026-11-26).
-			p.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
-			add_child(p)
-			pair.append(p)
-		_players[k] = pair
-		_current[k] = 0
-		# headless runs (tests) have a dummy audio driver that never mixes, so its playbacks would only
-		# linger; the balance still moves, which is what the tests check
-		if DisplayServer.get_name() != "headless":
-			pair[0].play()
-	_apply()
+		if stream is AudioStreamMP3:
+			stream.loop = true # (a wav loops by its import settings)
+		var p := AudioStreamPlayer.new()
+		p.stream = stream
+		p.bus = BUS
+		p.volume_db = -80.0
+		# Mixed by Godot, as on the desktop. The web build (no threads) would otherwise play it as a
+		# Web Audio "sample": there the bus made above got no volume (silent music, found 2026-11-26).
+		p.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
+		add_child(p)
+		_players[k] = p
 
 
 func _exit_tree() -> void:
-	for k in _players:
-		for p: AudioStreamPlayer in _players[k]:
-			p.stop()
-			p.stream = null # let the audio server drop its playback now, not at exit
+	for p: AudioStreamPlayer in _players.values():
+		p.stop()
+		p.stream = null # let the audio server drop its playback now, not at exit
 	if _made_bus:
 		AudioServer.remove_bus(AudioServer.get_bus_index(BUS))
 		_made_bus = false
@@ -69,39 +73,26 @@ func set_muted(on: bool) -> void:
 	AudioServer.set_bus_mute(AudioServer.get_bus_index(BUS), on)
 
 
-func _apply() -> void:
-	_target.calm = VOLUME
+## Fade to the ambience of region r (a chapter's place in the list); the title sounds like the first, a forest.
+func set_region(r: int) -> void:
+	place = Art.region(maxi(0, r)).kind
 
 
-## Current level of a piece (0..1, before the seam fades). For tests.
-func level(k: String) -> float:
-	return _gain.get(k, 0.0)
+## A place's level now (0..VOLUME). For tests.
+func level(kind: String) -> float:
+	return _gain.get(kind, 0.0)
 
 
 func _process(delta: float) -> void:
-	# approach the targets exponentially, like Web Audio's setTargetAtTime
-	var a := 1.0 - exp(-delta / _time_constant)
-	for k in _gain:
-		_gain[k] += (_target[k] - _gain[k]) * a
+	var a := 1.0 - exp(-delta / TIME_CONSTANT)
 	for k in _players:
-		_loop(k)
-
-
-## Keep piece k going: when the newest pass is SEAM seconds from its end, start the other player from
-## the top; each pass fades in over its first SEAM seconds and out over its last.
-func _loop(k: String) -> void:
-	var pair: Array = _players[k]
-	var now: AudioStreamPlayer = pair[_current[k]]
-	var length := now.stream.get_length()
-	var seam := minf(SEAM, length / 4.0)
-	if now.playing and now.get_playback_position() >= length - seam:
-		_current[k] = 1 - _current[k]
-		var other: AudioStreamPlayer = pair[_current[k]]
-		if not other.playing:
-			other.play()
-	for p: AudioStreamPlayer in pair:
-		if not p.playing:
+		var p: AudioStreamPlayer = _players[k]
+		_gain[k] += ((VOLUME if k == place else 0.0) - _gain[k]) * a
+		if k != place and _gain[k] < 0.002:
+			_gain[k] = 0.0
+			p.stop()
 			continue
-		var pos: float = p.get_playback_position()
-		var fade := clampf(minf(pos / seam, (length - pos) / seam), 0.0, 1.0)
-		p.volume_db = linear_to_db(maxf(_gain[k] * fade, 0.00001))
+		# headless runs (tests) have a dummy audio driver that never mixes, so a playback would only linger
+		if not p.playing and DisplayServer.get_name() != "headless":
+			p.play()
+		p.volume_db = linear_to_db(maxf(_gain[k] * FILES[k][1], 0.00001))

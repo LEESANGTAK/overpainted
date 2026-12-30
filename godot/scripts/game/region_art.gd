@@ -4,9 +4,10 @@ extends RefCounted
 ## ground and weather, and a constellation its spirits become once all of them are free.
 ##
 ## The backdrops are drawn in code as stand-ins (sky bands, two silhouettes, the ground; all ordered dither)
-## until they are painted with pixelbanana. The demo's five chapters have five kinds; later chapters reuse
-## them with another seed for now. The constellations are each region's guardian spirit (see SHAPES).
+## until they are painted with pixelbanana. Ten chapters, ten places (2026-12-31): five of nature, the demo's, then five
+## of disaster, each harsher than the one before (the designer's order). The eighth is the first one's forest, burnt. The constellations are each region's guardian spirit (see SHAPES).
 
+const BoardScene := preload("res://scripts/game/board_scene.gd")
 const FW := 256
 const FH := 160
 const HZ := 58           ## the horizon, art pixels from the top
@@ -25,7 +26,18 @@ const REGIONS := [
 		"ground": ["#160f20", "#1c1428", "#221a30", "#2a2038"], "speck": ["#3a2c4c", "#0e0a14"], "stars": false},
 	{"kind": "canyon", "spirit": 2, "sky": ["#120a16", "#2a1222", "#4a1e26", "#7a3428"], "far": "#2a1420", "far_hi": "#5a2a26", "mid": "#1a0c14",
 		"ground": ["#2a1a1c", "#362220", "#422a24", "#4e3428"], "speck": ["#5e4030", "#1e1214"], "stars": true},
+	{"kind": "volcano", "spirit": 2, "sky": ["#08070a", "#100c10", "#1c1014", "#30141a"], "far": "#1a1216", "far_hi": "#3a1c20", "mid": "#0b090b",
+		"ground": ["#1b191c", "#222023", "#2a272b", "#322f33"], "speck": ["#423e42", "#0f0d10"], "stars": true},
+	{"kind": "coast", "spirit": 3, "sky": ["#070b12", "#0c141e", "#14202c", "#1e303c"], "far": "#14242f", "far_hi": "#4f7480", "mid": "#080c12",
+		"ground": ["#1b1f24", "#22262a", "#2a2c2d", "#32322f"], "speck": ["#46484a", "#0f1318"], "stars": false},
+	{"kind": "temple", "spirit": 5, "sky": ["#040808", "#07100f", "#0b1817", "#10211f"], "far": "#16292a", "far_hi": "#2c4a48", "mid": "#091313",
+		"ground": ["#0a1518", "#0d1b1e", "#112226", "#15292c"], "speck": ["#1d3a3c", "#070f11"], "stars": false},
+	{"kind": "burnt", "spirit": 1, "sky": ["#0c0a0b", "#171213", "#271c1a", "#3a2822"], "far": "#1d1715", "far_hi": "#30241f", "mid": "#0b0909",
+		"ground": ["#211e1d", "#292523", "#322d2a", "#3a3531"], "speck": ["#56504b", "#141211"], "stars": true},
+	{"kind": "peak", "spirit": 4, "sky": ["#090a14", "#10121f", "#191c2e", "#262a42"], "far": "#1a1d2e", "far_hi": "#3d4460", "mid": "#0b0c15",
+		"ground": ["#1e212b", "#252934", "#2d313d", "#353a47"], "speck": ["#4a5062", "#11131a"], "stars": true},
 ]
+const PLACES := [0, 1, 2, 3, 4, 6, 7, 8, 9, 5] ## chapter -> its region
 
 ## Constellations, each region's guardian spirit (designer's picks, 2026-12-16, from mockups/soulselect/shapes.html):
 ## forest stag, marsh leaping koi, snow owl, cave bat, canyon eagle. Points are art pixels on the 256x160 screen
@@ -56,7 +68,7 @@ static func dith(x: int, y: int, k: float) -> bool:
 
 ## The region a chapter (by its place in the list) is drawn as.
 static func region(chapter_index: int) -> Dictionary:
-	return REGIONS[chapter_index % REGIONS.size()]
+	return REGIONS[PLACES[chapter_index % PLACES.size()]]
 
 
 ## The constellation for a region with n main boards: its own shape when the count fits, else the boards'
@@ -83,6 +95,10 @@ static func star_at(sh: Dictionary, k: int) -> Vector2i:
 
 static func _noise(x: float, s: float) -> float:
 	return sin(x * 0.031 + s) * 0.5 + sin(x * 0.073 + s * 2.1) * 0.3 + sin(x * 0.17 + s * 3.7) * 0.2
+
+
+const CONE_X := 192      ## the volcano's crater, art pixels from the left
+const CONE_H := 62.0
 
 
 ## The skyline's height above the horizon at column x (layer 0 far, 1 near).
@@ -135,6 +151,47 @@ static func _silhouette(kind: String, x: float, layer: int, s: float) -> float:
 			if e > 58.0:
 				return base * (70.0 - e) / 12.0 + n * 2.0
 			return base + n * 1.5
+		"coast": # the sea's edge, and wrecked columns before it
+			if not layer:
+				return 9.0 + n * 3.0 + absf(sin(x * 0.11)) * 4.0
+			var k := floori(x / 31.0)
+			var dx := absf(x - (k * 31.0 + 15.0))
+			if posmod(k * 7, 5) < 3 and dx < 3.5:
+				return 30.0 + posmod(k * 13, 5) * 8.0 - (4.0 if x > k * 31.0 + 15.0 else 0.0)
+			return 4.0 + absf(sin(x * 0.19 + 1.0)) * 8.0
+		"temple": # a hall of pillars
+			var step := 34.0 if layer else 21.0
+			var dx := absf(fposmod(x + (9.0 if layer else 0.0), step) - step / 2.0)
+			var tall := 50.0 - posmod(floori(x / step) * 7, 3) * (12.0 if layer else 0.0)
+			if dx < 3.0:
+				return tall
+			if dx < 5.0:
+				return 7.0 if posmod(floori(x), 2) else 8.0
+			return 2.0 if layer else 5.0
+		"burnt": # the forest's trees, bare and broken
+			var step := 15.0 if layer else 9.0
+			var k := floori(x / step)
+			var dx := x - (k * step + 3.0 + posmod(k * 104729, int(step) - 6))
+			var tall := (34.0 if layer else 30.0) + posmod(k * 7919, 13) * (3.0 if layer else 2.2)
+			if posmod(k * 5, 7) > 1:
+				if dx >= 0.0 and dx < 1.0: # a trunk, thicker at the foot, snapped off at the top
+					return tall
+				if dx >= 1.0 and dx < 2.0:
+					return tall * 0.8
+				if absf(dx - 0.5) < 2.0:
+					return tall * 0.16
+			return (4.0 if layer else 7.0) + n * 3.0
+		"peak": # other summits, standing out of the cloud
+			var h := 0.0
+			for p in range(-3, 4):
+				var k := floori(x / 47.0) + p
+				var c := k * 47.0 + posmod(k * 7919, 23)
+				h = maxf(h, (14.0 if layer else 44.0) + posmod(k * 104729, 17) - absf(x - c) * (1.5 if layer else 1.9))
+			return h + n * 3.0
+		"volcano": # one great cone to the right, and broken basalt before it
+			if layer:
+				return [9.0, 17.0, 13.0, 26.0, 11.0, 20.0, 8.0, 15.0, 23.0, 10.0, 18.0][posmod(floori(x / 7.0) * 4, 11)] + (3.0 if posmod(floori(x), 7) in [2, 3, 4] else 0.0)
+			return maxf(minf(CONE_H, CONE_H * 1.12 - absf(posmod(floori(x), 1000) - CONE_X) * 1.05), 5.0 + n * 3.0)
 	return 0.0
 
 
@@ -183,12 +240,37 @@ static func scene(R: Dictionary, seed_n: int) -> Image:
 						im.set_pixel(i, y, far_hi)
 			elif not layer and top < HZ and top >= 0:
 				im.set_pixel(i, top, far_hi)
-	if R.kind == "cave": # the ceiling, stalactites hanging from it
+	if R.kind == "coast": # waves breaking all along the shore
+		for i in FW:
+			for w in 3:
+				if posmod(floori(i + sin(i * 0.23 + w) * 5.0) + w * 17, 23) < 9 - w * 2:
+					im.set_pixel(i, HZ - 1 - w * 3 + roundi(sin(i * 0.31 + w * 2.0)), Color("#8fb0b4") if posmod(i, 5) else Color("#c8dcdc"))
+	if R.kind == "peak": # the clouds lie below, round the summits' feet
+		for i in FW:
+			var top := HZ - 5 - roundi(absf(sin(i * 0.045 + 1.0)) * 4.0 + absf(sin(i * 0.13)) * 2.0)
+			for y in range(top, HZ):
+				if dith(x0 + i, y, 0.35 + float(y - top) / 10.0):
+					im.set_pixel(i, y, Color("#3a4160") if y > top + 1 else Color("#59628a"))
+	if R.kind in ["cave", "temple"]: # the ceiling, stalactites hanging from it
 		for i in FW:
 			var X := x0 + i
 			var drop := 4 + posmod(floori(X / 9.0) * 7919, 9) + (6 if posmod(X, 9) == 4 else 0) - absi(posmod(X, 9) - 4)
 			for y in drop:
-				im.set_pixel(i, y, Color("#2a1e3c") if y == drop - 1 else Color("#05030a"))
+				if R.kind == "cave":
+					im.set_pixel(i, y, Color("#2a1e3c") if y == drop - 1 else Color("#05030a"))
+				elif y < 5: # the temple's: a beam of hewn blocks
+					im.set_pixel(i, y, Color("#1f3634") if y == 4 else (Color("#0c1716") if posmod(i, 19) else Color("#040808")))
+	if R.kind == "volcano": # its crater glows, and lava runs down
+		var rim := HZ - roundi(CONE_H * SIL)
+		for y in range(rim - 12, rim):
+			for i in range(CONE_X - 22, CONE_X + 23):
+				if dith(i, y, 0.55 * (1.0 - Vector2((i - CONE_X) / 22.0, (y - rim) / 12.0).length())):
+					im.set_pixel(i, y, Color("#5a1c1c"))
+		for i in range(CONE_X - 7, CONE_X + 8):
+			im.set_pixel(i, rim, Color("#c04a28") if absi(i - CONE_X) < 4 else Color("#7a2620"))
+		for run in [[-3, -0.55, 17], [1, 0.12, 24], [4, 0.75, 14]]:
+			for j in run[2]:
+				im.set_pixel(CONE_X + roundi(run[0] + run[1] * j + sin(j * 0.7 + run[0]) * 0.9), rim + 1 + j, Color("#a83a24") if j < run[2] / 2 else Color("#5e1e1c"))
 	# the ground's texture: specks, and the region's own marks
 	for k in FW * (FH - HZ) / 14:
 		im.set_pixel(rng.randi_range(0, FW - 1), rng.randi_range(HZ + 2, FH - 1), speck[0] if rng.randf() < 0.6 else speck[1])
@@ -227,13 +309,65 @@ static func scene(R: Dictionary, seed_n: int) -> Image:
 				var L := rng.randi_range(2, 6)
 				for i in L:
 					im.set_pixel(a + i, b + (1 if i > L / 2 else 0), Color("#1e1214"))
+		"coast": # what the last wave left in the hollows
+			for k in FW / 26:
+				var a := rng.randi_range(4, FW - 30)
+				var b := rng.randi_range(HZ + 8, FH - 6)
+				var L := rng.randi_range(7, 18)
+				for j in 3:
+					for i in range(j, L - j):
+						im.set_pixel(a + i, b + j, Color("#5b7f88") if j == 0 and posmod(i, 5) < 3 else Color("#16252e"))
+		"temple": # dark water, and the paving that still stands out of it
+			for k in FW / 7:
+				var a := rng.randi_range(0, FW - 13)
+				var b := rng.randi_range(HZ + 3, FH - 2)
+				for i in rng.randi_range(4, 12):
+					im.set_pixel(a + i, b, Color("#2f5a5a") if posmod(i, 6) != 5 else Color("#1a3a3c"))
+			for k in FW / 22:
+				var a := rng.randi_range(2, FW - 24)
+				var b := rng.randi_range(HZ + 7, FH - 8)
+				var L := rng.randi_range(9, 18)
+				for j in 5:
+					for i in L:
+						im.set_pixel(a + i + (4 - j), b + j, Color("#070f11") if j == 4 else (Color("#3c504c") if j == 0 else Color("#2a3a38")))
+		"burnt": # drifts of ash, and charred sticks with a little fire left in them
+			for k in FW / 12:
+				var a := rng.randi_range(0, FW - 26)
+				var b := rng.randi_range(HZ + 5, FH - 4)
+				var L := rng.randi_range(10, 24)
+				for j in 3:
+					for i in range(j * 2, L - j * 2):
+						if dith(a + i, b - j, 0.6 - j * 0.12):
+							im.set_pixel(a + i, b - j, Color("#6b655f") if j == 2 else Color("#524c48"))
+			for k in FW / 20:
+				var a := rng.randi_range(0, FW - 10)
+				var b := rng.randi_range(HZ + 6, FH - 3)
+				for i in rng.randi_range(4, 9):
+					im.set_pixel(a + i, b - i / 3, Color("#0d0b0b") if i != 2 or k % 3 else Color("#a8442a"))
+		"peak": # split rock
+			for k in FW / 11:
+				var a := rng.randi_range(0, FW - 14)
+				var b := rng.randi_range(HZ + 5, FH - 3)
+				for i in rng.randi_range(4, 13):
+					var y := b + roundi(sin(i * 0.9 + k) * 1.1)
+					im.set_pixel(a + i, y, Color("#0f1118"))
+					im.set_pixel(a + i, y + 1, Color("#495066"))
+		"volcano": # cracks with lava deep in them, some still hot
+			for k in FW / 14:
+				var a := rng.randi_range(0, FW - 16)
+				var b := rng.randi_range(HZ + 7, FH - 3)
+				var L := rng.randi_range(5, 14)
+				for i in L:
+					var y := b + roundi(sin(i * 0.8 + k) * 1.2)
+					im.set_pixel(a + i, y + 1, Color("#0f0d10"))
+					im.set_pixel(a + i, y, Color("#8a2c20") if k % 3 == 0 and i > 1 and i < L - 2 else Color("#3a1618"))
 	return im
 
 
 ## Sky pixels of a backdrop (stars and lines are only drawn there: they hide behind the skyline).
 static func sky_mask(R: Dictionary, im: Image) -> PackedByteArray:
 	var sky := {}
-	for h in R.sky + ["#c8d0ff", "#5a6488", "#9a4a2c"]:
+	for h in R.sky + ["#c8d0ff", "#5a6488", "#9a4a2c", "#5a1c1c"]:
 		sky[Color(h).to_rgba32()] = true
 	var m := PackedByteArray()
 	m.resize(FW * FH)
@@ -287,6 +421,44 @@ static func weather(ci: CanvasItem, R: Dictionary, t: float) -> void:
 				var y := HZ - 10 + posmod(k * 29, FH - HZ + 6) + sin(t + k * 1.3) * 2.0
 				_px(ci, x, y, Color("#8a5a3a"))
 				_px(ci, x - 1, y, Color("#5e4030"))
+		"coast": # the board's rain, coming down on the shore
+			for d in BoardScene.rain(t):
+				if d.z < 0.0 or d.y > HZ + 2:
+					BoardScene.drop(d, _dot.bind(ci))
+		"temple": # drops from the ceiling, and their rings
+			for k in 9:
+				var u := fposmod(t * 0.33 + k * 0.37, 1.0)
+				var x := float(posmod(k * 97 + 31, W))
+				var floor_y := HZ + 12.0 + posmod(k * 41, FH - HZ - 22)
+				if u < 0.3:
+					_px(ci, x, 6.0 + (floor_y - 6.0) * u * u / 0.09, Color("#8fc4c0"))
+				elif u < 0.62:
+					var r := (u - 0.3) * 26.0
+					for i in 14:
+						_px(ci, x + cos(i * TAU / 14.0) * r, floor_y + sin(i * TAU / 14.0) * r * 0.4, Color("#5f9a98") if u < 0.45 else Color("#2f5a5a"))
+		"burnt": # ash coming down
+			for k in W / 7:
+				var y := fposmod(k * 53.0 + t * (5.0 + posmod(k, 4) * 1.7), FH + 6.0) - 3.0
+				var x := fposmod(k * 89.3 + sin(t * 0.5 + k * 1.91) * 7.0, W)
+				_px(ci, x, y, Color("#8a837c") if posmod(k, 3) == 0 else Color("#59534f"))
+		"peak": # the wind carries shreds of cloud over the rock
+			for k in W / 11:
+				var L := 7 + posmod(k, 4) * 4
+				var x := fposmod(k * 47.3 + t * (34.0 + posmod(k, 3) * 11.0), W + 40.0) - 20.0
+				var y := HZ - 4 + posmod(k * 31, FH - HZ)
+				for i in L:
+					if posmod(i, 5) != 4:
+						_px(ci, x + i, y, Color("#3f4660") if i < 2 or i > L - 3 else Color("#586080"))
+		"volcano": # embers going up, and cooling as they go
+			for k in W / 13:
+				var up := fposmod(k * 0.377 + t * (0.05 + posmod(k, 4) * 0.012), 1.0)
+				var x := fposmod(k * 67.3 + sin(t * 0.9 + k * 2.1) * 6.0 + up * 16.0, W)
+				var y := FH - posmod(k * 23, 60) - up * 74.0
+				_px(ci, x, y, Color("#f0904a") if up < 0.3 else (Color("#a8442a") if up < 0.65 else Color("#4e2428")))
+
+
+static func _dot(x: int, y: int, col: Color, ci: CanvasItem) -> void:
+	_px(ci, x, y, col)
 
 
 static func _px(ci: CanvasItem, x: float, y: float, col: Color) -> void:

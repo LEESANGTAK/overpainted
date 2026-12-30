@@ -83,6 +83,7 @@ func _ready() -> void:
 	play.level_opened.connect(_show_play)
 	select.level_chosen.connect(open_level)
 	select.back_requested.connect(show_menu)
+	select.region_shown.connect(func(r: int): if select.visible: music.set_region(r))
 	menu.play_requested.connect(_play_from_menu)
 	menu.settings_changed.connect(_on_settings_changed)
 	menu.sound.connect(sfx.play)
@@ -198,6 +199,7 @@ func _show_play() -> void:
 	select.hide()
 	menu.hide()
 	play.show()
+	music.set_region(data.chapters.find(data.chapter_of(data.levels[play.index])))
 	_flash_transition(0.28)
 
 
@@ -208,6 +210,7 @@ func show_menu() -> void:
 	menu.refresh()
 	menu.show()
 	menu.arrive()
+	music.set_region(0)
 	menu.focus()
 	_flash_transition(0.28)
 
@@ -218,6 +221,7 @@ func show_list(focus_index := -1) -> void:
 	menu.hide()
 	select.show()
 	select.refresh(play.index if focus_index < 0 else focus_index)
+	music.set_region(select._region)
 	_flash_transition(0.28)
 
 

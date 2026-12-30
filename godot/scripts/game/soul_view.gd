@@ -26,9 +26,12 @@ signal laid_out           ## the board was laid out anew
 
 const Rules := preload("res://scripts/core/rules.gd")
 const ToolTray := preload("res://scripts/game/tool_tray.gd")
+const BoardScene := preload("res://scripts/game/board_scene.gd")
 
 const FW := 256           ## the screen, in art pixels (16:10, the Steam Deck's shape)
 const FH := 160
+const SLAB_DEEP := 3        ## how far a slab's foot lies below its top face, art pixels
+const SHADOW_CAST := Vector2i(3, 1) ## how far the board's shadow falls, art pixels
 const TW := 28            ## a cell on the diamond grid, art pixels
 const TH := 14
 const HW := 14
@@ -99,7 +102,11 @@ var _sy := 0
 
 # art (from res://art/soul, pixelbanana sprites of mockup 4)
 var _backdrop: Image
-var _slab: Image
+var _ground: Image             ## the scene with this board's shadow on it, made at each board's first frame
+var _backdrops := {}            ## kind of region -> its scene, made when first seen
+var _kind := "forest"          ## the kind of region this board lies in (region_art.gd)
+var _slabs: Array[Image] = []   ## plain, cracked, worn (mockups/slabs)
+var _slab_of := PackedByteArray() ## cell -> which of them lies there
 var _slab_top := 7
 var _cry := []                  ## the crystal as a shade map: -1 clear, -2 outline, -3 white, 0..3 shade
 var _cw := 11
@@ -138,12 +145,12 @@ var _wipe_t0 := -10.0           ## when the wipe into this board began
 const WIPE := 0.45
 var _restore_t0 := -10.0
 var _last := 0.0
-## The spirits' song (on trial in one region, play.gd TRIAL_CHAPTER). Every strike that frees spirits plays the next note
+## The spirits' song (every region since 2026-12-31, after a trial in the first). Every strike that frees spirits plays the next note
 ## of one tune, in the voice of their colour; right and wrong strikes alike, and three stones no louder than two, so
-## it never tells whether a move was good. The clear closes the tune.
+## it never tells whether a move was good. A strike that only bursts shells frees no one and stays without a note.
+## The clear closes the tune.
 ## Sound only: spirits flying off the screen looked like grains, and stars at the clear repeated the region's ending
 ## (designer, 2026-12-31).
-var spirit_song := false
 const TUNE := [-2, 0, 1, 2, 1, 3, 2, 4, 3, 5]  ## steps of the A flat pentatonic from A flat 4
 const PENTA := [0, 2, 4, 7, 9]
 const FINALE_HOLD := 0.12     ## the last stones hang broken in the air this long...
@@ -209,8 +216,8 @@ func _image(name: String) -> Image:
 
 
 func _load_art() -> void:
-	_slab = _image("slab")
-	_slab_top = roundi(_slab.get_height() * 0.42) # from the sprite's top to the middle of its top face
+	_slabs = [_image("slab"), _image("slab_2"), _image("slab_3")]
+	_slab_top = roundi(_slabs[0].get_height() * 0.42) # from the sprite's top to the middle of its top face
 	_sealed = _image("sealed")
 	_rock = _image("rock")
 	_rock_preview = _rock.duplicate()
@@ -262,13 +269,18 @@ func _load_art() -> void:
 			var e := absf(x) / _hr + absf(y) / (_hr / 2.4)
 			if e <= 1.0:
 				_hole.set_pixel(x + 10, y + 4, STONE_LO if e > 0.72 else HOLE)
-	# the scene behind (256x160, the whole screen), with a dithered vignette at its corners
-	_backdrop = _image("bg")
+	set_chapter_mood(_kind)
+
+
+## The scene behind (256x160, the whole screen), with a dithered vignette at its corners.
+func _make_backdrop(kind: String) -> Image:
+	var im := _image("bg" if kind == "forest" else "bg_" + kind) # each kind of region has its own painting (mockups/region-bg)
 	for y in FH:
 		for x in FW:
 			var e := pow((x - FW / 2.0) / (FW * 0.62), 2.0) + pow((y - FH / 2.0) / (FH * 0.55), 2.0)
 			if e > 0.8 and _dith(x, y, minf(1.0, (e - 0.8) * 1.4)):
-				_backdrop.set_pixel(x, y, Color("#08080d"))
+				im.set_pixel(x, y, Color("#08080d"))
+	return im
 
 
 func _find_edges(w: int, h: int, solid: Callable) -> Dictionary:
@@ -360,11 +372,45 @@ func _layout() -> void:
 func _place_board() -> void:
 	_ox = roundi(FW / 2.0 - (board.w - board.h) * HW / 2.0)
 	_oy = roundi(FH / 2.0 - (board.w + board.h) * HH / 2.0 + 6.0)
+	_ground = null
 
 
 ## A grid point (u, v) in art pixels.
 func _at(u: float, v: float) -> Vector2:
 	return Vector2(_ox + (u - v) * HW, _oy + (u + v) * HH)
+
+
+## The board's shadow on the ground, so it lies there instead of floating: darkest and sharp where the slabs meet the
+## earth, cast a little to the right (the slabs are lit from the left), and fading out all round.
+func _cast_shadow() -> void:
+	_ground = _backdrop.duplicate()
+	var reach := 6
+	var left := maxi(0, int(_at(0, board.h).x) - reach)
+	var right := mini(FW, int(_at(board.w, 0).x) + reach + SHADOW_CAST.x)
+	var top := maxi(0, _oy - reach)
+	var bottom := mini(FH, int(_at(board.w, board.h).y) + SLAB_DEEP + SHADOW_CAST.y + reach)
+	for y in range(top, bottom):
+		for x in range(left, right):
+			var near := _off_board(x, y - SLAB_DEEP)
+			var cast := minf(_off_board(x - SHADOW_CAST.x, y - SLAB_DEEP - SHADOW_CAST.y), _off_board(x - SHADOW_CAST.x * 0.5, y - SLAB_DEEP - SHADOW_CAST.y * 0.5))
+			var dark := maxf(1.0 - near / 5.0, 0.0) * 1.3 # close round the slabs
+			dark = maxf(dark, clampf(2.5 - cast * 0.8, 0.0, 2.2)) if cast < 3.2 else dark
+			if near < 1.5:
+				dark = 3.0
+			var n := int(dark) + (1 if _dith(x, y, dark - int(dark)) else 0)
+			if n > 0:
+				var c := _backdrop.get_pixel(x, y)
+				var k: float = [1.0, 0.87, 0.74, 0.58][mini(n, 3)]
+				_ground.set_pixel(x, y, Color(c.r * k, c.g * k, c.b * minf(1.0, k * 1.08)))
+
+
+## How far (x, y) lies outside the board's outline, in art pixels along the ground; 0 inside.
+func _off_board(x: float, y: float) -> float:
+	var a := (x + 0.5 - _ox) / HW
+	var e := (y + 0.5 - _oy) / HH
+	var u := (a + e) / 2.0
+	var v := (e - a) / 2.0
+	return Vector2(maxf(maxf(-u, u - board.w), 0.0), maxf(maxf(-v, v - board.h), 0.0)).length() * HW
 
 
 ## The middle of cell c's top face, art pixels.
@@ -425,8 +471,19 @@ func _new_board() -> void:
 	for c in n:
 		_ph[c] = randf() * 6.0
 		_dir[c] = 1 if randf() < 0.5 else -1
+	_lay_slabs()
 	_place_board()
 	_wipe_t0 = _now()
+
+
+## Which slab lies on each cell: about half are plain, no marked one lies beside its like, and a level always has the same.
+func _lay_slabs() -> void:
+	_slab_of.resize(board.w * board.h)
+	for c in _slab_of.size():
+		var k: int = [0, 1, 0, 2][absi(hash("%s %d" % [board.id, c * 7919])) / 64 % 4]
+		if k > 0 and ((c % board.w > 0 and _slab_of[c - 1] == k) or (c >= board.w and _slab_of[c - board.w] == k)):
+			k = 0
+		_slab_of[c] = k
 
 
 func _build_objs() -> void:
@@ -524,8 +581,13 @@ func set_armed_tool(kind: String) -> void:
 	_sync_tray()
 
 
-func set_chapter_mood(_chapter_id: String) -> void:
-	pass # one scene for now; regions per chapter come later
+## The kind of region the board lies in: its scene and its weather.
+func set_chapter_mood(kind: String) -> void:
+	_kind = kind
+	if not _backdrops.has(kind):
+		_backdrops[kind] = _make_backdrop(kind)
+	_backdrop = _backdrops[kind]
+	_ground = null
 
 
 ## Undo back to `moves` moves (the ceramic truck kept tiles per move; nothing to trim here).
@@ -711,10 +773,9 @@ func _break(hits: Array, move := 1) -> void:
 					freed.append(cols[i])
 	if spirit_sound:
 		_cue(0.15, "s_spirit")
-	if spirit_song:
-		var step: int = TUNE[mini(move - 1, TUNE.size() - 1)]
-		for i in freed.size():
-			_note(0.08 + 0.07 * i, freed[i], step + 2 * i)
+	var step: int = TUNE[mini(move - 1, TUNE.size() - 1)]
+	for i in freed.size():
+		_note(0.08 + 0.07 * i, freed[i], step + 2 * i)
 
 
 ## A spirit's note: the voice of its colour, `step` steps up the pentatonic.
@@ -730,10 +791,7 @@ func play_restore() -> void:
 	for c in board.w * board.h:
 		cells.append([c, (c % board.w + c / board.w) * 0.04])
 	_lanes.append({"cells": cells, "t0": _now(), "life": 1.2, "col": GOLD})
-	if spirit_song:
-		_begin_finale()
-	else:
-		_cue(0.6, "s_clear")
+	_begin_finale()
 
 
 ## The clear: the last stones hang for a moment, then the tune climbs home, in the voices of the board's
@@ -797,13 +855,20 @@ func _render(t: float, dt: float) -> void:
 		_sy = roundi((randf() - 0.5) * _shake * 4.0)
 		_shake = maxf(0.0, _shake - dt * 2.5)
 	_img.fill(LETTERBOX)
-	_img.blit_rect(_backdrop, Rect2i(0, 0, FW, FH), Vector2i(_sx, _sy))
+	if _ground == null:
+		_cast_shadow()
+	_img.blit_rect(_ground, Rect2i(0, 0, FW, FH), Vector2i(_sx, _sy))
+	BoardScene.weather(_kind, t, _put)
+	var rain := _rain_by_cell(t) if _kind == "coast" else {}
+	_draw_rain(rain, -1)
 	var order := _order()
 	for c in order:
 		var at := _center(c)
-		_blend(_slab, at.x - (_slab.get_width() >> 1), at.y - _slab_top)
+		var slab := _slabs[_slab_of[c]]
+		_blend(slab, at.x - (slab.get_width() >> 1), at.y - _slab_top)
 	_draw_floor(t)
 	for c in order:
+		_draw_rain(rain, c) # over the stones behind it, and behind those in front
 		var o = _ghost.get(c, _objs[c])
 		if o == null:
 			continue
@@ -812,6 +877,7 @@ func _render(t: float, dt: float) -> void:
 		_draw_obj(o, c, t)
 		if not _lights.is_empty():
 			_rim(o, c, t)
+	_draw_rain(rain, board.w * board.h)
 	for l in _lights:
 		_light_pass(l, t)
 	_draw_marks(t)
@@ -824,6 +890,32 @@ func _render(t: float, dt: float) -> void:
 	var wipe := 1.0 - (t - _wipe_t0) / WIPE
 	if wipe > 0.0:
 		_img.blend_rect(_shade_img(mini(16, ceili(wipe * 16.0))), Rect2i(0, 0, FW, FH), Vector2i.ZERO)
+
+
+## The rain's drops by where they land: a cell, or the ground behind the board (-1) or before it (w * h).
+func _rain_by_cell(t: float) -> Dictionary:
+	var out := {}
+	for d in BoardScene.rain(t):
+		var c := -1
+		if _off_board(d.x, d.y) > 0.0 and _off_board(d.x, d.y - SLAB_DEEP - 1) == 0.0:
+			d.y += SLAB_DEEP + 1 # not on the slabs' sides, but on the ground at their foot
+		var a := (d.x + 0.5 - _ox) / HW
+		var e := (d.y + 0.5 - _oy) / HH
+		var u := (a + e) / 2.0
+		var v := (e - a) / 2.0
+		if u >= board.w or v >= board.h:
+			c = board.w * board.h
+		elif u >= 0.0 and v >= 0.0:
+			c = int(v) * board.w + int(u)
+		if not out.has(c):
+			out[c] = []
+		out[c].append(d)
+	return out
+
+
+func _draw_rain(rain: Dictionary, c: int) -> void:
+	for d in rain.get(c, []):
+		BoardScene.drop(d, _put, c >= 0 and c < board.w * board.h)
 
 
 ## Cells back to front.

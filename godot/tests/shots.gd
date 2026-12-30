@@ -92,7 +92,7 @@ func _run() -> void:
 			game.open_level(play.data.index_of(kid))
 			await create_timer(0.8).timeout
 			var rec := AudioEffectCapture.new()
-			rec.buffer_length = 20.0
+			rec.buffer_length = 80.0
 			AudioServer.add_bus_effect(0, rec)
 			var sol: Array = preload("res://scripts/core/solver.gd").analyze(play.board, play.hp).solution
 			for i in sol.size():

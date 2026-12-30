@@ -124,7 +124,7 @@ func _run() -> void:
 		await _click(at)
 		_check(play.history.size() == moves + 1, "the board takes no strike after the card is closed")
 		play.undo()
-		_check(music._target.calm == music.VOLUME, "the music changed on a stuck board") # not since 2026-12-07
+		_check(music.place == "forest", "the ambience changed on a stuck board") # not since 2026-12-07
 		play.undo()
 		play.undo()
 		_check(play.turned, "undoing moves after the blunder calmed the room")
@@ -230,8 +230,8 @@ func _run() -> void:
 		for m in Solver.analyze(play.board).solution:
 			await _strike(m.cell)
 		var want := "s_shatter" if level_id == "p-twice" else "s_spirit" # ice breaks like a crystal; a mixed stone frees its spirits
-		await create_timer(0.3).timeout
-		_check(heard.has("s_clear"), "no clear sound on %s" % level_id)
+		await create_timer(play.view.pace + 0.3).timeout
+		_check(heard.filter(func(n): return n.begins_with("note_")).size() >= 8 and not heard.has("s_clear"), "%s did not end on the song: %s" % [level_id, heard])
 		_check(heard.has(want), "%s made no %s sound: %s" % [level_id, want, heard])
 	game.open_level(0)
 	heard.clear()
@@ -261,7 +261,7 @@ func _run() -> void:
 		var recorded := ResourceLoader.exists("res://audio/sfx/%s_1.wav" % n)
 		_check(game.sfx.source(n) == ("recorded" if recorded else "synth"), "sound %s: %s, file there: %s" % [n, game.sfx.source(n), recorded])
 
-	# ---- the spirits' song: the first region only, one note per strike, the same tune whatever is struck ----
+	# ---- the spirits' song: one note per strike, the same tune whatever is struck ----
 	var pitches := []
 	var note_heard := func(n: String, p: float):
 		if n.begins_with("note_"):
@@ -269,7 +269,6 @@ func _run() -> void:
 	play.sound.connect(note_heard)
 	var start: Array = Rules.list_moves(play.board, play.board.init_hp)
 	game.open_level(play.data.index_of("p-06"))
-	_check(play.view.spirit_song, "no song in the first region")
 	start = Rules.list_moves(play.board, play.hp)
 	var firsts := {}
 	for m in start:
@@ -287,13 +286,46 @@ func _run() -> void:
 		await create_timer(play.view.pace + 0.2).timeout
 	_check(pitches.size() >= 8 and is_equal_approx(pitches[-1], 2.0) and pitches.slice(-7).max() == pitches[-1],
 		"the clear does not end on its highest note, the octave: %s" % [pitches])
-	game.open_level(play.data.index_of("p-twice"))
-	_check(not play.view.spirit_song, "the song is on outside the trial region")
-	pitches.clear()
-	await _strike(Solver.analyze(play.board).solution[0].cell)
-	await create_timer(0.6 * play.view.pace + 0.05).timeout
-	_check(pitches.is_empty(), "a note outside the trial region")
+	# a strike that only bursts shells frees no one: no note; the one that frees them sings
+	game.open_level(play.data.index_of("v-echo"))
+	var silent := 0
+	for m in Solver.analyze(play.board).solution:
+		pitches.clear()
+		heard.clear()
+		await _strike(m.cell)
+		await create_timer(0.6 * play.view.pace + 0.05).timeout
+		_check(heard.has("s_spirit") != pitches.is_empty(), "v-echo: spirits freed and notes do not match: %s" % [heard])
+		silent += 1 if pitches.is_empty() else 0
+	_check(silent > 0, "v-echo has no strike that only bursts shells")
+	# the fourth colour, in the ninth region, has its voice too
+	game.open_level(play.data.index_of("p-11"))
+	heard.clear()
+	for m in Solver.analyze(play.board).solution:
+		await _strike(m.cell)
+		await create_timer(0.6 * play.view.pace + 0.05).timeout
+	_check(heard.has("note_d"), "p-11: the fourth colour made no note")
 	play.sound.disconnect(note_heard)
+
+	# ---- each region sounds like itself, on its map and on its boards; the title like the first ----
+	for r in game.data.chapters.size():
+		var kind: String = game.music.Art.region(r).kind
+		game.open_level(play.data.index_of(game.data.mains_of(game.data.chapters[r])[0].id))
+		_check(music.place == kind, "a board of region %d sounds like %s" % [r + 1, music.place])
+		_check(play.view._kind == kind, "a board of region %d lies in the %s" % [r + 1, play.view._kind])
+		game.show_menu()
+		_check(music.place == "forest", "the title sounds like %s" % music.place)
+		game.show_list()
+		_check(music.place == kind, "the map of region %d sounds like %s" % [r + 1, music.place])
+		game.select._go(posmod(r + 1, 10))
+		_check(music.place == game.music.Art.region(r + 1).kind, "turning the map on from region %d kept its sound" % (r + 1))
+	var scenes := {}
+	for kind in play.view._backdrops:
+		scenes[hash(play.view._backdrops[kind].get_data())] = kind
+	_check(scenes.size() == 10, "the ten kinds of region do not each have their own scene: %s" % [scenes.values()])
+	await create_timer(4.5).timeout
+	_check(music.level(music.place) > 0.9 * music.VOLUME and music.FILES.keys().all(func(k): return k == music.place or music.level(k) == 0.0),
+		"the ambience did not settle on one place: %s" % music._gain)
+	game.open_level(0)
 
 	# ---- the sound key ----
 	var was_on: bool = game.save.sound

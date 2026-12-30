@@ -19,7 +19,7 @@ extends Node
 ##   s_bolt     the lightning comes down        s_fork     it forks along the row and column
 ##   s_shatter  a crystal breaks                s_spirit   its spirit leaves
 ##   s_curse    a sealed stone was broken       s_fizzle   a strike that frees nothing; a stuck board
-##   s_clear    the board is cleared            (s_wind loops under everything: music.gd)
+##   s_clear    a region is done (level_select.gd)
 ##   note_a .. note_f   a spirit's note, one voice per colour, all A flat 4 (a, b, c: ElevenLabs, tools/tune-notes.gd;
 ##                         d, e, f: modelled, tools/make-notes.gd; the melody is soul_view.gd's)
 ##

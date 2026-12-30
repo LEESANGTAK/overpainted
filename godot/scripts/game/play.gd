@@ -26,6 +26,7 @@ signal logged(type: String, data: Dictionary)   ## a playtest event (game.gd han
 
 const Rules := preload("res://scripts/core/rules.gd")
 const LevelData := preload("res://scripts/game/level_data.gd")
+const RegionArt := preload("res://scripts/game/region_art.gd")
 const SoulView := preload("res://scripts/game/soul_view.gd")
 const Prompt := preload("res://scripts/ui/prompt.gd")
 const OptionsPanel := preload("res://scripts/ui/options_panel.gd")
@@ -42,7 +43,6 @@ var turn_seconds := 25.0
 var advance_seconds := 2.2  ## a cleared board stays this long before the next one opens (mockup 4)
 var reveal_seconds := 0.7   ## the cleared floor is shown alone this long before the result card (tests: 0; was 2.6 for the painting, designer 2026-12-07: too long)
 var _win_seq := 0           ## bumped by undo and a new attempt, so a late result card is not shown
-const TRIAL_CHAPTER := 0    ## the spirits' melody: on trial in the first region only (2026-12-31)
 const NOTICE_DELAY := 0.7   ## the last strike plays out before the card covers it
 const NOTICE_GUARD := 0.4   ## taps this soon after it appears were meant for the board: they do not close it
 const SOLVER_LIMIT := 300_000
@@ -194,8 +194,7 @@ func load_level(i: int, restarting := false) -> void:
 	cursor = cy * board.w + cx
 	_cursor_w = board.w
 	view.show_sight = save.sight
-	view.spirit_song = def.get("chapter", "") == data.chapters[TRIAL_CHAPTER].id
-	view.set_chapter_mood(String(def.get("chapter", "")))
+	view.set_chapter_mood(RegionArt.region(maxi(0, data.chapters.find(data.chapter_of(def)))).kind)
 	_refresh()
 	if not restarting:
 		logged.emit("level_start", _level_start_event())
@@ -491,7 +490,7 @@ func _win() -> void:
 	var chapter_was_done := data.chapter_cleared(ch, save)
 	save.record(def.id, strikes)
 	logged.emit("win", {"strikes": strikes, "par": par if par >= 0 else null, "hints": hints})
-	# the clear's sound (s_clear) comes with the view's wave of light (play_restore)
+	# the clear's sound comes with the view's wave of light (play_restore)
 	# no stars or par (designer, 2026-12-02: a score did not belong in a quiet restoration); the strike
 	# count is still saved and logged, for a hidden condition later (docs/later.md: secrets)
 	_ov_title.text = Strings.t("restored")
