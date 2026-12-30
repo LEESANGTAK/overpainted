@@ -883,7 +883,6 @@ func _spx(x: int, y: int, col: Color) -> void:
 ## The constellation: stars as the spirits arrive, then its lines drawn in one after another.
 func _draw_constellation(sh: Dictionary, a: float, t: float, c: Array) -> void:
 	var n: int = sh.pts.size()
-	var boards := _mains(_region)
 	var lines0 := _lines_start(_region)
 	var every := _line_every(_region)
 	var bright: Array = sh.get("bright", [0, n - 1])
@@ -894,7 +893,7 @@ func _draw_constellation(sh: Dictionary, a: float, t: float, c: Array) -> void:
 		var p0 := Art.star_at(sh, sh.edges[e][0])
 		var p1 := Art.star_at(sh, sh.edges[e][1])
 		var L := maxi(absi(p1.x - p0.x), absi(p1.y - p0.y))
-		var glint := fmod(t * 0.5 + e * 0.37, 1.0 if n == boards else 5.0) * L # (now and then, where the lines are many)
+		var glint := fmod(t * 0.5 + e * 0.37, 1.0) * L
 		for i in range(1, L):
 			if float(i) / L > k:
 				break
@@ -904,8 +903,7 @@ func _draw_constellation(sh: Dictionary, a: float, t: float, c: Array) -> void:
 			if absf(i - glint) < 1.0:
 				_spx(x, y, c[3])
 	for k in n:
-		var small := k >= boards # not a spirit's star: the guardian leaves these as it scatters
-		var since := a - ((lines0 - 0.9 + (k - boards) * 0.04) if small else _leave(k) + FLY)
+		var since := a - (_leave(k) + FLY)
 		if since < 0.0:
 			continue
 		var p := Art.star_at(sh, k)
@@ -913,8 +911,6 @@ func _draw_constellation(sh: Dictionary, a: float, t: float, c: Array) -> void:
 		var big := bright.has(k)
 		var pop := maxf(0.0, 1.0 - since / 0.4)
 		_spx(p.x, p.y, Color.WHITE if tw > 0.5 or pop > 0.0 else c[3])
-		if small:
-			continue
 		if tw > -0.3 or big or pop > 0.0:
 			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 				_spx(p.x + d.x, p.y + d.y, c[2])

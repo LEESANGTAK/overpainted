@@ -31,12 +31,11 @@ const REGIONS := [
 ## forest stag, marsh leaping koi, snow owl, cave bat, canyon eagle. Points are art pixels on the 256x160 screen
 ## (each fits y 12..33, the stag down to y 51 in a gap of the treeline, see scene(): below the chapter markers, above the skylines); the k-th main board's spirit becomes the k-th star,
 ## and edges are the lines drawn between them. Star counts match the demo chapters' main boards (10, 5, 4, 5, 6).
-## The stag is drawn in full: its first `boards` points are the boards' stars, the small rest are lit by the guardian as
-## it scatters. The title's sky (title_grove.gd) draws these same shapes.
+## The stag stands as its guardian does, one star per board like the rest (designer, 2026-12-31: drawn in full, with 28,
+## it outshone the other regions; the sketches are in mockups/stag-stars). The title's sky (title_grove.gd) draws these same shapes.
 const SHAPES := [
-	{"boards": 10, "bright": [3, 4, 5],
-		"pts": [[114.0, 13.0], [133.6, 17.5], [113.6, 27.0], [121.7, 23.1], [124.1, 40.6], [141.3, 34.0], [115.8, 47.8], [121.7, 50.9], [134.0, 50.6], [145.5, 51.5], [110.5, 16.9], [113.0, 19.6], [116.5, 17.9], [116.8, 23.1], [123.8, 19.3], [128.7, 21.0], [130.3, 15.5], [118.2, 27.7], [124.7, 30.1], [127.6, 33.0], [119.2, 34.0], [120.6, 38.2], [134.6, 40.6], [118.2, 42.9], [123.1, 46.4], [137.8, 45.5], [141.0, 41.4], [143.8, 45.1]],
-		"edges": [[0, 11], [10, 11], [11, 13], [12, 13], [16, 15], [1, 15], [15, 3], [14, 3], [13, 3], [13, 2], [2, 17], [3, 18], [18, 19], [19, 5], [17, 20], [20, 21], [21, 4], [4, 22], [22, 27], [5, 26], [26, 27], [21, 23], [23, 6], [4, 24], [24, 7], [22, 25], [25, 8], [27, 9]]},
+	{"bright": [0, 2, 7], "pts": [[106, 12], [107, 20], [131, 12], [127, 20], [117, 26], [109, 31], [124, 35], [148, 33], [122, 51], [149, 51]],
+		"edges": [[0, 1], [1, 4], [2, 3], [3, 4], [4, 5], [4, 6], [6, 7], [6, 8], [7, 9]]},
 	{"pts": [[98, 33], [114, 16], [136, 21], [150, 12], [152, 28]], "edges": [[0, 1], [1, 2], [2, 3], [3, 4], [4, 2]]},
 	{"pts": [[114, 12], [142, 12], [128, 21], [128, 33]], "edges": [[0, 2], [2, 1], [0, 3], [1, 3]]},
 	{"pts": [[94, 25], [112, 16], [128, 29], [144, 16], [162, 25]], "edges": [[0, 1], [1, 2], [2, 3], [3, 4], [0, 2], [2, 4]]},
@@ -64,7 +63,7 @@ static func region(chapter_index: int) -> Dictionary:
 ## stars along a gentle arc, joined in a line (a stand-in for chapters without a shape yet).
 static func shape(chapter_index: int, n: int) -> Dictionary:
 	var s: Dictionary = SHAPES[chapter_index % SHAPES.size()]
-	if s.get("boards", s.pts.size()) == n:
+	if s.pts.size() == n:
 		return s
 	var pts := []
 	var edges := []
