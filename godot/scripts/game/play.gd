@@ -11,6 +11,8 @@ extends Control
 ## turn_seconds, or at a dead end. Then the board says so at once: every tile rattles, the glaze dulls, and a
 ## line under the board says to undo (designer, 2026-12-07: the slow dulling and muffled music did not fit a
 ## light, quick game). Undoing back past the blunder, restarting or winning calms it again.
+## A card over the board says it too, and the board takes no strike until it is closed: a tester (2026-12-31)
+## kept striking, eyes on the board, and never saw the dimming or the line below.
 
 signal back_requested   ## the player wants the list of paintings
 signal region_reward(focus_index: int, completed: bool)
@@ -40,6 +42,8 @@ var turn_seconds := 25.0
 var advance_seconds := 2.2  ## a cleared board stays this long before the next one opens (mockup 4)
 var reveal_seconds := 0.7   ## the cleared floor is shown alone this long before the result card (tests: 0; was 2.6 for the painting, designer 2026-12-07: too long)
 var _win_seq := 0           ## bumped by undo and a new attempt, so a late result card is not shown
+const NOTICE_DELAY := 0.7   ## the last strike plays out before the card covers it
+const NOTICE_GUARD := 0.4   ## taps this soon after it appears were meant for the board: they do not close it
 const SOLVER_LIMIT := 300_000
 
 const INK := UiTheme.INK
@@ -96,6 +100,13 @@ var _compact := false
 var _tap: Prompt
 var _tap_label: Label
 var _status: Label
+var _notice: Control        ## the card over a board that can no longer be cleared
+var _notice_title: Label
+var _notice_undo: Button
+var _notice_prompt: Prompt
+var _notice_key := ""       ## why the board is lost (a Strings key), "" while it is not
+var _notice_seq := 0        ## bumped when the card is shown or closed, so a late one is dropped
+var _notice_at := 0.0       ## when it appeared (_clock)
 var _level_number: Label
 var _number_fade: Tween
 var _sight: Button         ## the eye: lines of sight on / off (a tester, 2026-12-24: it was lost in the options)
@@ -244,6 +255,7 @@ func undo() -> void:
 	view.trim(history.size())
 	won = false
 	_win_seq += 1
+	_close_notice()
 	_clear_hint()
 	if lost_at > 0 and history.size() < lost_at:
 		_forget_all() # the blunder is no longer on the board
@@ -424,6 +436,8 @@ func _calm_room() -> void:
 	if not turned:
 		return
 	turned = false
+	_notice_key = ""
+	_close_notice()
 	view.set_dry(false)
 	_undo.modulate = Color.WHITE
 	mood_changed.emit(false)
@@ -545,19 +559,51 @@ func _refresh() -> void:
 	_status.text = Strings.t("palette_no") if _palette_miss else _note
 	if won:
 		return
-	if turned and _note == "":
-		_status.text = Strings.t("stuck")
-	var stuck := false
+	var lost := ""
 	if Rules.is_ruined(board, hp):
-		_status.text = Strings.t("ruined")
-		stuck = true
+		lost = "ruined"
 	elif not Rules.is_clear(hp, board.n_paint) and Rules.list_moves(board, hp).is_empty() and not _tool_can_make_a_strike():
-		_status.text = Strings.t("dead_end")
-		stuck = true
-	if stuck: # nothing more to do here but undo: the room turns now
+		lost = "dead_end"
+	if lost != "": # nothing more to do here but undo: the room turns now
 		if lost_at == 0:
 			lost_at = maxi(1, history.size())
 		_turn_room()
+	elif turned:
+		lost = "stuck"
+	if lost != "" and (_note == "" or lost != "stuck"):
+		_status.text = Strings.t(lost) + "\n" + Strings.t("undo_more")
+	var was := _notice_key
+	_notice_key = lost
+	if lost != "":
+		_notice_title.text = Strings.t(lost)
+		_notice_undo.text = Strings.t("undo")
+		# once when the room turns, and again if the player plays on until nothing is left to strike
+		if lost != was and (was == "" or lost != "stuck"):
+			_show_notice()
+
+
+## The card over the lost board, once the strike that lost it has played out.
+func _show_notice() -> void:
+	_notice_seq += 1
+	var seq := _notice_seq
+	_status.hide() # the card speaks first; the line below only once it is closed (designer, 2026-12-31)
+	await get_tree().create_timer(NOTICE_DELAY * view.pace).timeout
+	if seq != _notice_seq or not is_inside_tree():
+		return # undone, restarted or another board opened meanwhile
+	_notice_at = _clock
+	_notice.show()
+
+
+func _close_notice() -> void:
+	_notice_seq += 1
+	_notice.hide()
+	_status.show()
+
+
+## A tap beside the card (or the strike key): look at the board again, still dimmed.
+func _dismiss_notice() -> void:
+	if _notice.visible and _clock - _notice_at >= NOTICE_GUARD:
+		_close_notice()
 
 
 ## Boards marked `guide` (1-1 to 1-3, playtest 2026-12-10) show a finger tapping the next good empty cell,
@@ -603,6 +649,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if board == null or not is_visible_in_tree() or not event.is_pressed() or event.is_echo() or _pause.visible:
 		return
 	var from_pad := event is InputEventJoypadButton or event is InputEventJoypadMotion
+	if _notice.visible and (event.is_action("strike") or event.is_action("tool") or _is_cursor_event(event)):
+		if event.is_action("strike"):
+			_dismiss_notice()
+		get_viewport().set_input_as_handled()
+		return
 	var handled := true
 	if event.is_action("undo"):
 		if armed_tool != "":
@@ -679,6 +730,8 @@ func _layout_prompts(compact: bool) -> void:
 
 func _process(delta: float) -> void:
 	_clock += delta
+	if turned: # the way on: undo blinks until the board can be cleared again
+		_undo.modulate = PIX_BAD if fmod(_clock, 0.9) < 0.55 else Color.WHITE
 	if _compact != (Prompt.pad and not Prompt.pointer):
 		_layout_prompts(not _compact)
 	_sight.visible = not _compact # (with a pad it stays in the options: every button is taken)
@@ -688,7 +741,7 @@ func _process(delta: float) -> void:
 	_tap_label.position.x = _tap.size.x + 4
 	var width := _tap_label.position.x + _tap_label.get_minimum_size().x
 	_tap.pin(Vector2(roundf((Kit.FW - width) * 0.5), 146))
-	if board == null or not is_visible_in_tree() or _overlay.visible or _pause.visible:
+	if board == null or not is_visible_in_tree() or _overlay.visible or _pause.visible or _notice.visible:
 		_dir = Vector2i.ZERO
 		return # on the result card, Godot's own focus moves between its buttons
 	var d := Controls.held_direction(_dir)
@@ -760,6 +813,7 @@ func _build() -> void:
 	var stage := PixelStage.new(false)
 	add_child(stage)
 	var f := stage.frame
+	_build_notice(f) # first, so undo, restart and the menu stay in reach over it
 	# each button carries its pad button / key beside it (prompt.gd), as Steam games do (2026-12-14).
 	# Top left: < the board before; top right: > the next board, so < and > sit on the side of the
 	# shoulder button that works them; the menu (back to the list) under > (designer, 2026-12-14).
@@ -873,6 +927,38 @@ func _build() -> void:
 		if _overlay.visible:
 			(_ov_next if _ov_next.visible else _ov_list).grab_focus())
 	f.add_child(_pause)
+
+
+## The card over a board that can no longer be cleared: why, and an undo button. It covers the board's taps.
+func _build_notice(f: Control) -> void:
+	_notice = Control.new()
+	_notice.position = Vector2(-Kit.FW, -Kit.FH) # past the frame's edges: the letterbox too
+	_notice.size = Vector2(Kit.FW, Kit.FH) * 3.0
+	_notice.mouse_filter = Control.MOUSE_FILTER_STOP
+	_notice.gui_input.connect(func(e: InputEvent):
+		if e is InputEventMouseButton and e.pressed: # (a touch arrives as one too)
+			_dismiss_notice())
+	f.add_child(_notice)
+	var center := CenterContainer.new()
+	center.size = _notice.size
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_notice.add_child(center)
+	var card := PanelContainer.new()
+	center.add_child(card)
+	var lines := VBoxContainer.new()
+	lines.add_theme_constant_override("separation", 6)
+	card.add_child(lines)
+	_notice_title = PixelStage.label("", false, PIX_BAD)
+	_notice_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lines.add_child(_notice_title)
+	_notice_undo = _button("", undo)
+	_notice_undo.icon = Kit.icon(ICON_UNDO, PIX_GOLD)
+	_notice_undo.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	lines.add_child(_notice_undo)
+	_notice_prompt = Prompt.new("undo")
+	_notice_undo.add_child(_notice_prompt)
+	_notice_undo.resized.connect(func(): _notice_prompt.pin(Vector2(_notice_undo.size.x + 4, _notice_undo.size.y / 2.0)))
+	_notice.hide()
 
 
 ## The pause menu: the board's motion (bolts, spirits, wind) holds still while it is open. Nothing else

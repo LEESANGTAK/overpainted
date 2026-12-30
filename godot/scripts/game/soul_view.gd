@@ -37,6 +37,7 @@ const SHELL := Vector2i(8, 9)  ## the shell round a two-coat stone: half its wid
 const SHELL_UP := 6       ## its middle is this far above the slab
 const DRY_IN := 0.25      ## the board dims this fast once it can no longer be cleared...
 const DRY_OUT := 0.25     ## ...and comes back
+const DRY_SHADE := 7.0    ## how dark: pixels of 16 covered (was 4: a tester never saw it, 2026-12-31)
 const BREAK_AT := 0.27    ## seconds from the strike to the stones breaking (times pace)
 
 const SPIRIT := [ # each spirit: dark, mid, light, highlight
@@ -759,7 +760,7 @@ func _render(t: float, dt: float) -> void:
 	_draw_forks(t)
 	_draw_bolts(t)
 	if _dry > 0.01:
-		_img.blend_rect(_shade_img(int(round(_dry * 4.0))), Rect2i(0, 0, FW, FH), Vector2i.ZERO)
+		_img.blend_rect(_shade_img(int(round(_dry * DRY_SHADE))), Rect2i(0, 0, FW, FH), Vector2i.ZERO)
 	render_usec = Time.get_ticks_usec() - t_us
 	var wipe := 1.0 - (t - _wipe_t0) / WIPE
 	if wipe > 0.0:

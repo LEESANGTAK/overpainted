@@ -1,6 +1,6 @@
 extends SceneTree
 ## Screenshots of levels (or the gallery list) for visual inspection.
-##   godot --path godot --script res://tests/shots.gd -- out=<folder> [menu] [options] [list] <level id> [strike:<level id>] ...
+##   godot --path godot --script res://tests/shots.gd -- out=<folder> [menu] [options] [list] <level id> [strike:<level id>] [lost:<level id>] [en] ...
 ## strike:<id> opens the level, strikes its first good cell, and shoots the beam a quarter second in.
 
 const SaveData := preload("res://scripts/game/save_data.gd")
@@ -84,6 +84,33 @@ func _run() -> void:
 					await process_frame
 			await create_timer(1.0).timeout
 			root.get_texture().get_image().save_png(out.path_join("card-" + cid + ".png"))
+			continue
+		if item == "en": # what follows is in English
+			preload("res://scripts/ui/strings.gd").lang = "en"
+			play.apply_language()
+			continue
+		if item.begins_with("lost:"): # play a level badly until the card over the lost board, then close it
+			var lid: String = item.substr(5)
+			game.open_level(play.data.index_of(lid))
+			await create_timer(0.6).timeout
+			var S := preload("res://scripts/core/solver.gd")
+			var R := preload("res://scripts/core/rules.gd")
+			while not play.turned:
+				var moves: Array = R.list_moves(play.board, play.hp)
+				if moves.is_empty():
+					break
+				var pick: int = moves[0].cell
+				for m in moves:
+					if not S.analyze(play.board, R.apply_hits(play.hp, m.hits)).solvable:
+						pick = m.cell
+						break
+				play._on_cell_pressed(pick)
+				await create_timer(0.3).timeout
+			await create_timer(1.6).timeout
+			root.get_texture().get_image().save_png(out.path_join("lost-" + lid + ".png"))
+			play._dismiss_notice()
+			await create_timer(0.3).timeout
+			root.get_texture().get_image().save_png(out.path_join("lost-" + lid + "-closed.png"))
 			continue
 		if item.begins_with("strike:"):
 			var id: String = item.substr(7)

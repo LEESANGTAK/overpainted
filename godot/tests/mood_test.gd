@@ -69,6 +69,17 @@ func _strike(c: int) -> void:
 	await _frames()
 
 
+func _click(at: Vector2) -> void:
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = down
+		e.position = at
+		e.global_position = at
+		root.push_input(e, true)
+		await _frames()
+
+
 func _run() -> void:
 	SaveData.path_override = "user://test_mood_save.json"
 	var save_file := ProjectSettings.globalize_path(SaveData.path_override)
@@ -96,14 +107,32 @@ func _run() -> void:
 		_check(not play.turned, "the room turned one move after the blunder")
 		await _strike(found.line[1])
 		_check(play.turned, "the room did not turn %d moves after the blunder" % play.TURN_MOVES)
-		_check(play._status.text == Strings.t("stuck"), "no line under a stuck board (%s)" % play._status.text)
+		_check(play._status.text.begins_with(Strings.t("stuck")), "no line under a stuck board (%s)" % play._status.text)
 		_check(heard.has("s_fizzle"), "a stuck board made no sound")
 		await create_timer(play.view.DRY_IN + 0.1).timeout
 		_check(play.view.dry_amount() > 0.99, "the glaze did not dull at once (%.2f)" % play.view.dry_amount())
+		_check(play._notice.visible and not play._status.visible, "no card over a stuck board")
+		play._dismiss_notice()
+		_check(play._notice.visible, "a tap meant for the board closed the card")
+		await create_timer(play.NOTICE_GUARD + 0.1).timeout
+		# a real click never reaches the board through the card; one beside the card closes it, and then the board strikes
+		var moves: int = play.history.size()
+		var at: Vector2 = play.view.get_global_transform_with_canvas() * play.view.center_of(Rules.list_moves(play.board, play.hp)[0].cell)
+		await _click(at) # (this cell may lie under the card itself)
+		_check(play.history.size() == moves, "a click struck the board through the card")
+		if play._notice.visible:
+			await _click(play.size * Vector2(0.5, 0.93)) # beside the card
+		_check(not play._notice.visible and play._status.visible, "the card did not close")
+		_check(play.history.size() == moves, "a click struck the board through the card")
+		await _click(at)
+		_check(play.history.size() == moves + 1, "the board takes no strike after the card is closed")
+		play.undo()
 		_check(music._target.calm == music.VOLUME, "the music changed on a stuck board") # not since 2026-12-07
 		play.undo()
 		play.undo()
 		_check(play.turned, "undoing moves after the blunder calmed the room")
+		await create_timer(play.NOTICE_DELAY * play.view.pace + 0.1).timeout
+		_check(not play._notice.visible, "the card came back while undoing")
 		play.undo()
 		_check(not play.turned and play.lost_at == 0 and play._status.text == "", "undoing the blunder did not calm the room")
 
@@ -113,6 +142,9 @@ func _run() -> void:
 		_check(not play.turned, "turned at once with the timer path")
 		await create_timer(0.6).timeout
 		_check(play.turned, "the room did not turn after turn_seconds")
+		play.undo() # before its card is up
+		await create_timer(play.NOTICE_DELAY * play.view.pace + 0.1).timeout
+		_check(not play._notice.visible, "a late card came up on a board already undone")
 		# a stale timer does nothing after a restart
 		play.restart()
 		await _strike(found.blunder)
@@ -120,6 +152,16 @@ func _run() -> void:
 		await create_timer(0.6).timeout
 		_check(not play.turned, "a stale timer turned the room after a restart")
 		play.turn_seconds = 25.0
+		# the card comes first: no line below while it is on its way, nor while it is up
+		play.restart()
+		play._on_cell_pressed(found.blunder)
+		play._turn_room()
+		play._refresh()
+		_check(not play._notice.visible and not play._status.visible, "the line below came before the card")
+		await create_timer(play.NOTICE_DELAY * play.view.pace + 0.1).timeout
+		_check(play._notice.visible and not play._status.visible, "the line below shows with the card")
+		play.restart()
+		_check(not play._notice.visible and play._status.visible and play._status.text == "", "a restart left the card or its line")
 
 	# ---- a dead end turns it at once ----
 	var dead := {}
