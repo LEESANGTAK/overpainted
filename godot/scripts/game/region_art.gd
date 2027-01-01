@@ -42,14 +42,15 @@ const PLACES := [0, 1, 2, 3, 4, 6, 7, 8, 9, 5] ## chapter -> its region
 ## Constellations, each region's guardian spirit (designer's picks, 2026-12-16, from mockups/soulselect/shapes.html):
 ## forest stag, marsh leaping koi, snow owl, cave bat, canyon eagle. Points are art pixels on the 256x160 screen
 ## (each fits y 12..33, the stag down to y 51 in a gap of the treeline, see scene(): below the chapter markers, above the skylines); the k-th main board's spirit becomes the k-th star,
-## and edges are the lines drawn between them. Star counts match the first five chapters' main boards (10, 5, 4, 5, 6).
+## and edges are the lines drawn between them. Star counts match the first five chapters' main boards (10, 7, 6, 5, 6).
+## (The koi went from 5 stars to 7 and the owl from 4 to 6 on 2027-01-01, with the boards added there.)
 ## The stag stands as its guardian does, one star per board like the rest (designer, 2026-12-31: drawn in full, with 28,
 ## it outshone the other regions; the sketches are in mockups/stag-stars). The title's sky (title_grove.gd) draws these same shapes.
 const SHAPES := [
 	{"bright": [0, 2, 7], "pts": [[106, 12], [107, 20], [131, 12], [127, 20], [117, 26], [109, 31], [124, 35], [148, 33], [122, 51], [149, 51]],
 		"edges": [[0, 1], [1, 4], [2, 3], [3, 4], [4, 5], [4, 6], [6, 7], [6, 8], [7, 9]]},
-	{"pts": [[98, 33], [114, 16], [136, 21], [150, 12], [152, 28]], "edges": [[0, 1], [1, 2], [2, 3], [3, 4], [4, 2]]},
-	{"pts": [[114, 12], [142, 12], [128, 21], [128, 33]], "edges": [[0, 2], [2, 1], [0, 3], [1, 3]]},
+	{"bright": [0, 2, 4], "pts": [[97, 30], [109, 18], [123, 12], [138, 21], [152, 12], [154, 30], [120, 30]], "edges": [[0, 1], [1, 2], [2, 3], [3, 4], [3, 5], [3, 6], [6, 0]]},
+	{"bright": [0, 3, 5], "pts": [[113, 12], [110, 23], [128, 19], [128, 33], [146, 23], [143, 12]], "edges": [[0, 1], [0, 2], [2, 5], [1, 3], [3, 4], [4, 5]]},
 	{"pts": [[94, 25], [112, 16], [128, 29], [144, 16], [162, 25]], "edges": [[0, 1], [1, 2], [2, 3], [3, 4], [0, 2], [2, 4]]},
 	{"pts": [[94, 12], [116, 20], [128, 14], [140, 20], [162, 12], [128, 33]], "edges": [[0, 1], [1, 2], [2, 3], [3, 4], [1, 5], [3, 5]]},
 	# The five later regions share these motifs with the title sky.

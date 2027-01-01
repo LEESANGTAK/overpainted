@@ -290,6 +290,36 @@
       "chapter": "shield"
     },
     {
+      "id": "v-beat",
+      "name": "One Beat Late",
+      "ko": {
+        "name": "한 박자 늦게"
+      },
+      "rows": [
+        "..BB",
+        "..B.",
+        "AB.A",
+        "..AA"
+      ],
+      "par": 3,
+      "chapter": "shield"
+    },
+    {
+      "id": "v-hold",
+      "name": "While the Stone Holds",
+      "ko": {
+        "name": "돌이 막는 동안"
+      },
+      "rows": [
+        "..B.",
+        "..AB",
+        "B#.A",
+        "..BB"
+      ],
+      "par": 3,
+      "chapter": "shield"
+    },
+    {
       "id": "p-apart",
       "chapter": "shield",
       "name": "Fragment 7",
@@ -367,6 +397,36 @@
       "ko": {
         "name": "한 겹 남았다"
       }
+    },
+    {
+      "id": "v-keep",
+      "name": "Save the Last Coat",
+      "ko": {
+        "name": "한 겹은 나중에"
+      },
+      "rows": [
+        "..AA",
+        "AB.A",
+        "...b",
+        "..B."
+      ],
+      "par": 4,
+      "chapter": "coat"
+    },
+    {
+      "id": "v-return",
+      "name": "Back Again",
+      "ko": {
+        "name": "돌아온 자리"
+      },
+      "rows": [
+        "B...",
+        "AB.A",
+        ".AaA",
+        "...."
+      ],
+      "par": 4,
+      "chapter": "coat"
     },
     {
       "id": "p-count",
