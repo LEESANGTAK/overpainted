@@ -1,5 +1,5 @@
 # The playtest site on GitHub Pages: the web prototype as before (https://leesangtak.github.io/overpainted/)
-# plus the Godot game's web build at /play/ (a demo + playtest build: chapters 1-5, records to the sheet).
+# plus the Godot game's web build at /play/ (a demo + playtest build: chapters 1-3, records to the sheet).
 #
 # Needs, once: repository Settings -> Pages -> Build and deployment -> Source: "GitHub Actions"
 # (before that, the old "Deploy from a branch" keeps serving the repository and this workflow's deploy

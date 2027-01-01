@@ -3,7 +3,7 @@
 //
 // Levels are designed here (web editor + Node tools) and only played in Godot, so this keeps what the
 // game needs and drops design data (difficulty metrics). Chapters keep their order; `demo` lists the
-// chapters in the demo build (decided 2026-11-26: chapters 1-5). Run it after every level change and
+// chapters in the demo build (chapters 1-3 since 2027-01-01). Run it after every level change and
 // commit both files together (tools/test.mjs fails while they disagree).
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
@@ -12,7 +12,7 @@ import { parseLevel } from '../core/rules.js';
 
 const root = resolve(import.meta.dirname, '..');
 
-export const DEMO_CHAPTERS = ['solvent', 'shield', 'coat', 'under', 'mix'];
+export const DEMO_CHAPTERS = ['solvent', 'shield', 'coat'];
 export const GODOT_DATA = join(root, 'godot/data/levels.json');
 
 // Fields the game reads. Anything else (metrics, design notes) stays in the prototype file.

@@ -541,7 +541,7 @@ func _mains(r: int) -> int:
 	return data.mains_of(data.chapters[r]).size()
 
 
-## The demo's five regions each have a guardian; the later ones have none yet.
+## The first five regions each have a guardian; the later ones have none yet.
 func _guardian_of(r: int) -> RefCounted:
 	if r > 4:
 		return null

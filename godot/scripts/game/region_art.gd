@@ -4,7 +4,7 @@ extends RefCounted
 ## ground and weather, and a constellation its spirits become once all of them are free.
 ##
 ## The backdrops are drawn in code as stand-ins (sky bands, two silhouettes, the ground; all ordered dither)
-## until they are painted with pixelbanana. Ten chapters, ten places (2026-12-31): five of nature, the demo's, then five
+## until they are painted with pixelbanana. Ten chapters, ten places (2026-12-31): five of nature, then five
 ## of disaster, each harsher than the one before (the designer's order). The eighth is the first one's forest, burnt. The constellations are each region's guardian spirit (see SHAPES).
 
 const BoardScene := preload("res://scripts/game/board_scene.gd")
@@ -42,7 +42,7 @@ const PLACES := [0, 1, 2, 3, 4, 6, 7, 8, 9, 5] ## chapter -> its region
 ## Constellations, each region's guardian spirit (designer's picks, 2026-12-16, from mockups/soulselect/shapes.html):
 ## forest stag, marsh leaping koi, snow owl, cave bat, canyon eagle. Points are art pixels on the 256x160 screen
 ## (each fits y 12..33, the stag down to y 51 in a gap of the treeline, see scene(): below the chapter markers, above the skylines); the k-th main board's spirit becomes the k-th star,
-## and edges are the lines drawn between them. Star counts match the demo chapters' main boards (10, 5, 4, 5, 6).
+## and edges are the lines drawn between them. Star counts match the first five chapters' main boards (10, 5, 4, 5, 6).
 ## The stag stands as its guardian does, one star per board like the rest (designer, 2026-12-31: drawn in full, with 28,
 ## it outshone the other regions; the sketches are in mockups/stag-stars). The title's sky (title_grove.gd) draws these same shapes.
 const SHAPES := [

@@ -93,7 +93,9 @@ for (const {id:chapter} of baseline.chapters) {
   }
 }
 const output = file('godot/data/flow-v2.json');
-const data = {...baseline,source:'tools/build-flow-v2.mjs + levels/flow/67-v1.json',levels};
+// The demo build, and the playtest site with it: chapters 1-3 (2027-01-01; the frozen baseline says 1-5).
+const demo = ['solvent','shield','coat'];
+const data = {...baseline,source:'tools/build-flow-v2.mjs + levels/flow/67-v1.json',demo,levels};
 if (process.argv.includes('--check')) assert.deepEqual(JSON.parse(readFileSync(output)),data);
 else writeFileSync(output,JSON.stringify(data,null,2)+'\n');
 console.log(levels.length,'levels. Retired:',baseline.levels.filter(l=>!levels.some(d=>d.id===l.id)).map(l=>l.id));
