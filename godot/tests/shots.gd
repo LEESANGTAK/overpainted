@@ -1,6 +1,7 @@
 extends SceneTree
 ## Screenshots of levels (or the gallery list) for visual inspection.
 ##   godot --path godot --script res://tests/shots.gd -- out=<folder> [menu] [options] [list] <level id> [strike:<level id>] [lost:<level id>] [en] [clear:<level id>] ...
+## With --demo: the demo's chapters only, and the item demo-end (the demo cleared: its last screen, and the map before it).
 ## strike:<id> opens the level, strikes its first good cell, and shoots the beam a quarter second in.
 
 const SaveData := preload("res://scripts/game/save_data.gd")
@@ -16,7 +17,7 @@ func _run() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("out="):
 			out = a.substr(4)
-		else:
+		elif a != "--demo":
 			items.append(a)
 	SaveData.path_override = "user://test_save.json"
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveData.path_override))
@@ -42,6 +43,22 @@ func _run() -> void:
 			root.get_texture().get_image().save_png(out.path_join("list-strike.png"))
 			await create_timer(2.5).timeout
 			root.get_texture().get_image().save_png(out.path_join("list.png"))
+			continue
+		if item == "demo-end":
+			for d in game.data.levels:
+				game.save.record(d.id, int(d.get("par", 1)))
+			game.show_list(game.data.levels.size() - 1)
+			game.select.celebrate()
+			while game.select._ceremony:
+				await process_frame
+			await create_timer(0.5).timeout
+			root.get_texture().get_image().save_png(out.path_join("demo-map.png"))
+			game.show_end()
+			var t := 0.0
+			for at in [0.8, 2.3, 6.0]:
+				await create_timer(at - t).timeout
+				t = at
+				root.get_texture().get_image().save_png(out.path_join("demo-end-%s%.1f.png" % [preload("res://scripts/ui/strings.gd").lang, at]))
 			continue
 		if item.begins_with("end:"): # every main board of chapter n (1-based) cleared: its constellation forms
 			var n := int(item.substr(4)) - 1

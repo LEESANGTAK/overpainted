@@ -11,6 +11,7 @@ const PATH := "res://data/flow-v2.json"
 var chapters: Array = []   ## [{id, name, note, ko}]
 var levels: Array = []     ## every level, in play order
 var demo: Array = []       ## chapter ids in the demo
+var rest: Array = []       ## with demo_only: the places in the full list of the chapters left out (demo_end.gd)
 var error := ""
 
 
@@ -26,6 +27,7 @@ func _init(demo_only := false) -> void:
 	demo = data.demo
 	for ch in data.chapters:
 		if demo_only and not demo.has(ch.id):
+			rest.append(data.chapters.find(ch))
 			continue
 		chapters.append(ch)
 		for def in data.levels:
@@ -84,6 +86,11 @@ func is_locked(def: Dictionary, save) -> bool:
 
 func chapter_cleared(ch: Dictionary, save) -> bool:
 	return mains_of(ch).all(func(d): return save.cleared(d.id))
+
+
+## The demo is over: every main board it holds is cleared (never so in the full game).
+func demo_over(save) -> bool:
+	return not rest.is_empty() and chapters.all(func(ch): return chapter_cleared(ch, save))
 
 
 ## Index of the next main level after level i (for an extra: after the main level it hangs off), or -1.

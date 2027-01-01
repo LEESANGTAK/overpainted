@@ -12,7 +12,11 @@ static func system_lang() -> String:
 
 const STR := {
 	"ko": {
-		"tap": "두드리기", "onward": "다음 지역",
+		"tap": "두드리기", "onward": "다음 지역", "onward_end": "그 너머에는",
+		"end_here": "이곳에 빛이 돌아왔어요",
+		"end_rest": "아직 {n}개 지역의 정령이 돌 속에서 기다리고 있어요",
+		"end_full": "본편에서 만나요",
+		"wishlist": "스팀에서 찜하기", "to_map": "지도로",
 		"strikes": "타격", "layers_left": "남은 겹", "cleared": "완성",
 		"undo": "되돌리기", "restart": "처음부터", "prev": "이전", "next": "다음", "retry": "다시",
 		"chapter_label": "{n}장 · {name}",
@@ -52,7 +56,11 @@ const STR := {
 		"w_start": "시작하기",
 	},
 	"en": {
-		"tap": "Tap", "onward": "Next region",
+		"tap": "Tap", "onward": "Next region", "onward_end": "Beyond",
+		"end_here": "Light has returned here",
+		"end_rest": "Spirits in {n} more regions are still waiting",
+		"end_full": "Meet them in the full game",
+		"wishlist": "Wishlist on Steam", "to_map": "Map",
 		"strikes": "Strikes", "layers_left": "Layers left", "cleared": "Cleared",
 		"undo": "Undo", "restart": "Restart", "prev": "Previous", "next": "Next", "retry": "Retry",
 		"chapter_label": "Chapter {n} · {name}",

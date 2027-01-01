@@ -19,6 +19,7 @@ extends Control
 signal level_chosen(index: int)
 signal region_shown(r: int)
 signal back_requested   ## to the title menu (the ◀ button, Esc / Menu)
+signal end_requested    ## the demo is over: its last screen (demo_end.gd)
 signal sound(name: String, pitch: float)
 
 const Strings := preload("res://scripts/ui/strings.gd")
@@ -197,7 +198,7 @@ func _skip_ending() -> void:
 ## Keep the new constellation on screen until the player chooses to leave.
 func _finish_ceremony() -> void:
 	_ceremony = false
-	if _region + 1 < data.chapters.size():
+	if _region + 1 < data.chapters.size() or data.demo_over(save):
 		_offer_next_region()
 	else:
 		_focus_later.call_deferred(_buttons[_focus_index])
@@ -205,7 +206,7 @@ func _finish_ceremony() -> void:
 
 func _offer_next_region() -> void:
 	_info.hide()
-	_onward.text = Strings.t("onward") + " >"
+	_onward.text = Strings.t("onward_end" if data.demo_over(save) else "onward") + " >"
 	_onward.show()
 	_focus_later.call_deferred(_onward)
 
@@ -272,6 +273,10 @@ func _show_region(r: int, wipe := true) -> void:
 
 
 func _go(r: int, from_side := 0) -> void:
+	if r == data.chapters.size() and data.demo_over(save): # past the demo's last region
+		_press = false
+		end_requested.emit()
+		return
 	if r < 0 or r >= data.chapters.size() or r == _region:
 		return
 	_show_region(r)
@@ -378,6 +383,9 @@ func _build() -> void:
 	_onward.position = Vector2(76, 139)
 	_onward.size = Vector2(104, 18)
 	_onward.pressed.connect(func(): # straight into the next region's first board
+		if data.demo_over(save):
+			end_requested.emit()
+			return
 		level_chosen.emit(data.index_of(data.mains_of(data.chapters[_region + 1])[0].id)))
 	_onward.hide()
 	f.add_child(_onward)
@@ -853,9 +861,10 @@ func _draw_top() -> void:
 				_px(_top, cx + i, 6 + j, col)
 	# a gold notch at a side with a region beyond it
 	var on := int(t * 2.0) % 2 == 0
+	var over := data.demo_over(save)
 	for j in range(-3, 4):
 		for i in 4 - absi(j):
-			if _region < n - 1:
+			if _region < n - 1 or over:
 				_px(_top, FW - 6 + i, 86 + j, Kit.GOLD if on else Color("#b8954a"))
 			if _region > 0:
 				_px(_top, 5 - i, 86 + j, Kit.GOLD if on else Color("#b8954a"))
@@ -1076,7 +1085,7 @@ func _region_at(pos: Vector2) -> int:
 	if absf(p.y - 86) < 13:
 		if p.x >= 0 and p.x < 18 and _region > 0:
 			return _region - 1
-		if p.x >= FW - 18 and p.x < FW and _region + 1 < data.chapters.size():
+		if p.x >= FW - 18 and p.x < FW and (_region + 1 < data.chapters.size() or data.demo_over(save)):
 			return _region + 1
 	return -1
 
@@ -1161,7 +1170,7 @@ func _step(dir: String) -> void:
 		return
 	var f := get_viewport().gui_get_focus_owner()
 	if f == _onward and dir == "right":
-		_go(_region + 1)
+		_go(data.chapters.size() if data.demo_over(save) else _region + 1)
 		return
 	if f == _onward and dir == "up":
 		for spot in _spots[_region]:

@@ -7,6 +7,7 @@ const LevelData := preload("res://scripts/game/level_data.gd")
 const SaveData := preload("res://scripts/game/save_data.gd")
 const Play := preload("res://scripts/game/play.gd")
 const LevelSelect := preload("res://scripts/game/level_select.gd")
+const DemoEnd := preload("res://scripts/game/demo_end.gd")
 const MainMenu := preload("res://scripts/game/main_menu.gd")
 const Strings := preload("res://scripts/ui/strings.gd")
 const Music := preload("res://scripts/audio/music.gd")
@@ -15,11 +16,15 @@ const Welcome := preload("res://scripts/game/welcome.gd")
 const Sfx := preload("res://scripts/audio/sfx.gd")
 const UiTheme := preload("res://scripts/ui/theme.gd")
 
+## Run as the demo build from the editor or a test: godot --path godot -- --demo
+static var as_demo := "--demo" in OS.get_cmdline_user_args()
+
 var data: LevelData
 var save: SaveData
 var play: Play
 var select: LevelSelect
 var menu: MainMenu
+var end: DemoEnd      ## the demo's last screen, while it is open
 var music: Music
 var sfx: Sfx
 var playlog: Playlog
@@ -44,7 +49,7 @@ func _ready() -> void:
 	save.load_file()
 	Strings.lang = save.lang if save.lang in ["ko", "en"] else Strings.system_lang()
 	DisplayServer.window_set_title(Strings.t("title"))
-	data = LevelData.new(OS.has_feature("demo"))
+	data = LevelData.new(OS.has_feature("demo") or as_demo)
 
 	playlog = Playlog.new()
 	add_child(playlog)
@@ -83,6 +88,7 @@ func _ready() -> void:
 	play.level_opened.connect(_show_play)
 	select.level_chosen.connect(open_level)
 	select.back_requested.connect(show_menu)
+	select.end_requested.connect(show_end)
 	select.region_shown.connect(func(r: int): if select.visible: music.set_region(r))
 	menu.play_requested.connect(_play_from_menu)
 	menu.settings_changed.connect(_on_settings_changed)
@@ -204,6 +210,7 @@ func _show_play() -> void:
 
 
 func show_menu() -> void:
+	_close_end()
 	play.leave()
 	play.hide()
 	select.hide()
@@ -215,7 +222,32 @@ func show_menu() -> void:
 	_flash_transition(0.28)
 
 
+## The demo's last screen, over the map it was reached from.
+func show_end() -> void:
+	_close_end()
+	select.hide()
+	end = DemoEnd.new()
+	end.sound.connect(sfx.play)
+	end.logged.connect(playlog.add)
+	end.title_requested.connect(show_menu)
+	end.map_requested.connect(func(): show_list(data.index_of(data.mains_of(data.chapters[-1])[-1].id)))
+	add_child(end)
+	move_child(end, _fade.get_index())
+	end.setup(data.rest)
+	playlog.add("demo_end", {})
+	_flash_transition(0.6)
+
+
+func _close_end() -> void:
+	if end:
+		end.queue_free()
+		end.hide()
+		end.set_process_input(false)
+		end = null
+
+
 func show_list(focus_index := -1) -> void:
+	_close_end()
 	play.leave()
 	play.hide()
 	menu.hide()

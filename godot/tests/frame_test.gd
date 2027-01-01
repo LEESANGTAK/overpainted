@@ -96,6 +96,90 @@ func _wait_for_region() -> void:
 	await _frames(3)
 
 
+## The demo's last board cleared: its region's ending, then the way to the demo's last screen and out of it.
+func _demo_ending() -> void:
+	_check(game.data.rest.is_empty() and not game.data.demo_over(game.save), "the full game has a demo ending")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveData.path_override))
+	var Game: GDScript = load("res://scripts/game/game.gd")
+	var DemoEnd: GDScript = load("res://scripts/game/demo_end.gd")
+	Game.as_demo = true
+	await _start_game()
+	game.menu._intro.finish()
+	var data: LevelData = game.data
+	var sel: Control = game.select
+	sel.pace = 0.05
+	_check(data.chapters.size() == data.demo.size() and data.rest.size() == 10 - data.demo.size(), "wrong regions left out: %s" % str(data.rest))
+	var mains := data.mains_of(data.chapters[-1])
+	for d in data.levels:
+		if not d.get("extra", false) and d.id != mains[-1].id:
+			game.save.record(d.id, int(d.par))
+	# not over yet: nothing beyond the last region
+	game.show_list(data.index_of(mains[-1].id))
+	await _frames(3)
+	await _button(JOY_BUTTON_RIGHT_SHOULDER)
+	_check(game.end == null and sel.visible, "the demo ended with a board left")
+	game.play.view.pace = 0.15
+	game.open_level(data.index_of(mains[-1].id))
+	await _solve(game.play)
+	await _wait_for_region()
+	for i in 2000:
+		if sel._onward.visible:
+			break
+		await process_frame
+	await _frames(3)
+	_check(sel._onward.visible and root.gui_get_focus_owner() == sel._onward and sel._onward.text.begins_with(Strings.t("onward_end")), "the last constellation does not lead on")
+	await _button(JOY_BUTTON_A)
+	_check(game.end != null and not sel.visible, "A did not open the demo's last screen")
+	if game.end == null:
+		Game.as_demo = false
+		return
+	_check(game.end._regions.size() == data.rest.size() and not game.end.revealed and game.end._wishlist == null, "the last screen did not start dark, without a store page")
+	for l in game.end._stage.frame.get_children():
+		if l is Label:
+			_check(l.size.x <= 256.0, "a line of the last screen runs off it: %s" % l.text)
+	await _button(JOY_BUTTON_A)
+	_check(game.end != null and game.end.revealed and root.gui_get_focus_owner() == game.end._title, "a press did not light every window, or went further")
+	await _button(JOY_BUTTON_DPAD_LEFT)
+	_check(root.gui_get_focus_owner() == game.end._map, "the D-pad did not reach the map button")
+	await _button(JOY_BUTTON_A)
+	_check(game.end == null and sel.visible and sel._region == data.chapters.size() - 1, "the map button did not go back to the last region")
+	# off the right side again, left alone this time; then B, and the title by a click
+	await _frames(3)
+	await _button(JOY_BUTTON_RIGHT_SHOULDER)
+	_check(game.end != null, "RB past the last region did not open the last screen")
+	game.end.pace = 0.02
+	for i in 2000:
+		if game.end.revealed:
+			break
+		await process_frame
+	_check(game.end.revealed, "the windows never finished lighting up")
+	await _button(JOY_BUTTON_B)
+	_check(game.end == null and sel.visible, "B did not go back to the map")
+	var at: Vector2 = sel._stage.frame.get_global_transform_with_canvas() * Vector2(252, 86)
+	await _mouse_button(at, true)
+	await _mouse_button(at, false)
+	_check(game.end != null, "a tap on the arrow did not open the last screen")
+	DemoEnd.store_url = "https://example.com"
+	game.show_end()
+	await _frames()
+	game.end._reveal()
+	await _frames()
+	_check(game.end._wishlist != null and root.gui_get_focus_owner() == game.end._wishlist, "no wishlist button with a store page")
+	for lang in ["ko", "en"]:
+		Strings.lang = lang
+		game.show_end()
+		game.end._reveal()
+		await _frames()
+		_check(game.end._title.get_parent().get_combined_minimum_size().x <= 248.0, "the last screen's buttons do not fit (%s)" % lang)
+	DemoEnd.store_url = ""
+	at = game.end._title.get_global_transform_with_canvas() * (game.end._title.size / 2)
+	await _mouse_button(at, true)
+	await _mouse_button(at, false)
+	await _frames()
+	_check(game.end == null and game.menu.visible and not sel.visible, "the title button did not go to the title")
+	Game.as_demo = false
+
+
 func _run() -> void:
 	SaveData.path_override = "user://test_frame_save.json"
 	var save_file := ProjectSettings.globalize_path(SaveData.path_override)
@@ -412,6 +496,8 @@ func _run() -> void:
 	_check(reset_disk != null and reset_disk.best.is_empty(), "the reset was not written to the save file")
 	_check(game.save.sight, "the reset touched the settings")
 	game.menu.close_options()
+
+	await _demo_ending()
 
 	# the demo: only its chapters
 	var demo := LevelData.new(true)
